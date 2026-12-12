@@ -18,6 +18,15 @@ const baselineSchema = z.object({
   position: z.number(),
   start: z.string(),
   end: z.string(),
+  local: z
+    .object({
+      trackerId: z.string(),
+      keyword: z.string().nullable(),
+      score: z.number(),
+      top3Share: z.number(),
+      at: z.string(),
+    })
+    .optional(),
 });
 
 function parseLines(raw: string): string[] {
@@ -155,6 +164,15 @@ async function applyPlan(projectId: string, plan: SyncPlan, nowIso: string) {
   }
 }
 
+async function getOne(projectId: string, id: string) {
+  const [row] = await db
+    .select()
+    .from(seoTasks)
+    .where(and(eq(seoTasks.projectId, projectId), eq(seoTasks.id, id)))
+    .limit(1);
+  return row ? toStored(row) : null;
+}
+
 async function updateStatus(input: {
   projectId: string;
   id: string;
@@ -257,6 +275,7 @@ export const SeoTaskRepository = {
   list,
   listExisting,
   applyPlan,
+  getOne,
   updateStatus,
   saveSnapshot,
   listSnapshots,

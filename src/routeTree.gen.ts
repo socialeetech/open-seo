@@ -66,6 +66,7 @@ import { Route as AppPProjectIdLabRouteImport } from './routes/_app/p/$projectId
 import { Route as AppPProjectIdLinkMapRouteImport } from './routes/_app/p/$projectId/link-map'
 import { Route as AppPProjectIdActionPlanRouteImport } from './routes/_app/p/$projectId/action-plan'
 import { Route as AppPProjectIdContentGapsRouteImport } from './routes/_app/p/$projectId/content-gaps'
+import { Route as AppPProjectIdLocalIntelRouteImport } from './routes/_app/p/$projectId/local-intel'
 import { Route as AppPProjectIdLocalSeoRouteImport } from './routes/_app/p/$projectId/local-seo'
 import { Route as AppPProjectIdPagesRouteImport } from './routes/_app/p/$projectId/pages'
 import { Route as AppPProjectIdPromptExplorerRouteImport } from './routes/_app/p/$projectId/prompt-explorer'
@@ -386,6 +387,11 @@ const AppPProjectIdContentGapsRoute = AppPProjectIdContentGapsRouteImport.update
   path: '/content-gaps',
   getParentRoute: () => AppPProjectIdRouteRoute,
 } as any)
+const AppPProjectIdLocalIntelRoute = AppPProjectIdLocalIntelRouteImport.update({
+  id: '/local-intel',
+  path: '/local-intel',
+  getParentRoute: () => AppPProjectIdRouteRoute,
+} as any)
 const AppPProjectIdLocalSeoRoute = AppPProjectIdLocalSeoRouteImport.update({
   id: '/local-seo',
   path: '/local-seo',
@@ -604,6 +610,7 @@ export interface FileRoutesByFullPath {
   '/p/$projectId/link-map': typeof AppPProjectIdLinkMapRoute
   '/p/$projectId/action-plan': typeof AppPProjectIdActionPlanRoute
   '/p/$projectId/content-gaps': typeof AppPProjectIdContentGapsRoute
+  '/p/$projectId/local-intel': typeof AppPProjectIdLocalIntelRoute
   '/p/$projectId/local-seo': typeof AppPProjectIdLocalSeoRouteWithChildren
   '/p/$projectId/pages': typeof AppPProjectIdPagesRoute
   '/p/$projectId/prompt-explorer': typeof AppPProjectIdPromptExplorerRoute
@@ -686,6 +693,7 @@ export interface FileRoutesByTo {
   '/p/$projectId/link-map': typeof AppPProjectIdLinkMapRoute
   '/p/$projectId/action-plan': typeof AppPProjectIdActionPlanRoute
   '/p/$projectId/content-gaps': typeof AppPProjectIdContentGapsRoute
+  '/p/$projectId/local-intel': typeof AppPProjectIdLocalIntelRoute
   '/p/$projectId/pages': typeof AppPProjectIdPagesRoute
   '/p/$projectId/prompt-explorer': typeof AppPProjectIdPromptExplorerRoute
   '/p/$projectId/sam': typeof AppPProjectIdSamRoute
@@ -772,6 +780,7 @@ export interface FileRoutesById {
   '/_app/p/$projectId/link-map': typeof AppPProjectIdLinkMapRoute
   '/_app/p/$projectId/action-plan': typeof AppPProjectIdActionPlanRoute
   '/_app/p/$projectId/content-gaps': typeof AppPProjectIdContentGapsRoute
+  '/_app/p/$projectId/local-intel': typeof AppPProjectIdLocalIntelRoute
   '/_app/p/$projectId/local-seo': typeof AppPProjectIdLocalSeoRouteWithChildren
   '/_app/p/$projectId/pages': typeof AppPProjectIdPagesRoute
   '/_app/p/$projectId/prompt-explorer': typeof AppPProjectIdPromptExplorerRoute
@@ -859,6 +868,7 @@ export interface FileRouteTypes {
     | '/p/$projectId/link-map'
     | '/p/$projectId/action-plan'
     | '/p/$projectId/content-gaps'
+    | '/p/$projectId/local-intel'
     | '/p/$projectId/local-seo'
     | '/p/$projectId/pages'
     | '/p/$projectId/prompt-explorer'
@@ -941,6 +951,7 @@ export interface FileRouteTypes {
     | '/p/$projectId/link-map'
     | '/p/$projectId/action-plan'
     | '/p/$projectId/content-gaps'
+    | '/p/$projectId/local-intel'
     | '/p/$projectId/pages'
     | '/p/$projectId/prompt-explorer'
     | '/p/$projectId/sam'
@@ -1026,6 +1037,7 @@ export interface FileRouteTypes {
     | '/_app/p/$projectId/link-map'
     | '/_app/p/$projectId/action-plan'
     | '/_app/p/$projectId/content-gaps'
+    | '/_app/p/$projectId/local-intel'
     | '/_app/p/$projectId/local-seo'
     | '/_app/p/$projectId/pages'
     | '/_app/p/$projectId/prompt-explorer'
@@ -1493,6 +1505,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPProjectIdContentGapsRouteImport
       parentRoute: typeof AppPProjectIdRouteRoute
     }
+    '/_app/p/$projectId/local-intel': {
+      id: '/_app/p/$projectId/local-intel'
+      path: '/local-intel'
+      fullPath: '/p/$projectId/local-intel'
+      preLoaderRoute: typeof AppPProjectIdLocalIntelRouteImport
+      parentRoute: typeof AppPProjectIdRouteRoute
+    }
     '/_app/p/$projectId/local-seo': {
       id: '/_app/p/$projectId/local-seo'
       path: '/local-seo'
@@ -1796,6 +1815,7 @@ interface AppPProjectIdRouteRouteChildren {
   AppPProjectIdLinkMapRoute: typeof AppPProjectIdLinkMapRoute
   AppPProjectIdActionPlanRoute: typeof AppPProjectIdActionPlanRoute
   AppPProjectIdContentGapsRoute: typeof AppPProjectIdContentGapsRoute
+  AppPProjectIdLocalIntelRoute: typeof AppPProjectIdLocalIntelRoute
   AppPProjectIdLocalSeoRoute: typeof AppPProjectIdLocalSeoRouteWithChildren
   AppPProjectIdPagesRoute: typeof AppPProjectIdPagesRoute
   AppPProjectIdPromptExplorerRoute: typeof AppPProjectIdPromptExplorerRoute
@@ -1826,6 +1846,7 @@ const AppPProjectIdRouteRouteChildren: AppPProjectIdRouteRouteChildren = {
   AppPProjectIdLinkMapRoute: AppPProjectIdLinkMapRoute,
   AppPProjectIdActionPlanRoute: AppPProjectIdActionPlanRoute,
   AppPProjectIdContentGapsRoute: AppPProjectIdContentGapsRoute,
+  AppPProjectIdLocalIntelRoute: AppPProjectIdLocalIntelRoute,
   AppPProjectIdLocalSeoRoute: AppPProjectIdLocalSeoRouteWithChildren,
   AppPProjectIdPagesRoute: AppPProjectIdPagesRoute,
   AppPProjectIdPromptExplorerRoute: AppPProjectIdPromptExplorerRoute,

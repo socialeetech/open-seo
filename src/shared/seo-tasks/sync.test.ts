@@ -80,6 +80,19 @@ describe("planSync", () => {
     expect(out.resolve).toEqual([]);
   });
 
+  it("lets the caller hold a reopen back", () => {
+    const done = saved("a", { status: "done", doneAt: "2026-12-01T00:00:00Z" });
+    const out = planSync({
+      existing: [done],
+      drafts: [draft("a")],
+      detectedKeys: new Set(["a"]),
+      completeSources: new Set(),
+      now: NOW,
+      canReopen: () => false,
+    });
+    expect(out.refresh).toEqual([]);
+  });
+
   it("reopens a done task that's still found after three days, not before", () => {
     const old = saved("a", { status: "done", doneAt: "2026-12-01T00:00:00Z" });
     const fresh = saved("b", {

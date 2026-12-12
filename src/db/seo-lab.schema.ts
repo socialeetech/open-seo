@@ -6,6 +6,7 @@ import {
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 import { sql } from "drizzle-orm";
+import { TASK_CATEGORIES, TASK_SOURCES } from "@/shared/seo-tasks/types";
 import { projects, rankTrackingConfigs } from "./app.schema";
 
 // ============================================================================
@@ -235,10 +236,10 @@ export const seoTasks = sqliteTable(
       .references(() => projects.id, { onDelete: "cascade" }),
     key: text("key").notNull(),
     category: text("category", {
-      enum: ["links", "content", "onpage", "technical"],
+      enum: TASK_CATEGORIES,
     }).notNull(),
     type: text("type").notNull(),
-    source: text("source", { enum: ["gsc", "site", "audit"] }).notNull(),
+    source: text("source", { enum: TASK_SOURCES }).notNull(),
     title: text("title").notNull(),
     detail: text("detail").notNull(),
     steps: text("steps").notNull().default("[]"),

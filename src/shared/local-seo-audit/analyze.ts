@@ -37,7 +37,10 @@ function norm(text: string): string {
   return text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 }
 
-function isOwn(tracker: AuditTracker, result: AuditResult): boolean {
+export function isOwn(
+  tracker: AuditTracker,
+  result: Pick<AuditResult, "cid" | "placeId" | "title">,
+): boolean {
   if (tracker.cid && result.cid === tracker.cid) return true;
   if (tracker.placeId && result.placeId === tracker.placeId) return true;
   return norm(result.title) === norm(tracker.title);

@@ -1,10 +1,11 @@
 import { z } from "zod";
+import { TASK_CATEGORIES, TASK_SOURCES } from "@/shared/seo-tasks/types";
 
-const category = z.enum(["links", "content", "onpage", "technical"]);
-const source = z.enum(["gsc", "site", "audit"]);
+const category = z.enum(TASK_CATEGORIES);
+const source = z.enum(TASK_SOURCES);
 const text = (max: number) => z.string().max(max);
 
-const draft = z.object({
+export const taskDraftSchema = z.object({
   key: text(300),
   category,
   type: text(80),
@@ -27,15 +28,24 @@ const baseline = z.object({
   position: z.number(),
   start: text(10),
   end: text(10),
+  local: z
+    .object({
+      trackerId: text(80),
+      keyword: text(300).nullable(),
+      score: z.number(),
+      top3Share: z.number(),
+      at: text(40),
+    })
+    .optional(),
 });
 
 export const seoTasksSchema = z.object({ projectId: z.string().min(1) });
 
 export const syncSeoTasksSchema = z.object({
   projectId: z.string().min(1),
-  drafts: z.array(draft).max(200),
+  drafts: z.array(taskDraftSchema).max(200),
   detectedKeys: z.array(text(300)).max(3000),
-  completeSources: z.array(source).max(3),
+  completeSources: z.array(source).max(TASK_SOURCES.length),
   gsc: z
     .object({
       clicks: z.number(),

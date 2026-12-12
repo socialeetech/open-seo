@@ -35,6 +35,8 @@ export function planSync(input: {
   detectedKeys: ReadonlySet<string>;
   completeSources: ReadonlySet<TaskSource>;
   now: Date;
+  /** Lets a caller hold back a reopen, say until fresh data has come in. */
+  canReopen?: (task: ExistingTask) => boolean;
 }): SyncPlan {
   const byKey = new Map(input.existing.map((e) => [e.key, e]));
   const reopenBefore = input.now.getTime() - REOPEN_AFTER_DAYS * DAY;
@@ -48,7 +50,8 @@ export function planSync(input: {
     } else if (
       seen.status === "done" &&
       seen.doneAt !== null &&
-      new Date(seen.doneAt).getTime() < reopenBefore
+      new Date(seen.doneAt).getTime() < reopenBefore &&
+      (input.canReopen?.(seen) ?? true)
     ) {
       plan.refresh.push({ id: seen.id, draft, reopen: true });
     }

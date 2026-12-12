@@ -9,6 +9,7 @@ import {
   SquaresFourIcon,
   LinkIcon,
   MapPinIcon,
+  CompassIcon,
   ChatCenteredIcon,
   MagnifyingGlassIcon,
   TrendUpIcon,
@@ -51,6 +52,11 @@ const projectNavItems = [
     to: "/p/$projectId/local-seo" as const,
     label: "Local SEO",
     icon: MapPinIcon,
+  },
+  {
+    to: "/p/$projectId/local-intel" as const,
+    label: "Local intelligence",
+    icon: CompassIcon,
   },
   {
     to: "/p/$projectId/search-performance" as const,
@@ -201,6 +207,7 @@ export function getProjectNavGroups(projectId: string) {
         byPath("/p/$projectId/lab"),
         byPath("/p/$projectId/rank-tracking"),
         byPath("/p/$projectId/local-seo"),
+        byPath("/p/$projectId/local-intel"),
         byPath("/p/$projectId/saved"),
         byPath("/p/$projectId/audit"),
       ],
