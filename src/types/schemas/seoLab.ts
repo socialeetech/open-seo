@@ -88,6 +88,8 @@ export const connectWordpressSchema = projectScoped.extend({
 
 export const listPageInsightsSchema = projectScoped;
 
+export const editImpactSchema = projectScoped;
+
 export const pageInsightsSchema = projectScoped.extend({
   url: z.string().trim().url().max(2000),
 });

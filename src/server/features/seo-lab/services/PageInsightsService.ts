@@ -37,7 +37,7 @@ function statusOf(error: unknown): SourceStatus {
   };
 }
 
-async function settle<T>(
+export async function settle<T>(
   read: () => Promise<T>,
 ): Promise<{ status: SourceStatus; value: T | null }> {
   try {

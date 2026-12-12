@@ -1,5 +1,6 @@
 import { PageFrame, PageHead } from "@/client/components/optic";
 import { ChangeLogPanel } from "./ChangeLogPanel";
+import { EditImpactPanel } from "./EditImpactPanel";
 import { ExperimentsPanel } from "./ExperimentsPanel";
 import { KeyEventHealthPanel } from "./KeyEventHealthPanel";
 import { WordPressPanel } from "./WordPressPanel";
@@ -19,6 +20,7 @@ export function LabPage({ projectId }: { projectId: string }) {
       <div className="grid gap-4">
         <KeyEventHealthPanel projectId={projectId} />
         <WordPressPanel projectId={projectId} />
+        <EditImpactPanel projectId={projectId} />
         <ChangeLogPanel projectId={projectId} />
         <ExperimentsPanel projectId={projectId} />
       </div>

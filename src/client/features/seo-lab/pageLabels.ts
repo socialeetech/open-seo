@@ -31,3 +31,16 @@ export function pathOf(url: string): string {
     return url;
   }
 }
+
+export const CAVEAT_LABELS = {
+  thin_traffic: "Little traffic before the edit, so percentages swing a lot",
+  edited_again: "Edited more than once in this window",
+  site_wide_change: "A site-wide change landed in this window",
+} as const;
+
+/** +12.4 -> "+12 pts", null -> "-". */
+export function formatPoints(value: number | null | undefined): string {
+  if (value === null || value === undefined) return "-";
+  const rounded = Math.round(value);
+  return `${rounded > 0 ? "+" : ""}${rounded} pts`;
+}
