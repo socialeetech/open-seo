@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { Ga4KeyEventActivityService } from "@/server/features/seo-lab/services/Ga4KeyEventActivityService";
 import { PageInsightsService } from "@/server/features/seo-lab/services/PageInsightsService";
+import { EditImpactService } from "@/server/features/seo-lab/services/EditImpactService";
 import { WordpressSyncService } from "@/server/features/seo-lab/services/WordpressSyncService";
 import { SeoLabService } from "@/server/features/seo-lab/services/SeoLabService";
 import { requireProjectContext } from "@/serverFunctions/middleware";
@@ -10,6 +11,7 @@ import {
   connectWordpressSchema,
   createExperimentSchema,
   deleteChangeSchema,
+  editImpactSchema,
   experimentReadoutSchema,
   keyEventActivitySchema,
   listChangesSchema,
@@ -150,4 +152,11 @@ export const getPageInsights = createServerFn({ method: "POST" })
   .validator(pageInsightsSchema)
   .handler(async ({ data, context }) =>
     PageInsightsService.getPage(context.projectId, data.url),
+  );
+
+export const getEditImpact = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(editImpactSchema)
+  .handler(async ({ context }) =>
+    EditImpactService.getEditImpact(context.projectId),
   );

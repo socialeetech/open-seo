@@ -1,5 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import {
+  getEditImpact,
   getExperimentReadout,
   getWordpressStatus,
   getKeyEventActivity,
@@ -57,6 +58,15 @@ export const pageDetailQuery = (projectId: string, url: string) =>
   queryOptions({
     queryKey: ["seoLab", "page", projectId, url],
     queryFn: () => getPageInsights({ data: { projectId, url } }),
+    staleTime: 10 * 60 * 1000,
+    retry: false,
+  });
+
+export const editImpactQuery = (projectId: string) =>
+  queryOptions({
+    queryKey: ["seoLab", "editImpact", projectId],
+    queryFn: () => getEditImpact({ data: { projectId } }),
+    // Two Search Console calls per edit day.
     staleTime: 10 * 60 * 1000,
     retry: false,
   });
