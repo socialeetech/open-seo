@@ -16,6 +16,9 @@ export const TASK_SOURCES = [
   "local",
   "gbp",
   "web",
+  "reviews",
+  "setup",
+  "organic",
 ] as const;
 export type TaskSource = (typeof TASK_SOURCES)[number];
 

@@ -5,6 +5,8 @@ import type {
   GbpLocation,
   GbpMetric,
   GbpPost,
+  GbpReview,
+  GbpReviews,
   GbpSearchKeyword,
 } from "./types";
 
@@ -232,4 +234,69 @@ export function toPosts(raw: z.infer<typeof postsResponseSchema>): GbpPost[] {
     state: p.state ?? null,
     searchUrl: p.searchUrl ?? null,
   }));
+}
+
+const STARS: Record<string, number> = {
+  ONE: 1,
+  TWO: 2,
+  THREE: 3,
+  FOUR: 4,
+  FIVE: 5,
+};
+
+export const reviewsResponseSchema = z.object({
+  reviews: z
+    .array(
+      z.object({
+        reviewId: z.string().optional(),
+        name: z.string().optional(),
+        reviewer: z.object({ displayName: z.string().optional() }).optional(),
+        starRating: z.string().optional(),
+        comment: z.string().optional(),
+        createTime: z.string().optional(),
+        reviewReply: z
+          .object({
+            comment: z.string().optional(),
+            updateTime: z.string().optional(),
+          })
+          .optional(),
+      }),
+    )
+    .optional(),
+  averageRating: z.number().optional(),
+  totalReviewCount: z.number().optional(),
+  nextPageToken: z.string().optional(),
+});
+
+/** Google sends a translation note inside the comment when it translated it. */
+function ownWords(comment: string): string {
+  const original = comment.split("(Original)")[1];
+  return (original ?? comment).trim();
+}
+
+export function toReviews(
+  raw: z.infer<typeof reviewsResponseSchema>,
+): GbpReviews {
+  const reviews: GbpReview[] = [];
+  for (const r of raw.reviews ?? []) {
+    const id = r.reviewId ?? r.name;
+    const stars = r.starRating ? STARS[r.starRating] : undefined;
+    // A review with no id, rating or date can't be counted or answered.
+    if (!id || !stars || !r.createTime) continue;
+    reviews.push({
+      id,
+      stars,
+      comment: ownWords(r.comment ?? ""),
+      createdAt: r.createTime,
+      repliedAt: r.reviewReply
+        ? (r.reviewReply.updateTime ?? r.createTime)
+        : null,
+      reviewer: r.reviewer?.displayName ?? null,
+    });
+  }
+  return {
+    reviews,
+    averageRating: raw.averageRating ?? null,
+    totalReviews: raw.totalReviewCount ?? null,
+  };
 }

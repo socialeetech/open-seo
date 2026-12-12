@@ -13,6 +13,9 @@ const SOURCE_LABEL = {
   local: "Map scans",
   gbp: "Business Profile",
   web: "Website check",
+  reviews: "Reviews",
+  setup: "Location details",
+  organic: "Local search queries",
 } as const;
 
 const sign = (n: number) => (n > 0 ? `+${n}` : String(n));

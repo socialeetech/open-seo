@@ -14,9 +14,15 @@ import {
   type LocalIntelSearch,
   type LocalIntelTab,
 } from "@/types/schemas/local-intel-search";
+import { AiKeywordsTab } from "./AiKeywordsTab";
+import { CitationsTab } from "./CitationsTab";
 import { CompetitorsTab } from "./CompetitorsTab";
 import { LocalTasksTab } from "./LocalTasksTab";
+import { OrganicTab } from "./OrganicTab";
 import { OverviewTab } from "./OverviewTab";
+import { ReviewsTab } from "./ReviewsTab";
+import { SetupTab } from "./SetupTab";
+import { useLocalExtras } from "./useLocalExtras";
 import { useLocalIntel } from "./useLocalIntel";
 import { VisibilityTab } from "./VisibilityTab";
 import { WhyTab } from "./WhyTab";
@@ -26,7 +32,12 @@ const TAB_LABEL: Record<LocalIntelTab, string> = {
   visibility: "Visibility",
   competitors: "Competitors",
   why: "Why",
+  reviews: "Reviews",
+  organic: "Local search",
+  citations: "Citations",
+  ai: "AI and keywords",
   tasks: "Tasks",
+  setup: "Setup",
 };
 
 type Props = {
@@ -125,13 +136,14 @@ function Location(props: {
   onTab: (tab: LocalIntelTab) => void;
 }) {
   const { projectId, trackerId, tab, onTab } = props;
+  const extras = useLocalExtras({ projectId, trackerId });
   const state = useLocalIntel({
     projectId,
     trackerId,
-    siteFindings: null,
-    website: null,
-    extra: [],
-    extraSources: [],
+    siteFindings: extras.siteFindings,
+    website: extras.website,
+    extra: extras.drafts,
+    extraSources: extras.sources,
   });
   const open = state.tasks.filter(
     (t) => t.status === "open" || t.status === "doing",
@@ -181,7 +193,27 @@ function Location(props: {
         <CompetitorsTab analysis={analysis} />
       ) : null}
       {tab === "why" && analysis ? <WhyTab analysis={analysis} /> : null}
+      {tab === "reviews" ? <ReviewsTab extras={extras} /> : null}
+      {tab === "organic" ? <OrganicTab extras={extras} /> : null}
+      {tab === "citations" ? (
+        <CitationsTab
+          projectId={projectId}
+          trackerId={trackerId}
+          extras={extras}
+        />
+      ) : null}
+      {tab === "ai" ? (
+        <AiKeywordsTab
+          projectId={projectId}
+          trackerId={trackerId}
+          extras={extras}
+          state={state}
+        />
+      ) : null}
       {tab === "tasks" ? <LocalTasksTab state={state} /> : null}
+      {tab === "setup" ? (
+        <SetupTab projectId={projectId} trackerId={trackerId} extras={extras} />
+      ) : null}
     </Panel>
   );
 }

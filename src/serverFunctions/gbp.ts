@@ -73,6 +73,13 @@ export const getGbpOverview = createServerFn({ method: "POST" })
     GbpService.getOverview(context.projectId, data.trackerId),
   );
 
+export const getGbpReviews = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(localTrackerIdSchema)
+  .handler(({ data, context }) =>
+    GbpService.getReviews(context.projectId, data.trackerId),
+  );
+
 export const createGbpPost = createServerFn({ method: "POST" })
   .middleware(requireProjectContext)
   .validator(createGbpPostSchema)

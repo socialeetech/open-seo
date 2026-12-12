@@ -50,3 +50,21 @@ export type GbpPost = {
   state: string | null;
   searchUrl: string | null;
 };
+
+export type GbpReview = {
+  id: string;
+  /** 1 to 5. */
+  stars: number;
+  comment: string;
+  createdAt: string;
+  /** When the owner replied, or null when nobody has. */
+  repliedAt: string | null;
+  reviewer: string | null;
+};
+
+export type GbpReviews = {
+  reviews: GbpReview[];
+  /** Google's own figures for the whole profile, not just the page we read. */
+  averageRating: number | null;
+  totalReviews: number | null;
+};

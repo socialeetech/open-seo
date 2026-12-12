@@ -247,6 +247,13 @@ async function getOverview(projectId: string, trackerId: string) {
   };
 }
 
+/** The newest reviews and who has answered them. Read-only: replies go out from Google. */
+async function getReviews(projectId: string, trackerId: string) {
+  const link = await requireLink(projectId, trackerId);
+  const token = await tokenFor(link);
+  return GbpClient.listReviews(token, link.accountName, link.locationName);
+}
+
 async function createPost(input: {
   projectId: string;
   trackerId: string;
@@ -279,5 +286,6 @@ export const GbpService = {
   link: linkLocation,
   unlink,
   getOverview,
+  getReviews,
   createPost,
 };
