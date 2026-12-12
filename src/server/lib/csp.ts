@@ -52,7 +52,7 @@ export function reportOnlyCsp(options: {
     "default-src 'self'",
     `script-src 'self' 'nonce-${options.nonce}' 'report-sample' ${TURNSTILE} ${posthog}`,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob: https://www.google.com https://*.gstatic.com",
+    "img-src 'self' data: blob: https://www.google.com https://*.gstatic.com https://tile.openstreetmap.org",
     "font-src 'self' data:",
     `connect-src 'self' wss://${options.host} ${posthog} ${TURNSTILE}`,
     `frame-src 'self' ${TURNSTILE}`,

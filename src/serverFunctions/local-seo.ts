@@ -1,7 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
+import { LocalAuditService } from "@/server/features/local-seo/services/LocalAuditService";
 import { LocalSeoService } from "@/server/features/local-seo/services/LocalSeoService";
 import { requireProjectContext } from "./middleware";
 import {
+  checkLocalWebsiteSchema,
   createLocalTrackerSchema,
   localLookupSchema,
   localProjectSchema,
@@ -78,4 +80,21 @@ export const getLocalScan = createServerFn({ method: "POST" })
   .validator(localScanIdSchema)
   .handler(({ data, context }) =>
     LocalSeoService.getScan(context.projectId, data.scanId),
+  );
+
+export const getLocalAudit = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(localTrackerIdSchema)
+  .handler(({ data, context }) =>
+    LocalAuditService.getAudit(context.projectId, data.trackerId),
+  );
+export const checkLocalWebsite = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(checkLocalWebsiteSchema)
+  .handler(({ data, context }) =>
+    LocalAuditService.checkWebsite(
+      context.projectId,
+      data.trackerId,
+      data.website,
+    ),
   );

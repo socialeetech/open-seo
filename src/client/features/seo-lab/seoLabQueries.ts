@@ -2,6 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 import {
   getAeoReadiness,
   getEditImpact,
+  getContentGapData,
   getLinkMap,
   getExperimentReadout,
   getWordpressStatus,
@@ -86,6 +87,14 @@ export const aeoQuery = (projectId: string) =>
   queryOptions({
     queryKey: ["seoLab", "aeo", projectId],
     queryFn: () => getAeoReadiness({ data: { projectId } }),
+    staleTime: 10 * 60 * 1000,
+    retry: false,
+  });
+
+export const contentGapsQuery = (projectId: string) =>
+  queryOptions({
+    queryKey: ["seoLab", "contentGaps", projectId],
+    queryFn: () => getContentGapData({ data: { projectId } }),
     staleTime: 10 * 60 * 1000,
     retry: false,
   });

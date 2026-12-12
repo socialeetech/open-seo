@@ -48,29 +48,37 @@ export function GoogleMapsTiles({ projectId }: { projectId: string }) {
   }, [copyright.isError]);
 
   if (copyright.isError) {
-    // In the room kept for Google's logo, so it never covers a pin.
+    // The note sits in the room kept for Google's logo, so it never covers a pin.
+    // OpenStreetMap needs no key, so the grid stays readable without Google.
     return (
-      <div
-        ref={note}
-        className="o-ls-map-note"
-        role="status"
-        title="Google Maps tiles couldn't load. Check the map key's access and quota."
-      >
-        <MapPinIcon aria-hidden />
-        <span>
-          <b>Map unavailable</b> Google Maps tiles couldn't load.
-        </span>
-        <button
-          type="button"
-          className="o-ls-x"
-          aria-label="Try loading the map again"
-          title="Try again"
-          disabled={copyright.isFetching}
-          onClick={() => void copyright.refetch()}
+      <>
+        <TileLayer
+          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+          maxZoom={19}
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        />
+        <div
+          ref={note}
+          className="o-ls-map-note"
+          role="status"
+          title="Google Maps tiles couldn't load. Check the map key's access and quota."
         >
-          <ArrowClockwiseIcon aria-hidden />
-        </button>
-      </div>
+          <MapPinIcon aria-hidden />
+          <span>
+            <b>OpenStreetMap</b> Google Maps tiles couldn't load.
+          </span>
+          <button
+            type="button"
+            className="o-ls-x"
+            aria-label="Try loading Google Maps again"
+            title="Try again"
+            disabled={copyright.isFetching}
+            onClick={() => void copyright.refetch()}
+          >
+            <ArrowClockwiseIcon aria-hidden />
+          </button>
+        </div>
+      </>
     );
   }
   if (copyright.isPending) return null;

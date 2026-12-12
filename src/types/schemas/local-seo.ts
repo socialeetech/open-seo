@@ -55,3 +55,8 @@ export const startLocalCheckSchema = localTrackerIdSchema.extend({
   requestId: z.uuid(),
   maxCostCredits: z.number().int().nonnegative(),
 });
+
+export const checkLocalWebsiteSchema = localTrackerIdSchema.extend({
+  /** Defaults to the project's domain. */
+  website: z.string().trim().max(300).optional(),
+});
