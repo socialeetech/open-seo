@@ -64,6 +64,7 @@ import { Route as AppPProjectIdDomainRouteImport } from './routes/_app/p/$projec
 import { Route as AppPProjectIdKeywordsRouteImport } from './routes/_app/p/$projectId/keywords'
 import { Route as AppPProjectIdLabRouteImport } from './routes/_app/p/$projectId/lab'
 import { Route as AppPProjectIdLinkMapRouteImport } from './routes/_app/p/$projectId/link-map'
+import { Route as AppPProjectIdActionPlanRouteImport } from './routes/_app/p/$projectId/action-plan'
 import { Route as AppPProjectIdContentGapsRouteImport } from './routes/_app/p/$projectId/content-gaps'
 import { Route as AppPProjectIdLocalSeoRouteImport } from './routes/_app/p/$projectId/local-seo'
 import { Route as AppPProjectIdPagesRouteImport } from './routes/_app/p/$projectId/pages'
@@ -375,6 +376,11 @@ const AppPProjectIdLinkMapRoute = AppPProjectIdLinkMapRouteImport.update({
   path: '/link-map',
   getParentRoute: () => AppPProjectIdRouteRoute,
 } as any)
+const AppPProjectIdActionPlanRoute = AppPProjectIdActionPlanRouteImport.update({
+  id: '/action-plan',
+  path: '/action-plan',
+  getParentRoute: () => AppPProjectIdRouteRoute,
+} as any)
 const AppPProjectIdContentGapsRoute = AppPProjectIdContentGapsRouteImport.update({
   id: '/content-gaps',
   path: '/content-gaps',
@@ -596,6 +602,7 @@ export interface FileRoutesByFullPath {
   '/p/$projectId/keywords': typeof AppPProjectIdKeywordsRoute
   '/p/$projectId/lab': typeof AppPProjectIdLabRoute
   '/p/$projectId/link-map': typeof AppPProjectIdLinkMapRoute
+  '/p/$projectId/action-plan': typeof AppPProjectIdActionPlanRoute
   '/p/$projectId/content-gaps': typeof AppPProjectIdContentGapsRoute
   '/p/$projectId/local-seo': typeof AppPProjectIdLocalSeoRouteWithChildren
   '/p/$projectId/pages': typeof AppPProjectIdPagesRoute
@@ -677,6 +684,7 @@ export interface FileRoutesByTo {
   '/p/$projectId/keywords': typeof AppPProjectIdKeywordsRoute
   '/p/$projectId/lab': typeof AppPProjectIdLabRoute
   '/p/$projectId/link-map': typeof AppPProjectIdLinkMapRoute
+  '/p/$projectId/action-plan': typeof AppPProjectIdActionPlanRoute
   '/p/$projectId/content-gaps': typeof AppPProjectIdContentGapsRoute
   '/p/$projectId/pages': typeof AppPProjectIdPagesRoute
   '/p/$projectId/prompt-explorer': typeof AppPProjectIdPromptExplorerRoute
@@ -762,6 +770,7 @@ export interface FileRoutesById {
   '/_app/p/$projectId/keywords': typeof AppPProjectIdKeywordsRoute
   '/_app/p/$projectId/lab': typeof AppPProjectIdLabRoute
   '/_app/p/$projectId/link-map': typeof AppPProjectIdLinkMapRoute
+  '/_app/p/$projectId/action-plan': typeof AppPProjectIdActionPlanRoute
   '/_app/p/$projectId/content-gaps': typeof AppPProjectIdContentGapsRoute
   '/_app/p/$projectId/local-seo': typeof AppPProjectIdLocalSeoRouteWithChildren
   '/_app/p/$projectId/pages': typeof AppPProjectIdPagesRoute
@@ -848,6 +857,7 @@ export interface FileRouteTypes {
     | '/p/$projectId/keywords'
     | '/p/$projectId/lab'
     | '/p/$projectId/link-map'
+    | '/p/$projectId/action-plan'
     | '/p/$projectId/content-gaps'
     | '/p/$projectId/local-seo'
     | '/p/$projectId/pages'
@@ -929,6 +939,7 @@ export interface FileRouteTypes {
     | '/p/$projectId/keywords'
     | '/p/$projectId/lab'
     | '/p/$projectId/link-map'
+    | '/p/$projectId/action-plan'
     | '/p/$projectId/content-gaps'
     | '/p/$projectId/pages'
     | '/p/$projectId/prompt-explorer'
@@ -1013,6 +1024,7 @@ export interface FileRouteTypes {
     | '/_app/p/$projectId/keywords'
     | '/_app/p/$projectId/lab'
     | '/_app/p/$projectId/link-map'
+    | '/_app/p/$projectId/action-plan'
     | '/_app/p/$projectId/content-gaps'
     | '/_app/p/$projectId/local-seo'
     | '/_app/p/$projectId/pages'
@@ -1467,6 +1479,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPProjectIdLinkMapRouteImport
       parentRoute: typeof AppPProjectIdRouteRoute
     }
+    '/_app/p/$projectId/action-plan': {
+      id: '/_app/p/$projectId/action-plan'
+      path: '/action-plan'
+      fullPath: '/p/$projectId/action-plan'
+      preLoaderRoute: typeof AppPProjectIdActionPlanRouteImport
+      parentRoute: typeof AppPProjectIdRouteRoute
+    }
     '/_app/p/$projectId/content-gaps': {
       id: '/_app/p/$projectId/content-gaps'
       path: '/content-gaps'
@@ -1775,6 +1794,7 @@ interface AppPProjectIdRouteRouteChildren {
   AppPProjectIdKeywordsRoute: typeof AppPProjectIdKeywordsRoute
   AppPProjectIdLabRoute: typeof AppPProjectIdLabRoute
   AppPProjectIdLinkMapRoute: typeof AppPProjectIdLinkMapRoute
+  AppPProjectIdActionPlanRoute: typeof AppPProjectIdActionPlanRoute
   AppPProjectIdContentGapsRoute: typeof AppPProjectIdContentGapsRoute
   AppPProjectIdLocalSeoRoute: typeof AppPProjectIdLocalSeoRouteWithChildren
   AppPProjectIdPagesRoute: typeof AppPProjectIdPagesRoute
@@ -1804,6 +1824,7 @@ const AppPProjectIdRouteRouteChildren: AppPProjectIdRouteRouteChildren = {
   AppPProjectIdKeywordsRoute: AppPProjectIdKeywordsRoute,
   AppPProjectIdLabRoute: AppPProjectIdLabRoute,
   AppPProjectIdLinkMapRoute: AppPProjectIdLinkMapRoute,
+  AppPProjectIdActionPlanRoute: AppPProjectIdActionPlanRoute,
   AppPProjectIdContentGapsRoute: AppPProjectIdContentGapsRoute,
   AppPProjectIdLocalSeoRoute: AppPProjectIdLocalSeoRouteWithChildren,
   AppPProjectIdPagesRoute: AppPProjectIdPagesRoute,

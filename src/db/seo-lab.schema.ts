@@ -204,3 +204,17 @@ export const rankSerpResults = sqliteTable(
     index("rank_serp_results_config_idx").on(table.configId),
   ],
 );
+
+// Per-project knobs for the Action plan. Priority terms lift searches that are
+// close to the business; ignore terms (usually the brand name) leave searches
+// out. Both are lists stored as JSON text.
+export const seoPlanSettings = sqliteTable("seo_plan_settings", {
+  projectId: text("project_id")
+    .primaryKey()
+    .references(() => projects.id, { onDelete: "cascade" }),
+  priorityTerms: text("priority_terms").notNull().default("[]"),
+  ignoreTerms: text("ignore_terms").notNull().default("[]"),
+  updatedAt: text("updated_at")
+    .notNull()
+    .default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+});
