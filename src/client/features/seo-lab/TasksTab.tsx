@@ -32,6 +32,8 @@ const CATEGORY_HELP: Record<TaskCategory, string> = {
     "Titles, descriptions, headings and images, plus snippets worth rewriting. Each one changes what searchers see.",
   technical:
     "What stops crawlers or slows pages: broken links, redirects, speed, robots.txt, sitemap and markup.",
+  local:
+    "Map rankings, Business Profile, reviews and local citations, from the Local SEO checks. Open Local Intelligence to see the map behind each one.",
 };
 
 function Stat({
@@ -81,8 +83,11 @@ export function TasksTab({ rank, rows, range, hasGsc }: Props) {
     rank.setStatus.mutate({
       id: task.id,
       status,
+      // Local tasks are judged on the map, and the server takes that baseline.
       baseline:
-        status === "done" ? rank.baselineFor(task.url, task.query) : null,
+        status === "done" && task.category !== "local"
+          ? rank.baselineFor(task.url, task.query)
+          : null,
     });
   const inputs = rank.inputs.data;
 
@@ -201,7 +206,10 @@ export function TasksTab({ rank, rows, range, hasGsc }: Props) {
               busy={rank.setStatus.isPending}
               onStatus={(status) => setStatus(task, status)}
               impact={
-                task.status === "done" && task.url && hasGsc
+                task.status === "done" &&
+                task.category !== "local" &&
+                task.url &&
+                hasGsc
                   ? impactOf(
                       task.baseline,
                       measure(rows, task.url, task.query, range),

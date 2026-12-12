@@ -1,21 +1,32 @@
-export type TaskCategory = "links" | "content" | "onpage" | "technical";
+export const TASK_CATEGORIES = [
+  "links",
+  "content",
+  "onpage",
+  "technical",
+  "local",
+] as const;
+export type TaskCategory = (typeof TASK_CATEGORIES)[number];
 export type TaskStatus = "open" | "doing" | "done" | "dismissed";
 /** Where the evidence came from. Only a source that was read in full can
  *  declare one of its tasks fixed. */
-export type TaskSource = "gsc" | "site" | "audit";
+export const TASK_SOURCES = [
+  "gsc",
+  "site",
+  "audit",
+  "local",
+  "gbp",
+  "web",
+] as const;
+export type TaskSource = (typeof TASK_SOURCES)[number];
 
 export const CATEGORY_LABEL: Record<TaskCategory, string> = {
   links: "Internal links",
   content: "Content to add",
   onpage: "On-page changes",
   technical: "Technical fixes",
+  local: "Local SEO",
 };
-export const CATEGORIES: TaskCategory[] = [
-  "links",
-  "content",
-  "onpage",
-  "technical",
-];
+export const CATEGORIES: TaskCategory[] = [...TASK_CATEGORIES];
 
 /** A job the analysis found. Saved by key, so the same finding on the next
  *  refresh updates the task instead of creating another. */
@@ -131,4 +142,16 @@ export type TaskBaseline = {
   position: number;
   start: string;
   end: string;
+  /** Local tasks are judged on the map score instead of clicks. */
+  local?: LocalBaseline;
+};
+
+export type LocalBaseline = {
+  trackerId: string;
+  /** The keyword the task was about, or null for the whole location. */
+  keyword: string | null;
+  /** Visibility score (0-100) on the day it was marked done. */
+  score: number;
+  top3Share: number;
+  at: string;
 };

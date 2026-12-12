@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { CaretDownIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { pathOf } from "@/shared/seo-plan/ctr";
+import type { LocalImpact } from "@/shared/local-intel/impact";
 import type { Impact } from "@/shared/seo-tasks/impact";
 import type { StoredTask, TaskStatus } from "@/shared/seo-tasks/types";
 import { Score } from "./PlanTables";
@@ -9,6 +10,9 @@ const SOURCE_LABEL = {
   gsc: "Search Console",
   site: "Site read",
   audit: "Site audit",
+  local: "Map scans",
+  gbp: "Business Profile",
+  web: "Website check",
 } as const;
 
 const sign = (n: number) => (n > 0 ? `+${n}` : String(n));
@@ -45,9 +49,30 @@ function ImpactLine({ impact }: { impact: Impact }) {
   );
 }
 
+function LocalImpactLine({ impact }: { impact: LocalImpact }) {
+  if (!impact.ready) {
+    return (
+      <p className="o-hint">
+        {impact.reason === "wait"
+          ? `Map impact shows in ${impact.daysLeft} ${impact.daysLeft === 1 ? "day" : "days"}. Local results are slow to react.`
+          : "Run a new check on the map to see what this changed. It needs a scan taken after the task was done."}
+      </p>
+    );
+  }
+  const tone =
+    impact.verdict === "up"
+      ? "text-[#15803d]"
+      : impact.verdict === "down"
+        ? "text-[#dc2626]"
+        : "text-[var(--o-ink-2)]";
+  return <p className={`text-[12px] ${tone}`}>{impact.note}</p>;
+}
+
 type Props = {
   task: StoredTask;
   impact: Impact | null;
+  /** For tasks about the map, judged on the visibility score. */
+  localImpact?: LocalImpact | null;
   busy: boolean;
   onStatus: (status: TaskStatus) => void;
 };
@@ -163,6 +188,11 @@ export function TaskCard(props: Props) {
           {impact ? (
             <div className="ml-5 mt-1.5">
               <ImpactLine impact={impact} />
+            </div>
+          ) : null}
+          {props.localImpact ? (
+            <div className="ml-5 mt-1.5">
+              <LocalImpactLine impact={props.localImpact} />
             </div>
           ) : null}
         </div>

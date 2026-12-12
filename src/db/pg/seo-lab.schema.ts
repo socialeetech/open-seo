@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { TASK_CATEGORIES, TASK_SOURCES } from "@/shared/seo-tasks/types";
 import {
   index,
   integer,
@@ -194,10 +195,10 @@ export const seoTasks = pgTable(
       .references(() => projects.id, { onDelete: "cascade" }),
     key: text("key").notNull(),
     category: text("category", {
-      enum: ["links", "content", "onpage", "technical"],
+      enum: TASK_CATEGORIES,
     }).notNull(),
     type: text("type").notNull(),
-    source: text("source", { enum: ["gsc", "site", "audit"] }).notNull(),
+    source: text("source", { enum: TASK_SOURCES }).notNull(),
     title: text("title").notNull(),
     detail: text("detail").notNull(),
     steps: text("steps").notNull().default("[]"),
