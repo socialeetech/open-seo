@@ -21,8 +21,11 @@ export type PageRole =
   | "dead_end"
   | "standalone";
 
-export const HUB_MIN_INBOUND = 5;
-export const HUB_MIN_OUTBOUND = 3;
+const HUB_MIN_INBOUND = 5;
+const HUB_MIN_OUTBOUND = 3;
+// On a site where every page carries "related" links, 5 inbound is common.
+// A hub also has to sit in the top tenth of the site for inbound links.
+const HUB_TOP_SHARE = 0.1;
 
 export type GraphNode = {
   url: string;
@@ -67,8 +70,15 @@ export function buildLinkGraph(pages: GraphPage[]) {
     }
   }
 
+  const counts = pages.map(
+    (page) => inboundFrom.get(pageKey(page.url) ?? "")?.size ?? 0,
+  );
+  counts.sort((a, b) => b - a);
+  const cutoff =
+    counts[Math.max(Math.ceil(counts.length * HUB_TOP_SHARE) - 1, 0)] ?? 0;
+  const hubInbound = Math.max(HUB_MIN_INBOUND, cutoff);
   const isHub = (key: string) =>
-    (inboundFrom.get(key)?.size ?? 0) >= HUB_MIN_INBOUND &&
+    (inboundFrom.get(key)?.size ?? 0) >= hubInbound &&
     (outboundTo.get(key)?.size ?? 0) >= HUB_MIN_OUTBOUND;
 
   const nodes: GraphNode[] = pages.flatMap((page) => {
