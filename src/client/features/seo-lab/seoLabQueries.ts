@@ -3,6 +3,8 @@ import {
   getExperimentReadout,
   getWordpressStatus,
   getKeyEventActivity,
+  getPageInsights,
+  listPageInsights,
   listChanges,
   listExperiments,
 } from "@/serverFunctions/seoLab";
@@ -40,4 +42,21 @@ export const wordpressStatusQuery = (projectId: string) =>
   queryOptions({
     queryKey: ["seoLab", "wordpress", projectId],
     queryFn: () => getWordpressStatus({ data: { projectId } }),
+  });
+
+export const pageListQuery = (projectId: string) =>
+  queryOptions({
+    queryKey: ["seoLab", "pages", projectId],
+    queryFn: () => listPageInsights({ data: { projectId } }),
+    // Reads Search Console and GA4 once for the whole site.
+    staleTime: 10 * 60 * 1000,
+    retry: false,
+  });
+
+export const pageDetailQuery = (projectId: string, url: string) =>
+  queryOptions({
+    queryKey: ["seoLab", "page", projectId, url],
+    queryFn: () => getPageInsights({ data: { projectId, url } }),
+    staleTime: 10 * 60 * 1000,
+    retry: false,
   });

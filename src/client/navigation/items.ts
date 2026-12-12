@@ -12,6 +12,7 @@ import {
   ChatCenteredIcon,
   MagnifyingGlassIcon,
   TrendUpIcon,
+  FilesIcon,
   FlaskIcon,
 } from "@phosphor-icons/react";
 import { linkOptions } from "@tanstack/react-router";
@@ -50,6 +51,11 @@ const projectNavItems = [
     to: "/p/$projectId/search-performance" as const,
     label: "GSC Insights",
     icon: GoogleGlyphMuted,
+  },
+  {
+    to: "/p/$projectId/pages" as const,
+    label: "Pages",
+    icon: FilesIcon,
   },
   {
     to: "/p/$projectId/lab" as const,
@@ -156,6 +162,7 @@ export function getProjectNavGroups(projectId: string) {
       label: "My Site",
       items: [
         byPath("/p/$projectId/search-performance"),
+        byPath("/p/$projectId/pages"),
         byPath("/p/$projectId/lab"),
         byPath("/p/$projectId/rank-tracking"),
         byPath("/p/$projectId/local-seo"),

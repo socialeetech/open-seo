@@ -11,6 +11,10 @@ import {
   type PageSnapshot,
 } from "@/server/features/seo-lab/services/wordpressDiff";
 import { shiftDay } from "@/server/features/seo-lab/services/experimentReadout";
+import {
+  extractPageDetails,
+  yoastHeadSchema,
+} from "@/server/features/seo-lab/services/pageDetails";
 import { AppError } from "@/server/lib/errors";
 
 // Reads a WordPress site's public REST API and logs edits into the change log.
@@ -37,6 +41,7 @@ const wpItemSchema = z.object({
       title: z.string().optional(),
       description: z.string().optional(),
     })
+    .passthrough()
     .optional(),
 });
 type WpItem = z.infer<typeof wpItemSchema>;
@@ -106,15 +111,33 @@ async function snapshotOf(item: WpItem): Promise<PageSnapshot> {
   };
 }
 
+function detailsOf(item: WpItem): string {
+  const yoast = yoastHeadSchema.safeParse(item.yoast_head_json);
+  return JSON.stringify(
+    extractPageDetails({
+      html: item.content?.rendered ?? "",
+      pageUrl: item.link,
+      publishedAt: item.date,
+      yoast: yoast.success ? yoast.data : undefined,
+    }),
+  );
+}
+
 async function syncProject(projectId: string) {
   const source = await WordpressRepository.getSource(projectId);
   if (!source) {
     throw new AppError("NOT_FOUND", "No WordPress site is connected yet.");
   }
   const baseline = source.lastSyncedAt === null;
-  const since = baseline
-    ? null
-    : shiftDay(source.lastSyncedAt!.slice(0, 10), -OVERLAP_DAYS);
+  // Pages read before page details existed get one full re-read to fill them
+  // in. It records details only: those pages weren't edited, so it logs nothing.
+  const backfill =
+    !baseline &&
+    (await WordpressRepository.countPagesWithoutDetails(projectId)) > 0;
+  const since =
+    baseline || backfill
+      ? null
+      : shiftDay(source.lastSyncedAt!.slice(0, 10), -OVERLAP_DAYS);
 
   let logged = 0;
   let seen = 0;
@@ -145,7 +168,8 @@ async function syncProject(projectId: string) {
       const changeRows = [];
       for (const item of fetched.items) {
         const prev = previous.get(item.id);
-        if (prev?.modifiedAt === item.modified) continue;
+        const unchanged = prev?.modifiedAt === item.modified;
+        if (unchanged && !(backfill && prev.details === null)) continue;
         const next = await snapshotOf(item);
         pageRows.push({
           projectId,
@@ -153,11 +177,12 @@ async function syncProject(projectId: string) {
           wpId: item.id,
           url: item.link,
           modifiedAt: item.modified,
+          details: detailsOf(item),
           ...next,
         });
         // The first read is a baseline: it records what's there without
         // pretending every page was edited today.
-        if (baseline) continue;
+        if (baseline || unchanged) continue;
         changeRows.push({
           projectId,
           changeDate: changeDayFromModified(item.modified),
