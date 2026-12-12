@@ -1,6 +1,7 @@
 import { getDatabaseProvider } from "./provider";
 import * as sqliteApp from "./app.schema";
 import * as sqliteProjectContext from "./project-context.schema";
+import * as sqliteSeoLab from "./seo-lab.schema";
 import * as sqliteReports from "./reports.schema";
 import * as sqliteReportTemplates from "./report-templates.schema";
 import * as sqliteAudit from "./audit.schema";
@@ -17,6 +18,7 @@ import * as sqliteEmbeds from "./embeds.schema";
 import * as sqliteEveryAppTransfer from "./every-app-transfer.schema";
 import * as pgApp from "./pg/app.schema";
 import * as pgProjectContext from "./pg/project-context.schema";
+import * as pgSeoLab from "./pg/seo-lab.schema";
 import * as pgReports from "./pg/reports.schema";
 import * as pgReportTemplates from "./pg/report-templates.schema";
 import * as pgAudit from "./pg/audit.schema";
@@ -44,6 +46,7 @@ import * as pgEveryAppTransfer from "./pg/every-app-transfer.schema";
 // parity test is its drift guard.
 type AppSchema = typeof sqliteApp &
   typeof sqliteProjectContext &
+  typeof sqliteSeoLab &
   typeof sqliteReports &
   typeof sqliteReportTemplates &
   typeof sqliteAudit &
@@ -64,6 +67,7 @@ const runtimeSchema =
     ? {
         ...pgApp,
         ...pgProjectContext,
+        ...pgSeoLab,
         ...pgReports,
         ...pgReportTemplates,
         ...pgAudit,
@@ -82,6 +86,7 @@ const runtimeSchema =
     : {
         ...sqliteApp,
         ...sqliteProjectContext,
+        ...sqliteSeoLab,
         ...sqliteReports,
         ...sqliteReportTemplates,
         ...sqliteAudit,
@@ -128,6 +133,9 @@ export const {
   projectCompetitors,
   projectKeyPages,
   projectResearchLog,
+  projectChangeLog,
+  projectExperiments,
+  projectExperimentPages,
   reports,
   reportTemplates,
   audits,
