@@ -33,6 +33,9 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       DATAFORSEO_API_KEY: ${{ secrets.DATAFORSEO_API_KEY }}
       ACCESS_ALLOWED_EMAILS: ${{ secrets.ACCESS_ALLOWED_EMAILS }}
+      # Optional: Google sign-in for Search Console, GA4 and Business Profile.
+      GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+      GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -53,6 +56,10 @@ jobs:
             echo "AUTH_MODE=cloudflare_access"
             echo "ACCESS_ALLOWED_EMAILS=$ACCESS_ALLOWED_EMAILS"
             echo "CUSTOM_DOMAIN=aeo.socialee.in"
+            if [ -n "$GOOGLE_CLIENT_ID" ] && [ -n "$GOOGLE_CLIENT_SECRET" ]; then
+              echo "GOOGLE_CLIENT_ID=$GOOGLE_CLIENT_ID"
+              echo "GOOGLE_CLIENT_SECRET=$GOOGLE_CLIENT_SECRET"
+            fi
           } > .env.selfhost
       - run: node scripts/selfhost-deploy-preflight.mjs
       - run: pnpm build:report-widgets
