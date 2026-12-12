@@ -60,3 +60,16 @@ export const checkLocalWebsiteSchema = localTrackerIdSchema.extend({
   /** Defaults to the project's domain. */
   website: z.string().trim().max(300).optional(),
 });
+
+export const linkGbpSchema = localTrackerIdSchema.extend({
+  accountName: z.string().regex(/^accounts\/\d+$/),
+  locationName: z.string().regex(/^locations\/\d+$/),
+});
+export const createGbpPostSchema = localTrackerIdSchema.extend({
+  summary: z.string().trim().min(1).max(1500),
+  cta: z
+    .enum(["LEARN_MORE", "BOOK", "ORDER", "SHOP", "SIGN_UP", "CALL"])
+    .nullable(),
+  url: z.url().max(2000).nullable(),
+});
+export const startGbpLinkSchema = z.object({ callbackURL: z.string().min(1) });

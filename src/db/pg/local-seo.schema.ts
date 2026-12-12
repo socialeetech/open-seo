@@ -196,3 +196,31 @@ export const localRankResults = pgTable(
     index("local_rank_results_business_idx").on(t.businessId),
   ],
 );
+
+// Keep this definition structurally identical to ../local-seo.schema.ts.
+export const gbpLinks = pgTable(
+  "gbp_links",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    trackerId: text("tracker_id")
+      .notNull()
+      .references(() => localRankTrackers.id, { onDelete: "cascade" }),
+    connectedByUserId: text("connected_by_user_id").notNull(),
+    googleAccountId: text("google_account_id").notNull(),
+    accountName: text("account_name").notNull(),
+    locationName: text("location_name").notNull(),
+    title: text("title").notNull(),
+    createdAt: text("created_at")
+      .notNull()
+      .default(
+        sql`to_char(now() AT TIME ZONE 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`,
+      ),
+  },
+  (t) => [
+    uniqueIndex("gbp_links_tracker_idx").on(t.trackerId),
+    index("gbp_links_project_idx").on(t.projectId),
+  ],
+);

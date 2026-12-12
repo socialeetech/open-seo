@@ -71,6 +71,12 @@ beforeAll(async () => {
       sql.includes("CREATE UNIQUE INDEX"),
     ),
   );
+  // Later migration widens the partial index to the Business Profile grant.
+  await client.executeMultiple(
+    migrationStatements("drizzle/sqlite/0086_lean_spyke.sql", (sql) =>
+      sql.includes("account_google_grant_owner_idx"),
+    ),
+  );
   oauth = await import("./googleOAuth");
 });
 

@@ -44,7 +44,7 @@ function FindingRow({ finding }: { finding: Finding }) {
   );
 }
 
-function FindingList({ findings }: { findings: Finding[] }) {
+export function FindingList({ findings }: { findings: Finding[] }) {
   return (
     <ul className="divide-y divide-[var(--o-line)]">
       {findings.map((finding) => (

@@ -1,0 +1,283 @@
+import { AppError } from "@/server/lib/errors";
+import { GbpClient } from "@/server/lib/gbpClient";
+import { getGoogleAccessToken } from "@/server/features/google/googleOAuth";
+import { hasGoogleOAuthConfig } from "@/server/features/google/oauth-config";
+import { GbpRepository } from "@/server/features/local-seo/repositories/GbpRepository";
+import { LocalSeoRepository } from "@/server/features/local-seo/repositories/LocalSeoRepository";
+import {
+  GBP_OAUTH_PROVIDER_ID,
+  GBP_POST_MAX_CHARS,
+  type GbpCtaType,
+} from "@/shared/gbp";
+import { postIdeas } from "@/shared/gbp/postIdeas";
+import {
+  reviewProfile,
+  sortFindings,
+  type CategoryCandidate,
+} from "@/shared/gbp/review";
+import type { GbpLocation } from "@/shared/gbp/types";
+
+const INSIGHT_DAYS = 56;
+// Performance data trails the calendar by a couple of days.
+const INSIGHT_LAG_DAYS = 3;
+const MAX_CATEGORY_TERMS = 3;
+const MAX_KEYWORDS = 10;
+const DAY_MS = 86_400_000;
+
+async function requireTracker(projectId: string, trackerId: string) {
+  const tracker = await LocalSeoRepository.getTracker(projectId, trackerId);
+  if (!tracker)
+    throw new AppError(
+      "VALIDATION_ERROR",
+      "Local SEO tracker not found in this project.",
+    );
+  return tracker;
+}
+
+async function requireLink(projectId: string, trackerId: string) {
+  await requireTracker(projectId, trackerId);
+  const link = await GbpRepository.getLink(projectId, trackerId);
+  if (!link)
+    throw new AppError(
+      "VALIDATION_ERROR",
+      "Link a Google Business Profile to this business first.",
+    );
+  return link;
+}
+
+function tokenFor(link: {
+  connectedByUserId: string;
+  googleAccountId: string;
+}) {
+  return getGoogleAccessToken({
+    userId: link.connectedByUserId,
+    providerId: GBP_OAUTH_PROVIDER_ID,
+    accountId: link.googleAccountId,
+  });
+}
+
+function isoDay(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+async function getStatus(projectId: string, trackerId: string, userId: string) {
+  await requireTracker(projectId, trackerId);
+  const [configured, grant, link] = await Promise.all([
+    hasGoogleOAuthConfig(),
+    GbpRepository.getGrant(userId),
+    GbpRepository.getLink(projectId, trackerId),
+  ]);
+  return {
+    configured,
+    connected: grant !== null,
+    link: link
+      ? {
+          title: link.title,
+          locationName: link.locationName,
+          createdAt: link.createdAt,
+        }
+      : null,
+  };
+}
+
+/** Every location in every account the signed-in Google user manages. */
+async function listLocations(userId: string) {
+  const grant = await GbpRepository.getGrant(userId);
+  if (!grant)
+    throw new AppError(
+      "VALIDATION_ERROR",
+      "Connect Google Business Profile first.",
+    );
+  const token = await getGoogleAccessToken({
+    userId,
+    providerId: GBP_OAUTH_PROVIDER_ID,
+    accountId: grant.accountId,
+  });
+  const accounts = await GbpClient.listAccounts(token);
+  const lists = await Promise.all(
+    accounts.map(async (a) =>
+      (await GbpClient.listLocations(token, a.name)).map((location) => ({
+        accountName: a.name,
+        accountLabel: a.label,
+        location,
+      })),
+    ),
+  );
+  return lists.flat();
+}
+
+async function linkLocation(input: {
+  projectId: string;
+  trackerId: string;
+  userId: string;
+  accountName: string;
+  locationName: string;
+}) {
+  await requireTracker(input.projectId, input.trackerId);
+  const grant = await GbpRepository.getGrant(input.userId);
+  if (!grant)
+    throw new AppError(
+      "VALIDATION_ERROR",
+      "Connect Google Business Profile first.",
+    );
+  const token = await getGoogleAccessToken({
+    userId: input.userId,
+    providerId: GBP_OAUTH_PROVIDER_ID,
+    accountId: grant.accountId,
+  });
+  // Reading it proves this Google user really manages the location.
+  const location = await GbpClient.getLocation(token, input.locationName);
+  await GbpRepository.saveLink({
+    id: crypto.randomUUID(),
+    projectId: input.projectId,
+    trackerId: input.trackerId,
+    connectedByUserId: input.userId,
+    googleAccountId: grant.accountId,
+    accountName: input.accountName,
+    locationName: input.locationName,
+    title: location.title,
+  });
+}
+
+async function unlink(projectId: string, trackerId: string) {
+  await requireTracker(projectId, trackerId);
+  await GbpRepository.deleteLink(projectId, trackerId);
+}
+
+/** The search terms to look categories up by: the keywords without the place. */
+function categoryTerms(keywords: string[], location: GbpLocation): string[] {
+  const place = new Set(
+    (location.address ?? "")
+      .toLowerCase()
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter((w) => w.length > 2),
+  );
+  const terms = keywords.map((k) =>
+    k
+      .toLowerCase()
+      .split(/\s+/)
+      .filter((w) => !place.has(w) && !["in", "near", "me", "best"].includes(w))
+      .join(" ")
+      .trim(),
+  );
+  return [...new Set(terms.filter(Boolean))].slice(0, MAX_CATEGORY_TERMS);
+}
+
+async function getOverview(projectId: string, trackerId: string) {
+  const tracker = await requireTracker(projectId, trackerId);
+  const link = await requireLink(projectId, trackerId);
+  const token = await tokenFor(link);
+  const keywords = (await LocalSeoRepository.getKeywords(trackerId))
+    .slice(0, MAX_KEYWORDS)
+    .map((k) => k.keyword);
+
+  const location = await GbpClient.getLocation(token, link.locationName);
+  const end = new Date(Date.now() - INSIGHT_LAG_DAYS * DAY_MS);
+  const start = new Date(end.getTime() - (INSIGHT_DAYS - 1) * DAY_MS);
+  const lastMonth = new Date(end.getFullYear(), end.getMonth() - 1, 1);
+  const terms = categoryTerms(keywords, location);
+
+  // Each part can fail on its own (a missing permission, a quota) without
+  // hiding the rest.
+  const warnings: string[] = [];
+  const settle = async <T>(label: string, run: () => Promise<T>) => {
+    try {
+      return await run();
+    } catch (error) {
+      warnings.push(
+        `${label}: ${error instanceof AppError ? error.message : "couldn't be read."}`,
+      );
+      return null;
+    }
+  };
+  const [insights, searchKeywords, posts, candidates] = await Promise.all([
+    settle("Performance", () =>
+      GbpClient.getInsights(
+        token,
+        link.locationName,
+        isoDay(start),
+        isoDay(end),
+      ),
+    ),
+    settle("Search terms", () =>
+      GbpClient.getSearchKeywords(
+        token,
+        link.locationName,
+        lastMonth.getFullYear(),
+        lastMonth.getMonth() + 1,
+      ),
+    ),
+    settle("Posts", () =>
+      GbpClient.listPosts(token, link.accountName, link.locationName),
+    ),
+    settle("Categories", () =>
+      Promise.all(
+        terms.map(
+          async (term): Promise<CategoryCandidate> => ({
+            term,
+            categories: await GbpClient.searchCategories(token, term, "IN"),
+          }),
+        ),
+      ),
+    ),
+  ]);
+
+  const topTerms = [...(searchKeywords ?? [])];
+  topTerms.sort((a, b) => (b.impressions ?? 0) - (a.impressions ?? 0));
+  const findings = sortFindings(
+    reviewProfile({
+      location,
+      trackedKeywords: keywords,
+      insights,
+      searchKeywords: searchKeywords ?? [],
+      categoryCandidates: candidates ?? [],
+      lastPostAt: posts ? (posts[0]?.createdAt ?? null) : undefined,
+      now: new Date(),
+    }),
+  );
+  return {
+    trackerTitle: tracker.title,
+    location,
+    insights,
+    searchKeywords: topTerms,
+    posts: posts ?? [],
+    findings,
+    ideas: postIdeas(location, keywords),
+    warnings,
+  };
+}
+
+async function createPost(input: {
+  projectId: string;
+  trackerId: string;
+  summary: string;
+  cta: GbpCtaType | null;
+  url: string | null;
+}) {
+  const link = await requireLink(input.projectId, input.trackerId);
+  if (
+    input.summary.trim().length === 0 ||
+    input.summary.length > GBP_POST_MAX_CHARS
+  )
+    throw new AppError(
+      "VALIDATION_ERROR",
+      `A post needs 1 to ${GBP_POST_MAX_CHARS} characters.`,
+    );
+  if (input.cta && input.cta !== "CALL" && !input.url)
+    throw new AppError("VALIDATION_ERROR", "That button needs a link.");
+  const token = await tokenFor(link);
+  return GbpClient.createPost(token, link.accountName, link.locationName, {
+    summary: input.summary.trim(),
+    cta: input.cta,
+    url: input.url,
+  });
+}
+
+export const GbpService = {
+  getStatus,
+  listLocations,
+  link: linkLocation,
+  unlink,
+  getOverview,
+  createPost,
+};

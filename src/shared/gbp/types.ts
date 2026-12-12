@@ -1,0 +1,52 @@
+// What the app keeps of a Business Profile, read from Google's APIs.
+
+export type GbpLocation = {
+  /** "locations/456" */
+  name: string;
+  title: string;
+  address: string | null;
+  primaryCategory: { id: string; name: string } | null;
+  additionalCategories: Array<{ id: string; name: string }>;
+  description: string | null;
+  website: string | null;
+  phone: string | null;
+  hasHours: boolean;
+  placeId: string | null;
+  mapsUrl: string | null;
+};
+
+export type GbpMetric =
+  | "BUSINESS_IMPRESSIONS_DESKTOP_MAPS"
+  | "BUSINESS_IMPRESSIONS_DESKTOP_SEARCH"
+  | "BUSINESS_IMPRESSIONS_MOBILE_MAPS"
+  | "BUSINESS_IMPRESSIONS_MOBILE_SEARCH"
+  | "CALL_CLICKS"
+  | "WEBSITE_CLICKS"
+  | "BUSINESS_DIRECTION_REQUESTS"
+  | "BUSINESS_CONVERSATIONS"
+  | "BUSINESS_BOOKINGS";
+
+export type GbpDay = { date: string; value: number };
+
+export type GbpInsights = {
+  start: string;
+  end: string;
+  totals: Record<GbpMetric, number>;
+  daily: Record<GbpMetric, GbpDay[]>;
+};
+
+export type GbpSearchKeyword = {
+  keyword: string;
+  /** Monthly searches that showed the profile. Below Google's floor this is null. */
+  impressions: number | null;
+  /** Google reports "fewer than N" for rare terms. */
+  lessThan: number | null;
+};
+
+export type GbpPost = {
+  name: string;
+  summary: string;
+  createdAt: string | null;
+  state: string | null;
+  searchUrl: string | null;
+};

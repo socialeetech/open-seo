@@ -14,6 +14,11 @@ import {
   GA4_OAUTH_SCOPES,
 } from "@/shared/ga4";
 import {
+  GBP_DATA_SCOPE,
+  GBP_OAUTH_PROVIDER_ID,
+  GBP_OAUTH_SCOPES,
+} from "@/shared/gbp";
+import {
   GOOGLE_LINK_ERROR_PARAM,
   type GoogleLinkProvider,
 } from "@/shared/google-link";
@@ -83,6 +88,15 @@ export const GA4_INTEGRATION: GoogleOAuthIntegration = {
   callbackPath: "/api/ga4/oauth/callback",
   scopes: GA4_OAUTH_SCOPES,
   requiredScope: GA4_DATA_SCOPE,
+};
+
+export const GBP_INTEGRATION: GoogleOAuthIntegration = {
+  provider: "gbp",
+  providerId: GBP_OAUTH_PROVIDER_ID,
+  displayName: "Google Business Profile",
+  callbackPath: "/api/gbp/oauth/callback",
+  scopes: GBP_OAUTH_SCOPES,
+  requiredScope: GBP_DATA_SCOPE,
 };
 
 const googleTokenResponseSchema = z.object({
@@ -168,7 +182,7 @@ async function upsertGrant(input: {
     })
     .onConflictDoUpdate({
       target: [account.userId, account.providerId, account.accountId],
-      targetWhere: sql`${account.providerId} in ('google-search-console', 'google-analytics')`,
+      targetWhere: sql`${account.providerId} in ('google-search-console', 'google-analytics', 'google-business-profile')`,
       set: {
         ...accountValues,
         // Google may omit the refresh token on a later consent. Keep the
