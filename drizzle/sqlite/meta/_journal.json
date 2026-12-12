@@ -617,6 +617,13 @@
       "when": 1797108146589,
       "tag": "0087_new_nick_fury",
       "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "6",
+      "when": 1797109300240,
+      "tag": "0088_clammy_earthquake",
+      "breakpoints": true
     }
   ]
 }

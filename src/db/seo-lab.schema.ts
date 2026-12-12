@@ -218,3 +218,76 @@ export const seoPlanSettings = sqliteTable("seo_plan_settings", {
     .notNull()
     .default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
 });
+
+// ============================================================================
+// Rank tasks: one row per thing to fix, kept across runs so the list is a
+// worklist rather than a report. `key` identifies a problem (for example
+// "links:orphan:site.com/page") so a re-run updates the row instead of adding
+// another. Lists (steps, evidence) and the baseline are JSON text.
+// ============================================================================
+
+export const seoTasks = sqliteTable(
+  "seo_tasks",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    category: text("category", {
+      enum: ["links", "content", "onpage", "technical"],
+    }).notNull(),
+    type: text("type").notNull(),
+    source: text("source", { enum: ["gsc", "site", "audit"] }).notNull(),
+    title: text("title").notNull(),
+    detail: text("detail").notNull(),
+    steps: text("steps").notNull().default("[]"),
+    evidence: text("evidence").notNull().default("[]"),
+    expect: text("expect").notNull().default(""),
+    url: text("url"),
+    query: text("query"),
+    priority: integer("priority").notNull().default(0),
+    estClicks: integer("est_clicks"),
+    status: text("status", { enum: ["open", "doing", "done", "dismissed"] })
+      .notNull()
+      .default("open"),
+    // 1 when a re-run found the problem gone without anyone ticking it off.
+    autoResolved: integer("auto_resolved").notNull().default(0),
+    // Search numbers for the page on the day it was marked done (JSON).
+    baseline: text("baseline"),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+    lastSeenAt: text("last_seen_at").notNull(),
+    doneAt: text("done_at"),
+  },
+  (table) => [
+    uniqueIndex("seo_tasks_project_key_uq").on(table.projectId, table.key),
+    index("seo_tasks_project_status_idx").on(table.projectId, table.status),
+  ],
+);
+
+// One row per project per day, written on each sync, so progress can be
+// charted: how many tasks were open, how many done, and the search numbers.
+export const seoTaskSnapshots = sqliteTable(
+  "seo_task_snapshots",
+  {
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    day: text("day").notNull(),
+    open: integer("open").notNull(),
+    doing: integer("doing").notNull(),
+    done: integer("done").notNull(),
+    potentialClicks: integer("potential_clicks").notNull().default(0),
+    byCategory: text("by_category").notNull().default("{}"),
+    gscClicks: integer("gsc_clicks"),
+    gscImpressions: integer("gsc_impressions"),
+    gscPosition: text("gsc_position"),
+  },
+  (table) => [
+    uniqueIndex("seo_task_snapshots_project_day_uq").on(
+      table.projectId,
+      table.day,
+    ),
+  ],
+);

@@ -34,9 +34,15 @@ async function insertChange(input: {
   category: ChangeCategory;
   summary: string;
   createdBy: Author;
+  // Set when the entry comes from something that can run twice (a ticked-off
+  // task), so the second run adds nothing.
+  externalId?: string;
 }) {
   const id = crypto.randomUUID();
-  await db.insert(projectChangeLog).values({ id, ...input });
+  await db
+    .insert(projectChangeLog)
+    .values({ id, ...input })
+    .onConflictDoNothing();
   return id;
 }
 

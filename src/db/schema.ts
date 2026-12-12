@@ -140,6 +140,8 @@ export const {
   projectWordpressPages,
   rankSerpResults,
   seoPlanSettings,
+  seoTasks,
+  seoTaskSnapshots,
   reports,
   reportTemplates,
   audits,

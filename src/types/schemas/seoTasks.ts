@@ -1,0 +1,53 @@
+import { z } from "zod";
+
+const category = z.enum(["links", "content", "onpage", "technical"]);
+const source = z.enum(["gsc", "site", "audit"]);
+const text = (max: number) => z.string().max(max);
+
+const draft = z.object({
+  key: text(300),
+  category,
+  type: text(80),
+  source,
+  title: text(240),
+  detail: text(800),
+  steps: z.array(text(500)).max(30),
+  evidence: z.array(text(500)).max(20),
+  expect: text(500),
+  url: text(600).nullable(),
+  query: text(300).nullable(),
+  priority: z.number().min(0).max(100),
+  estClicks: z.number().min(0).nullable(),
+  covers: z.array(text(300)).max(300).optional(),
+});
+
+const baseline = z.object({
+  clicks: z.number(),
+  impressions: z.number(),
+  position: z.number(),
+  start: text(10),
+  end: text(10),
+});
+
+export const seoTasksSchema = z.object({ projectId: z.string().min(1) });
+
+export const syncSeoTasksSchema = z.object({
+  projectId: z.string().min(1),
+  drafts: z.array(draft).max(200),
+  detectedKeys: z.array(text(300)).max(3000),
+  completeSources: z.array(source).max(3),
+  gsc: z
+    .object({
+      clicks: z.number(),
+      impressions: z.number(),
+      position: z.number().nullable(),
+    })
+    .nullable(),
+});
+
+export const updateSeoTaskSchema = z.object({
+  projectId: z.string().min(1),
+  id: z.string().min(1),
+  status: z.enum(["open", "doing", "done", "dismissed"]),
+  baseline: baseline.nullable(),
+});
