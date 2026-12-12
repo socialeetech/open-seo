@@ -3,8 +3,8 @@ import {
   groupAiReferrals,
   groupGaPages,
   pageFlags,
-  pageKey,
 } from "./pageMetrics";
+import { pageKey } from "@/shared/page-key";
 
 describe("pageKey", () => {
   it("treats host variants, trailing slashes and queries as one page", () => {

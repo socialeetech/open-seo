@@ -14,6 +14,8 @@ import {
   TrendUpIcon,
   FilesIcon,
   FlaskIcon,
+  RobotIcon,
+  TreeStructureIcon,
 } from "@phosphor-icons/react";
 import { linkOptions } from "@tanstack/react-router";
 import { GoogleGlyphMuted } from "@/client/features/gsc/GoogleGlyph";
@@ -56,6 +58,16 @@ const projectNavItems = [
     to: "/p/$projectId/pages" as const,
     label: "Pages",
     icon: FilesIcon,
+  },
+  {
+    to: "/p/$projectId/link-map" as const,
+    label: "Link map",
+    icon: TreeStructureIcon,
+  },
+  {
+    to: "/p/$projectId/ai-readiness" as const,
+    label: "AI readiness",
+    icon: RobotIcon,
   },
   {
     to: "/p/$projectId/lab" as const,
@@ -163,6 +175,8 @@ export function getProjectNavGroups(projectId: string) {
       items: [
         byPath("/p/$projectId/search-performance"),
         byPath("/p/$projectId/pages"),
+        byPath("/p/$projectId/link-map"),
+        byPath("/p/$projectId/ai-readiness"),
         byPath("/p/$projectId/lab"),
         byPath("/p/$projectId/rank-tracking"),
         byPath("/p/$projectId/local-seo"),

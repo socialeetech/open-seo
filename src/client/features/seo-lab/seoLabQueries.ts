@@ -1,6 +1,8 @@
 import { queryOptions } from "@tanstack/react-query";
 import {
+  getAeoReadiness,
   getEditImpact,
+  getLinkMap,
   getExperimentReadout,
   getWordpressStatus,
   getKeyEventActivity,
@@ -67,6 +69,23 @@ export const editImpactQuery = (projectId: string) =>
     queryKey: ["seoLab", "editImpact", projectId],
     queryFn: () => getEditImpact({ data: { projectId } }),
     // Two Search Console calls per edit day.
+    staleTime: 10 * 60 * 1000,
+    retry: false,
+  });
+
+// Both read every page of the site from WordPress, so keep the answer a while.
+export const linkMapQuery = (projectId: string) =>
+  queryOptions({
+    queryKey: ["seoLab", "linkMap", projectId],
+    queryFn: () => getLinkMap({ data: { projectId } }),
+    staleTime: 10 * 60 * 1000,
+    retry: false,
+  });
+
+export const aeoQuery = (projectId: string) =>
+  queryOptions({
+    queryKey: ["seoLab", "aeo", projectId],
+    queryFn: () => getAeoReadiness({ data: { projectId } }),
     staleTime: 10 * 60 * 1000,
     retry: false,
   });

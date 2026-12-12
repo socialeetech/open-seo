@@ -44,3 +44,43 @@ export function formatPoints(value: number | null | undefined): string {
   const rounded = Math.round(value);
   return `${rounded > 0 ? "+" : ""}${rounded} pts`;
 }
+
+export const ROLE_LABELS = {
+  home: "Home",
+  hub: "Hub",
+  support: "Supports a hub",
+  orphan: "Orphan",
+  dead_end: "Dead end",
+  standalone: "Standalone",
+} as const;
+
+export const ROLE_HELP = {
+  home: "The front page.",
+  hub: "Five or more pages link in and it links on to three or more. Likely a pillar page.",
+  support: "Links to a hub, so it feeds the pillar.",
+  orphan:
+    "No page links to it. Crawlers and readers can only find it from the sitemap.",
+  dead_end:
+    "Gets links but links to nothing, so readers have nowhere to go next.",
+  standalone: "Linked, but not connected to a hub.",
+} as const;
+
+export const ROLE_COLORS = {
+  home: "#111827",
+  hub: "#2563eb",
+  support: "#60a5fa",
+  orphan: "#dc2626",
+  dead_end: "#f59e0b",
+  standalone: "#94a3b8",
+} as const;
+
+export type RoleKey = keyof typeof ROLE_LABELS;
+
+export const ROLE_ORDER: RoleKey[] = [
+  "home",
+  "hub",
+  "support",
+  "standalone",
+  "dead_end",
+  "orphan",
+];
