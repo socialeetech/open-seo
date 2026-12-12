@@ -13,6 +13,7 @@ import {
   listChanges,
   listExperiments,
 } from "@/serverFunctions/seoLab";
+import { getSeoTaskInputs, listSeoTasks } from "@/serverFunctions/seoTasks";
 
 export const changesQuery = (projectId: string) =>
   queryOptions({
@@ -105,5 +106,20 @@ export const seoPlanQuery = (projectId: string) =>
     queryKey: ["seoLab", "seoPlan", projectId],
     queryFn: () => getSeoPlan({ data: { projectId } }),
     staleTime: 10 * 60 * 1000,
+    retry: false,
+  });
+
+export const seoTaskInputsQuery = (projectId: string) =>
+  queryOptions({
+    queryKey: ["seoLab", "seoTaskInputs", projectId],
+    queryFn: () => getSeoTaskInputs({ data: { projectId } }),
+    staleTime: 10 * 60 * 1000,
+    retry: false,
+  });
+
+export const seoTasksQuery = (projectId: string) =>
+  queryOptions({
+    queryKey: ["seoLab", "seoTasks", projectId],
+    queryFn: () => listSeoTasks({ data: { projectId } }),
     retry: false,
   });

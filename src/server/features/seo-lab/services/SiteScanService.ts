@@ -20,6 +20,8 @@ import {
 } from "@/server/features/seo-lab/services/wordpressApi";
 import { htmlToText } from "@/server/features/seo-lab/services/wordpressDiff";
 import { AppError } from "@/server/lib/errors";
+import { pageKey } from "@/shared/page-key";
+import type { SiteInputs } from "@/shared/seo-tasks/types";
 import { buildLinkGraph } from "@/shared/site-map/linkGraph";
 
 // Reads the whole site from WordPress's public content, once per request, and
@@ -245,8 +247,76 @@ async function getAeoReadiness(projectId: string) {
   };
 }
 
+// Enough of each page to match topics against, kept small so the answer stays
+// well under what a Worker response should carry.
+const TASK_TEXT_CHARS = 3_000;
+
+/**
+ * Everything the rank-task generators read from the site: each page's tags,
+ * headings and opening text, who links to whom, and the site-level checks.
+ * The browser turns it into tasks, off the Worker's CPU budget.
+ */
+async function getSiteInputs(projectId: string): Promise<SiteInputs> {
+  const [site, stored] = await Promise.all([
+    loadSite(projectId),
+    WordpressRepository.listAllPages(projectId),
+  ]);
+  const { nodes, edges } = buildLinkGraph(
+    site.pages.map((p) => ({
+      url: p.url,
+      title: p.title,
+      links: p.content.links,
+    })),
+  );
+  const graph = new Map(nodes.map((n) => [n.url, n]));
+  const meta = new Map(
+    stored.map((row) => [pageKey(row.url) ?? row.url, row] as const),
+  );
+  const pages = site.pages.map((p) => {
+    const headings = p.details?.headings ?? [];
+    const node = graph.get(p.url);
+    const saved = meta.get(pageKey(p.url) ?? p.url);
+    return {
+      url: p.url,
+      title: p.title,
+      type: p.type,
+      words: p.content.words,
+      metaTitle: saved?.metaTitle ?? null,
+      metaDescription: saved?.metaDescription ?? null,
+      h1: headings.filter((h) => h.level === 1).length,
+      h2: headings.filter((h) => h.level === 2).length,
+      headings: headings.map((h) => h.text),
+      robots: p.details?.robots ?? null,
+      canonical: p.details?.canonical ?? null,
+      schemaTypes: p.details?.schemaTypes ?? [],
+      imageCount: p.details?.imageCount ?? 0,
+      imagesMissingAlt: p.details?.imagesMissingAlt ?? 0,
+      questionHeadings: p.content.questionHeadings,
+      text: p.content.text.slice(0, TASK_TEXT_CHARS),
+      inbound: node?.inbound ?? 0,
+      outbound: node?.outbound ?? 0,
+      role: node?.role ?? "standalone",
+    };
+  });
+  const level = await siteLevel(projectId, site.origin);
+  return {
+    siteUrl: site.origin,
+    capped: site.capped,
+    pages,
+    edges: edges.map((e) => ({ from: e.from, to: e.to })),
+    site: {
+      robotsFound: level.robotsFound,
+      crawlers: level.crawlers,
+      sitemaps: level.sitemaps,
+      sitemapReachable: level.sitemapReachable,
+      indexnow: level.indexnow,
+    },
+  };
+}
+
 export const SiteScanService = {
   getLinkMap,
   getAeoReadiness,
   getContentGapData,
+  getSiteInputs,
 };

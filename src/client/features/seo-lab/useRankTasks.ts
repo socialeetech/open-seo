@@ -1,0 +1,136 @@
+import { useEffect, useMemo, useRef } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { syncSeoTasks, updateSeoTask } from "@/serverFunctions/seoTasks";
+import type {
+  Conflict,
+  Decay,
+  Demand,
+  Opportunity,
+  PlanSettings,
+  Row,
+} from "@/shared/seo-plan/types";
+import { measure } from "@/shared/seo-tasks/impact";
+import {
+  buildContext,
+  completeSources,
+  generateTasks,
+} from "@/shared/seo-tasks";
+import type { TaskBaseline, TaskStatus } from "@/shared/seo-tasks/types";
+import { seoTaskInputsQuery, seoTasksQuery } from "./seoLabQueries";
+
+type Analysis = {
+  rows: Row[];
+  opportunities: Opportunity[];
+  conflicts: Conflict[];
+  decay: Decay[];
+  demand: Demand[];
+  settings: PlanSettings;
+  hasGsc: boolean;
+  capped: boolean;
+  range: { start: string; end: string };
+};
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+function gscTotals(rows: Row[], hasGsc: boolean) {
+  if (!hasGsc) return null;
+  let clicks = 0;
+  let impressions = 0;
+  let weighted = 0;
+  for (const row of rows) {
+    clicks += row.clicks;
+    impressions += row.impressions;
+    weighted += row.position * row.impressions;
+  }
+  return {
+    clicks,
+    impressions,
+    position:
+      impressions > 0 ? Math.round((weighted / impressions) * 10) / 10 : null,
+  };
+}
+
+/**
+ * Finds the tasks (in the browser, from Search Console, the site and the last
+ * audit), keeps them in the database, and runs once a day on its own so the
+ * progress chart fills in.
+ */
+export function useRankTasks(projectId: string, analysis: Analysis) {
+  const queryClient = useQueryClient();
+  const inputs = useQuery(seoTaskInputsQuery(projectId));
+  const stored = useQuery(seoTasksQuery(projectId));
+  const ranAuto = useRef(false);
+
+  const generated = useMemo(() => {
+    if (!inputs.data) return null;
+    const ctx = buildContext({
+      rows: analysis.rows,
+      opportunities: analysis.opportunities,
+      conflicts: analysis.conflicts,
+      decay: analysis.decay,
+      demand: analysis.demand,
+      settings: analysis.settings,
+      site: inputs.data.site,
+      audit: inputs.data.audit,
+      hasGsc: analysis.hasGsc,
+    });
+    const { drafts, detectedKeys } = generateTasks(ctx);
+    return {
+      drafts,
+      detectedKeys,
+      completeSources: completeSources({
+        hasGsc: analysis.hasGsc && !analysis.capped,
+        hasSite: !!inputs.data.site && !inputs.data.site.capped,
+        hasAudit: !!inputs.data.audit,
+      }),
+    };
+  }, [inputs.data, analysis]);
+
+  const sync = useMutation({
+    mutationFn: () => {
+      if (!generated) throw new Error("Nothing to save yet.");
+      return syncSeoTasks({
+        data: {
+          projectId,
+          drafts: generated.drafts,
+          detectedKeys: generated.detectedKeys,
+          completeSources: generated.completeSources,
+          gsc: gscTotals(analysis.rows, analysis.hasGsc),
+        },
+      });
+    },
+    onSuccess: (result) =>
+      queryClient.setQueryData(seoTasksQuery(projectId).queryKey, {
+        tasks: result.tasks,
+        snapshots: result.snapshots,
+      }),
+  });
+
+  const setStatus = useMutation({
+    mutationFn: (input: {
+      id: string;
+      status: TaskStatus;
+      baseline: TaskBaseline | null;
+    }) => updateSeoTask({ data: { projectId, ...input } }),
+    onSuccess: () =>
+      queryClient.invalidateQueries({
+        queryKey: seoTasksQuery(projectId).queryKey,
+      }),
+  });
+
+  const lastDay = stored.data?.snapshots.at(-1)?.day ?? null;
+  useEffect(() => {
+    if (ranAuto.current || !generated || !stored.data) return;
+    const empty = stored.data.tasks.length === 0 && generated.drafts.length > 0;
+    if (!empty && lastDay === today()) return;
+    ranAuto.current = true;
+    sync.mutate();
+  }, [generated, stored.data, lastDay, sync]);
+
+  const baselineFor = (url: string | null, query: string | null) =>
+    url && analysis.hasGsc
+      ? measure(analysis.rows, url, query, analysis.range)
+      : null;
+
+  return { inputs, stored, generated, sync, setStatus, baselineFor };
+}
