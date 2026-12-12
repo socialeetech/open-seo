@@ -56,7 +56,7 @@ export const ROLE_LABELS = {
 
 export const ROLE_HELP = {
   home: "The front page.",
-  hub: "Five or more pages link in and it links on to three or more. Likely a pillar page.",
+  hub: "Among the most linked-to pages on the site and links on to three or more. Likely a pillar page.",
   support: "Links to a hub, so it feeds the pillar.",
   orphan:
     "No page links to it. Crawlers and readers can only find it from the sitemap.",
