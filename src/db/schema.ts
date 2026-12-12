@@ -175,6 +175,8 @@ export const {
   localRankBusinesses,
   localRankResults,
   gbpLinks,
+  localIntelSettings,
+  localCitations,
   stripeProjectsGrants,
   stripeProjectsResources,
   projectEmbeds,

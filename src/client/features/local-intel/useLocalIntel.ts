@@ -6,7 +6,8 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { seoTasksQuery } from "@/client/features/seo-lab/seoLabQueries";
-import { getGbpOverview, getGbpStatus } from "@/serverFunctions/gbp";
+import type { Finding } from "@/shared/local-seo-audit/types";
+import { useProfileFindings } from "./useProfile";
 import { getLocalIntel, syncLocalTasks } from "@/serverFunctions/local-intel";
 import { updateSeoTask } from "@/serverFunctions/seoTasks";
 import { buildLeague, sectorLeaders } from "@/shared/local-intel/competitors";
@@ -14,7 +15,6 @@ import { diagnose } from "@/shared/local-intel/diagnose";
 import { generateLocalTasks } from "@/shared/local-intel/tasks";
 import { trackerOfKey } from "@/shared/local-intel/taskKit";
 import { checkTrend } from "@/shared/local-intel/visibility";
-import type { Finding } from "@/shared/local-seo-audit/types";
 import type {
   TaskDraft,
   TaskSource,
@@ -28,27 +28,6 @@ export const localIntelQuery = (projectId: string, trackerId: string) =>
     staleTime: 60_000,
     retry: false,
   });
-
-/**
- * The profile review's findings, if a Business Profile is linked and Google
- * answers. Null when it isn't, so its tasks are never closed on a failed read.
- */
-function useProfileFindings(projectId: string, trackerId: string) {
-  const status = useQuery({
-    queryKey: ["localSeo", projectId, "gbp", trackerId, "status"],
-    queryFn: () => getGbpStatus({ data: { projectId, trackerId } }),
-  });
-  const linked = !!status.data?.link;
-  const overview = useQuery({
-    queryKey: ["localSeo", projectId, "gbp", trackerId, "overview"],
-    queryFn: () => getGbpOverview({ data: { projectId, trackerId } }),
-    enabled: linked,
-    retry: false,
-    staleTime: 5 * 60 * 1000,
-  });
-  const findings: Finding[] | null = overview.data?.findings ?? null;
-  return { status, overview, findings, linked };
-}
 
 type Options = {
   projectId: string;

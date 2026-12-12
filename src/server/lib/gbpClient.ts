@@ -7,13 +7,16 @@ import {
   locationsResponseSchema,
   performanceResponseSchema,
   postsResponseSchema,
+  reviewsResponseSchema,
   toInsights,
   toKeywords,
   toLocation,
   toPosts,
+  toReviews,
   GBP_METRICS,
 } from "@/shared/gbp/parse";
 import type { GbpCtaType } from "@/shared/gbp";
+import type { GbpReview } from "@/shared/gbp/types";
 
 // Thin client for the Business Profile APIs. Each product has its own host.
 // Google doesn't open them to every Cloud project: access is requested, and
@@ -27,6 +30,7 @@ const TIMEOUT_MS = 20_000;
 const LOCATION_FIELDS =
   "name,title,storefrontAddress,categories,profile,websiteUri,phoneNumbers,regularHours,metadata";
 const MAX_LOCATION_PAGES = 5;
+const MAX_REVIEW_PAGES = 4;
 
 function accessMessage(status: number, body: string): string | null {
   if (
@@ -198,6 +202,33 @@ export const GbpClient = {
       postsResponseSchema,
     );
     return toPosts(raw);
+  },
+
+  /** The newest reviews, up to about 200, with Google's own average and total. */
+  async listReviews(token: string, accountName: string, locationName: string) {
+    const reviews: GbpReview[] = [];
+    let averageRating: number | null = null;
+    let totalReviews: number | null = null;
+    let pageToken: string | undefined;
+    for (let page = 0; page < MAX_REVIEW_PAGES; page++) {
+      const params = new URLSearchParams({
+        pageSize: "50",
+        orderBy: "updateTime desc",
+      });
+      if (pageToken) params.set("pageToken", pageToken);
+      const raw = await request(
+        token,
+        `${LEGACY}/${accountName}/${locationName}/reviews?${params}`,
+        reviewsResponseSchema,
+      );
+      const parsed = toReviews(raw);
+      reviews.push(...parsed.reviews);
+      averageRating = parsed.averageRating ?? averageRating;
+      totalReviews = parsed.totalReviews ?? totalReviews;
+      pageToken = raw.nextPageToken;
+      if (!pageToken) break;
+    }
+    return { reviews, averageRating, totalReviews };
   },
 
   async createPost(

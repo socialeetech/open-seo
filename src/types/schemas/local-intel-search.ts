@@ -5,7 +5,12 @@ export const LOCAL_INTEL_TABS = [
   "visibility",
   "competitors",
   "why",
+  "reviews",
+  "organic",
+  "citations",
+  "ai",
   "tasks",
+  "setup",
 ] as const;
 export type LocalIntelTab = (typeof LOCAL_INTEL_TABS)[number];
 

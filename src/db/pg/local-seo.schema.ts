@@ -224,3 +224,53 @@ export const gbpLinks = pgTable(
     index("gbp_links_project_idx").on(t.projectId),
   ],
 );
+
+// What we know about a location that Google doesn't tell us: the phone and
+// website the business really uses, the places it serves, and what it is.
+// These feed the keyword ideas, the AI prompts and the citation check.
+export const localIntelSettings = pgTable("local_intel_settings", {
+  trackerId: text("tracker_id")
+    .primaryKey()
+    .references(() => localRankTrackers.id, { onDelete: "cascade" }),
+  projectId: text("project_id")
+    .notNull()
+    .references(() => projects.id, { onDelete: "cascade" }),
+  businessType: text("business_type"),
+  phone: text("phone"),
+  website: text("website"),
+  // JSON array of place names the business serves.
+  serviceAreas: text("service_areas").notNull().default("[]"),
+  updatedAt: text("updated_at").notNull(),
+});
+
+// One row per directory the business is (or should be) listed in. Filled in by
+// hand: checking directories automatically isn't something we can do reliably.
+export const localCitations = pgTable(
+  "local_citations",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    trackerId: text("tracker_id")
+      .notNull()
+      .references(() => localRankTrackers.id, { onDelete: "cascade" }),
+    directory: text("directory").notNull(),
+    status: text("status", {
+      enum: ["unknown", "listed", "missing", "claimed"],
+    }).notNull(),
+    listingUrl: text("listing_url"),
+    nameShown: text("name_shown"),
+    addressShown: text("address_shown"),
+    phoneShown: text("phone_shown"),
+    notes: text("notes"),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("local_citations_tracker_directory_idx").on(
+      t.trackerId,
+      t.directory,
+    ),
+    index("local_citations_project_idx").on(t.projectId),
+  ],
+);
