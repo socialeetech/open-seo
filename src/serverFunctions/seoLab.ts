@@ -1,10 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { Ga4KeyEventActivityService } from "@/server/features/seo-lab/services/Ga4KeyEventActivityService";
+import { WordpressSyncService } from "@/server/features/seo-lab/services/WordpressSyncService";
 import { SeoLabService } from "@/server/features/seo-lab/services/SeoLabService";
 import { requireProjectContext } from "@/serverFunctions/middleware";
 import {
   addChangeSchema,
   concludeExperimentSchema,
+  connectWordpressSchema,
   createExperimentSchema,
   deleteChangeSchema,
   experimentReadoutSchema,
@@ -12,6 +14,7 @@ import {
   listChangesSchema,
   listExperimentsSchema,
   startExperimentSchema,
+  wordpressStatusSchema,
 } from "@/types/schemas/seoLab";
 
 // Everything here is a person using the Lab screen, so writes are authored "user".
@@ -102,3 +105,32 @@ export const getKeyEventActivity = createServerFn({ method: "POST" })
   .handler(async ({ context }) =>
     Ga4KeyEventActivityService.getKeyEventActivity(context.projectId),
   );
+
+export const getWordpressStatus = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(wordpressStatusSchema)
+  .handler(async ({ context }) =>
+    WordpressSyncService.status(context.projectId),
+  );
+
+export const connectWordpress = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(connectWordpressSchema)
+  .handler(async ({ data, context }) =>
+    WordpressSyncService.connect(context.projectId, data.siteUrl),
+  );
+
+export const syncWordpress = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(wordpressStatusSchema)
+  .handler(async ({ context }) =>
+    WordpressSyncService.syncProject(context.projectId),
+  );
+
+export const disconnectWordpress = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(wordpressStatusSchema)
+  .handler(async ({ context }) => {
+    await WordpressSyncService.disconnect(context.projectId);
+    return { ok: true };
+  });

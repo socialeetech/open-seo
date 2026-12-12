@@ -145,7 +145,9 @@ export function ChangeLogPanel({ projectId }: { projectId: string }) {
                   {change.changeDate}
                 </td>
                 <td className="py-2 pr-3 text-[var(--o-ink-2)]">
-                  {change.category}
+                  {change.createdBy === "wordpress"
+                    ? "WordPress"
+                    : change.category}
                 </td>
                 <td className="py-2 pr-3">
                   {change.summary}

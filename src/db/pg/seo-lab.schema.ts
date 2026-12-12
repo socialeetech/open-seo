@@ -28,13 +28,20 @@ export const projectChangeLog = pgTable(
       enum: ["content", "technical", "links", "tracking", "other"],
     }).notNull(),
     summary: text("summary").notNull(),
-    createdBy: text("created_by", { enum: ["user", "sam", "mcp"] }).notNull(),
+    createdBy: text("created_by", {
+      enum: ["user", "sam", "mcp", "wordpress"],
+    }).notNull(),
+    externalId: text("external_id"),
     createdAt: text("created_at").notNull().default(isoNow),
   },
   (table) => [
     index("project_change_log_project_date_idx").on(
       table.projectId,
       table.changeDate,
+    ),
+    uniqueIndex("project_change_log_external_uq").on(
+      table.projectId,
+      table.externalId,
     ),
   ],
 );
@@ -85,6 +92,51 @@ export const projectExperimentPages = pgTable(
     uniqueIndex("project_experiment_pages_experiment_url_idx").on(
       table.experimentId,
       table.url,
+    ),
+  ],
+);
+
+// WordPress sync. See ../seo-lab.schema.ts.
+
+export const projectWordpressSources = pgTable(
+  "project_wordpress_sources",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    siteUrl: text("site_url").notNull(),
+    lastSyncedAt: text("last_synced_at"),
+    lastError: text("last_error"),
+    createdAt: text("created_at").notNull().default(isoNow),
+  },
+  (table) => [
+    uniqueIndex("project_wordpress_sources_project_uq").on(table.projectId),
+  ],
+);
+
+export const projectWordpressPages = pgTable(
+  "project_wordpress_pages",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    wpType: text("wp_type").notNull(),
+    wpId: integer("wp_id").notNull(),
+    url: text("url").notNull(),
+    title: text("title").notNull(),
+    wordCount: integer("word_count").notNull(),
+    contentHash: text("content_hash").notNull(),
+    metaTitle: text("meta_title"),
+    metaDescription: text("meta_description"),
+    modifiedAt: text("modified_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("project_wordpress_pages_item_uq").on(
+      table.projectId,
+      table.wpType,
+      table.wpId,
     ),
   ],
 );

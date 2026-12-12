@@ -2,6 +2,7 @@ import { PageFrame, PageHead } from "@/client/components/optic";
 import { ChangeLogPanel } from "./ChangeLogPanel";
 import { ExperimentsPanel } from "./ExperimentsPanel";
 import { KeyEventHealthPanel } from "./KeyEventHealthPanel";
+import { WordPressPanel } from "./WordPressPanel";
 
 /** What changed on the site, which tests are running, and whether the numbers
  *  that judge them can be trusted. Mount with `key={projectId}`. */
@@ -17,6 +18,7 @@ export function LabPage({ projectId }: { projectId: string }) {
     >
       <div className="grid gap-4">
         <KeyEventHealthPanel projectId={projectId} />
+        <WordPressPanel projectId={projectId} />
         <ChangeLogPanel projectId={projectId} />
         <ExperimentsPanel projectId={projectId} />
       </div>

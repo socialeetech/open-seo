@@ -1,6 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import {
   getExperimentReadout,
+  getWordpressStatus,
   getKeyEventActivity,
   listChanges,
   listExperiments,
@@ -33,4 +34,10 @@ export const keyEventActivityQuery = (projectId: string) =>
     queryFn: () => getKeyEventActivity({ data: { projectId } }),
     staleTime: 10 * 60 * 1000,
     retry: false,
+  });
+
+export const wordpressStatusQuery = (projectId: string) =>
+  queryOptions({
+    queryKey: ["seoLab", "wordpress", projectId],
+    queryFn: () => getWordpressStatus({ data: { projectId } }),
   });

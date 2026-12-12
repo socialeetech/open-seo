@@ -347,6 +347,14 @@ export default {
           console.error("[cron] Account deletion run failed:", err);
         }
       }
+      // Daily: log edits on connected WordPress sites into the SEO Lab change log.
+      try {
+        const { WordpressSyncService } =
+          await import("@/server/features/seo-lab/services/WordpressSyncService");
+        await WordpressSyncService.syncAllSources();
+      } catch (err) {
+        console.error("[cron] WordPress change sync failed:", err);
+      }
       return;
     }
 

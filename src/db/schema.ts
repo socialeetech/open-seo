@@ -136,6 +136,8 @@ export const {
   projectChangeLog,
   projectExperiments,
   projectExperimentPages,
+  projectWordpressSources,
+  projectWordpressPages,
   reports,
   reportTemplates,
   audits,

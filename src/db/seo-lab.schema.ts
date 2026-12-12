@@ -31,7 +31,12 @@ export const projectChangeLog = sqliteTable(
       enum: ["content", "technical", "links", "tracking", "other"],
     }).notNull(),
     summary: text("summary").notNull(),
-    createdBy: text("created_by", { enum: ["user", "sam", "mcp"] }).notNull(),
+    createdBy: text("created_by", {
+      enum: ["user", "sam", "mcp", "wordpress"],
+    }).notNull(),
+    // Set for entries written by a sync, so running the sync twice can't log
+    // the same edit twice. null for entries a person wrote.
+    externalId: text("external_id"),
     createdAt: text("created_at")
       .notNull()
       .default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
@@ -40,6 +45,10 @@ export const projectChangeLog = sqliteTable(
     index("project_change_log_project_date_idx").on(
       table.projectId,
       table.changeDate,
+    ),
+    uniqueIndex("project_change_log_external_uq").on(
+      table.projectId,
+      table.externalId,
     ),
   ],
 );
@@ -99,6 +108,61 @@ export const projectExperimentPages = sqliteTable(
     uniqueIndex("project_experiment_pages_experiment_url_idx").on(
       table.experimentId,
       table.url,
+    ),
+  ],
+);
+
+// ============================================================================
+// WordPress sync: the site whose edits are logged automatically, and the last
+// state seen of each page so a later sync can say what changed (title, body
+// length, meta) and not only that something did.
+// ============================================================================
+
+export const projectWordpressSources = sqliteTable(
+  "project_wordpress_sources",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    // Origin only, e.g. https://ecommerce.socialee.in
+    siteUrl: text("site_url").notNull(),
+    // null until the baseline sync has run.
+    lastSyncedAt: text("last_synced_at"),
+    lastError: text("last_error"),
+    createdAt: text("created_at")
+      .notNull()
+      .default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+  },
+  (table) => [
+    uniqueIndex("project_wordpress_sources_project_uq").on(table.projectId),
+  ],
+);
+
+export const projectWordpressPages = sqliteTable(
+  "project_wordpress_pages",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    // REST route name: posts, pages or product.
+    wpType: text("wp_type").notNull(),
+    wpId: integer("wp_id").notNull(),
+    url: text("url").notNull(),
+    title: text("title").notNull(),
+    wordCount: integer("word_count").notNull(),
+    contentHash: text("content_hash").notNull(),
+    metaTitle: text("meta_title"),
+    metaDescription: text("meta_description"),
+    // The site's own "modified" stamp for this version, as WordPress reports it.
+    modifiedAt: text("modified_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("project_wordpress_pages_item_uq").on(
+      table.projectId,
+      table.wpType,
+      table.wpId,
     ),
   ],
 );
