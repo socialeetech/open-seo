@@ -80,3 +80,8 @@ export const experimentReadoutSchema = projectScoped.extend({
 });
 
 export const keyEventActivitySchema = projectScoped;
+
+export const wordpressStatusSchema = projectScoped;
+export const connectWordpressSchema = projectScoped.extend({
+  siteUrl: z.string().trim().min(3).max(300),
+});

@@ -421,6 +421,13 @@
       "when": 1797059069744,
       "tag": "0059_flippant_gravity",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1797082192239,
+      "tag": "0060_ambitious_slapstick",
+      "breakpoints": true
     }
   ]
 }
