@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { groupGaPages, pageFlags, pageKey } from "./pageMetrics";
+import {
+  groupAiReferrals,
+  groupGaPages,
+  pageFlags,
+  pageKey,
+} from "./pageMetrics";
 
 describe("pageKey", () => {
   it("treats host variants, trailing slashes and queries as one page", () => {
@@ -71,5 +76,43 @@ describe("pageFlags", () => {
       "canonical_elsewhere",
       "images_missing_alt",
     ]);
+  });
+});
+
+describe("groupAiReferrals", () => {
+  it("adds up visits per page and names each assistant once", () => {
+    const pages = groupAiReferrals([
+      {
+        hostName: "a.in",
+        landingPage: "/x/",
+        sessionSource: "chatgpt.com",
+        sessions: 3,
+      },
+      {
+        hostName: "a.in",
+        landingPage: "/x",
+        sessionSource: "chat.openai.com",
+        sessions: 2,
+      },
+      {
+        hostName: "a.in",
+        landingPage: "/x?utm=1",
+        sessionSource: "perplexity.ai",
+        sessions: 4,
+      },
+      {
+        hostName: "a.in",
+        landingPage: "/x",
+        sessionSource: "google",
+        sessions: 50,
+      },
+    ]);
+    expect(pages.get("a.in/x")).toEqual({
+      sessions: 9,
+      bySource: [
+        { source: "ChatGPT", sessions: 5 },
+        { source: "Perplexity", sessions: 4 },
+      ],
+    });
   });
 });

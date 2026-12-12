@@ -6,6 +6,7 @@ import { SeoLabRepository } from "@/server/features/seo-lab/repositories/SeoLabR
 import { WordpressRepository } from "@/server/features/seo-lab/repositories/WordpressRepository";
 import { parseStoredDetails } from "@/server/features/seo-lab/services/pageDetails";
 import {
+  groupAiReferrals,
   groupGaPages,
   pageFlags,
   pageKey,
@@ -54,8 +55,16 @@ const gaPages = (projectId: string) =>
     limit: 1000,
   }).then((report) => groupGaPages(report.rows));
 
+const aiReferralPages = (projectId: string) =>
+  Ga4ReportingService.runReport({
+    projectId,
+    kind: "ai_referrals",
+    channel: "all",
+    limit: 1000,
+  }).then((report) => groupAiReferrals(report.rows));
+
 async function listPages(projectId: string) {
-  const [rows, gsc, ga] = await Promise.all([
+  const [rows, gsc, ga, ai] = await Promise.all([
     WordpressRepository.listAllPages(projectId),
     settle(() =>
       GscService.getPerformance({
@@ -67,6 +76,7 @@ async function listPages(projectId: string) {
       }),
     ),
     settle(() => gaPages(projectId)),
+    settle(() => aiReferralPages(projectId)),
   ]);
 
   const gscByPage = new Map<
@@ -98,11 +108,17 @@ async function listPages(projectId: string) {
       flags: pageFlags({ ...row, details }),
       gsc: key ? (gscByPage.get(key) ?? null) : null,
       ga: key ? (ga.value?.get(key) ?? null) : null,
+      aiReferrals: key ? (ai.value?.get(key) ?? null) : null,
+      indexnowSentAt: row.indexnowSentAt,
     };
   });
   return {
     pages,
-    sources: { searchConsole: gsc.status, analytics: ga.status },
+    sources: {
+      searchConsole: gsc.status,
+      analytics: ga.status,
+      aiReferrals: ai.status,
+    },
   };
 }
 
@@ -115,7 +131,7 @@ async function getPage(projectId: string, url: string) {
     );
   }
   const key = pageKey(row.url);
-  const [keywords, ga, changes] = await Promise.all([
+  const [keywords, ga, ai, changes] = await Promise.all([
     settle(() =>
       GscService.getPerformance({
         projectId,
@@ -129,6 +145,7 @@ async function getPage(projectId: string, url: string) {
       }),
     ),
     settle(() => gaPages(projectId)),
+    settle(() => aiReferralPages(projectId)),
     SeoLabRepository.listChanges(projectId),
   ]);
   const details = parseStoredDetails(row.details);
@@ -162,6 +179,11 @@ async function getPage(projectId: string, url: string) {
       status: ga.status,
       totals: key ? (ga.value?.get(key) ?? null) : null,
     },
+    aiReferrals: {
+      status: ai.status,
+      totals: key ? (ai.value?.get(key) ?? null) : null,
+    },
+    indexnowSentAt: row.indexnowSentAt,
     changes: changes.filter((c) => c.url !== null && pageKey(c.url) === key),
     siteWideChanges: changes.filter((c) => c.url === null).slice(0, 10),
   };

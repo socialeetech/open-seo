@@ -25,6 +25,7 @@ export function WordPressPanel({ projectId }: { projectId: string }) {
     pagesRead: number;
     changesLogged: number;
     capped: boolean;
+    indexnow: string | null;
   }) => {
     if (result.baseline) {
       toast.success(
@@ -33,6 +34,7 @@ export function WordPressPanel({ projectId }: { projectId: string }) {
     } else if (result.changesLogged > 0) {
       toast.success(`Logged ${result.changesLogged} edits from WordPress.`);
     }
+    if (result.indexnow) toast.message(result.indexnow);
     if (result.capped) {
       toast.message(
         "The site is large: only the most recently edited pages were read this time.",

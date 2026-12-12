@@ -147,6 +147,24 @@ async function upsertPages(rows: PageRow[]) {
   }
 }
 
+async function markIndexNowSent(
+  projectId: string,
+  urls: string[],
+  sentAt: string,
+) {
+  for (let i = 0; i < urls.length; i += 90) {
+    await db
+      .update(projectWordpressPages)
+      .set({ indexnowSentAt: sentAt })
+      .where(
+        and(
+          eq(projectWordpressPages.projectId, projectId),
+          inArray(projectWordpressPages.url, urls.slice(i, i + 90)),
+        ),
+      );
+  }
+}
+
 type ChangeRow = {
   projectId: string;
   changeDate: string;
@@ -184,6 +202,7 @@ export const WordpressRepository = {
   getPageByUrl,
   getPages,
   upsertPages,
+  markIndexNowSent,
   insertWordpressChanges,
 };
 

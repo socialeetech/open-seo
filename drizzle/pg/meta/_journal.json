@@ -435,6 +435,13 @@
       "when": 1797085211969,
       "tag": "0061_right_devos",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1797088528378,
+      "tag": "0062_complete_patriot",
+      "breakpoints": true
     }
   ]
 }
