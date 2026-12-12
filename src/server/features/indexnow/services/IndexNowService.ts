@@ -270,9 +270,58 @@ async function submitUrls(scope: ProjectScope, urls: string[]) {
   return { key, keyCreated: created, hosts, skipped };
 }
 
+export type AutoPingResult =
+  | { state: "sent"; urls: string[]; message: string }
+  | { state: "not_sent"; message: string };
+
+/**
+ * For the WordPress sync: tells IndexNow about pages that were just edited or
+ * published. It never creates a key and never nags: with no key, or no key file
+ * on the site yet, it quietly skips and says why, so a sync stays green.
+ * Trusted server callers only (no organization scoping).
+ */
+async function pingChangedUrls(
+  projectId: string,
+  urls: string[],
+): Promise<AutoPingResult> {
+  const project = await ProjectRepository.getProjectById(projectId);
+  if (!project?.domain || !project.indexnowKey) {
+    return {
+      state: "not_sent",
+      message: "IndexNow isn't set up for this project yet.",
+    };
+  }
+  const { domain, indexnowKey: key } = project;
+  const sent: string[] = [];
+  const failures: string[] = [];
+  const byHost = new Map<string, string[]>();
+  for (const raw of urls) {
+    const host = URL.parse(raw)?.hostname ?? "";
+    if (host !== domain && !host.endsWith(`.${domain}`)) continue;
+    byHost.set(host, [...(byHost.get(host) ?? []), raw]);
+  }
+  for (const [host, hostUrls] of byHost) {
+    const result = await submitHost(host, key, hostUrls);
+    if (result.status === "submitted") sent.push(...hostUrls);
+    else failures.push(result.message);
+  }
+  if (sent.length > 0) {
+    return {
+      state: "sent",
+      urls: sent,
+      message: `Sent ${sent.length} page${sent.length === 1 ? "" : "s"} to IndexNow.`,
+    };
+  }
+  return {
+    state: "not_sent",
+    message: failures[0] ?? "None of the changed pages are on this website.",
+  };
+}
+
 export const IndexNowService = {
   getSetup,
   setUp,
   checkKeyFiles,
   submitUrls,
+  pingChangedUrls,
 } as const;

@@ -254,7 +254,33 @@ function AnalyticsPanel({ page }: { page: Detail }) {
           <Row label="Key events">{fmtInt(totals.keyEvents)}</Row>
         </dl>
       ) : null}
+      <AiReferralRows page={page} />
     </Panel>
+  );
+}
+
+/** Visits that came from AI assistants, split by which one sent them. */
+function AiReferralRows({ page }: { page: Detail }) {
+  const { status, totals } = page.aiReferrals;
+  if (status.state !== "ok") return null;
+  return (
+    <>
+      <p className="o-hint">
+        Visits from AI assistants (ChatGPT, Perplexity, Copilot, Gemini, Claude)
+        that landed on this page:
+      </p>
+      {totals ? (
+        <dl className="divide-y divide-[var(--o-line)]">
+          {totals.bySource.map((item) => (
+            <Row key={item.source} label={item.source}>
+              {fmtInt(item.sessions)}
+            </Row>
+          ))}
+        </dl>
+      ) : (
+        <p className="o-hint">None in GA4's default window.</p>
+      )}
+    </>
   );
 }
 
@@ -266,6 +292,11 @@ function ChangesPanel({ page }: { page: Detail }) {
         title="Change history"
         count={page.changes.length}
       />
+      <p className="o-hint">
+        {page.indexnowSentAt
+          ? `Last sent to IndexNow on ${page.indexnowSentAt.slice(0, 10)}.`
+          : "Not sent to IndexNow yet. Edited pages are sent automatically once the site hosts the key file."}
+      </p>
       {page.changes.length === 0 ? (
         <p className="o-hint">
           Nothing logged for this page yet. WordPress edits are logged

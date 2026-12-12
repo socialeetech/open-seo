@@ -8,7 +8,8 @@ export type Ga4ReportKind =
   | "traffic_acquisition"
   | "ecommerce_performance"
   | "site_search"
-  | "audience_breakdown";
+  | "audience_breakdown"
+  | "ai_referrals";
 
 type Ga4ReportRequestInput = {
   kind: Ga4ReportKind;
@@ -94,7 +95,18 @@ const REPORT_DEFINITIONS = {
     metrics: ["activeUsers", "sessions", "engagementRate", "keyEvents"],
     orderMetric: "activeUsers",
   },
+  // Sessions that arrived from an AI assistant, by landing page and assistant.
+  ai_referrals: {
+    dimensions: ["hostName", "landingPage", "sessionSource"],
+    metrics: ["sessions", "activeUsers", "keyEvents"],
+    orderMetric: "sessions",
+  },
 } as const;
+
+// GA4 reports the assistant's site as the session source. Matched as a regex
+// so chatgpt.com, chat.openai.com and the like all count.
+const AI_REFERRAL_SOURCE_PATTERN =
+  "chatgpt|openai|perplexity|copilot\\.microsoft|gemini\\.google|claude\\.ai|you\\.com|bard\\.google";
 
 export const OVERVIEW_METRICS = [
   "sessions",
@@ -165,6 +177,18 @@ function reportDimensions(
 }
 
 function reportFilter(input: Ga4ReportRequestInput): unknown {
+  if (input.kind === "ai_referrals") {
+    return {
+      filter: {
+        fieldName: "sessionSource",
+        stringFilter: {
+          matchType: "PARTIAL_REGEXP",
+          value: AI_REFERRAL_SOURCE_PATTERN,
+          caseSensitive: false,
+        },
+      },
+    };
+  }
   if (input.kind === "site_search") {
     return {
       andGroup: {
@@ -236,6 +260,7 @@ function effectiveBreakdown(input: Ga4ReportRequestInput): string {
     return input.ecommerceBreakdown ?? "item";
   }
   if (input.kind === "site_search") return "search_term";
+  if (input.kind === "ai_referrals") return "landing_page_and_source";
   return input.audienceBreakdown ?? "device";
 }
 

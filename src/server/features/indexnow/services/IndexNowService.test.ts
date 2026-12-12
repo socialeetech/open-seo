@@ -8,6 +8,7 @@ const { getProject, setKey } = vi.hoisted(() => ({
 vi.mock("@/server/features/projects/repositories/ProjectRepository", () => ({
   ProjectRepository: {
     getProjectForOrganization: getProject,
+    getProjectById: getProject,
     setIndexNowKeyIfMissing: setKey,
   },
 }));
@@ -196,5 +197,42 @@ describe("IndexNowService.checkKeyFiles", () => {
       { host: "example.com", status: "moved" },
       { host: "www.example.com", status: "missing" },
     ]);
+  });
+});
+
+describe("IndexNowService.pingChangedUrls", () => {
+  it("sends edited pages once the key file is on the site", async () => {
+    const result = await IndexNowService.pingChangedUrls("p1", [
+      "https://example.com/a",
+      "https://elsewhere.com/b",
+    ]);
+
+    expect(result).toMatchObject({
+      state: "sent",
+      urls: ["https://example.com/a"],
+    });
+    expect(submissions().map((submission) => submission.body)).toEqual([
+      { host: "example.com", key: KEY, urlList: ["https://example.com/a"] },
+    ]);
+  });
+
+  it("skips quietly while the key file is missing", async () => {
+    respond(new Response(null, { status: 404 }));
+    const result = await IndexNowService.pingChangedUrls("p1", [
+      "https://example.com/a",
+    ]);
+
+    expect(result.state).toBe("not_sent");
+    expect(submissions()).toEqual([]);
+  });
+
+  it("does nothing for a project that never set IndexNow up", async () => {
+    getProject.mockResolvedValue({ domain: "example.com", indexnowKey: null });
+    const result = await IndexNowService.pingChangedUrls("p1", [
+      "https://example.com/a",
+    ]);
+
+    expect(result.state).toBe("not_sent");
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

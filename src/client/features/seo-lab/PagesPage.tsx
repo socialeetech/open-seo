@@ -111,6 +111,8 @@ export function PagesPage({ projectId }: { projectId: string }) {
         "Views (28d)",
         "Avg time on page (s)",
         "Key events",
+        "AI assistant visits",
+        "Sent to IndexNow",
         "Last edited",
         "Checks",
       ],
@@ -128,6 +130,8 @@ export function PagesPage({ projectId }: { projectId: string }) {
         page.ga?.views ?? "",
         page.ga?.avgEngagementSeconds?.toFixed(0) ?? "",
         page.ga?.keyEvents ?? "",
+        page.aiReferrals?.sessions ?? "",
+        page.indexnowSentAt?.slice(0, 10) ?? "",
         page.modifiedAt.slice(0, 10),
         page.flags
           .filter(isFlagKey)
@@ -237,6 +241,9 @@ export function PagesPage({ projectId }: { projectId: string }) {
                       <th className="py-2 pr-3 text-right font-medium">
                         Time on page
                       </th>
+                      <th className="py-2 pr-3 text-right font-medium">
+                        AI visits
+                      </th>
                       <th className="py-2 font-medium">Checks</th>
                     </tr>
                   </thead>
@@ -282,6 +289,14 @@ export function PagesPage({ projectId }: { projectId: string }) {
                         <td className="py-2 pr-3 text-right tabular-nums">
                           {formatSeconds(page.ga?.avgEngagementSeconds)}
                         </td>
+                        <td
+                          className="py-2 pr-3 text-right tabular-nums"
+                          title={page.aiReferrals?.bySource
+                            .map((s) => `${s.source}: ${s.sessions}`)
+                            .join(", ")}
+                        >
+                          {fmtInt(page.aiReferrals?.sessions)}
+                        </td>
                         <td className="py-2 text-[12px] text-[var(--o-ink-2)]">
                           {page.flags.length === 0
                             ? "-"
@@ -311,8 +326,14 @@ function SourceNotes({ sources }: { sources: PageList["sources"] }) {
       sources.searchConsole,
     ],
     ["Google Analytics", "time on page", sources.analytics],
+    ["Google Analytics (AI visits)", "AI visits", sources.aiReferrals],
   ] as const;
-  const missing = notes.filter(([, , status]) => status.state !== "ok");
+  // An unconnected GA4 is already said once, by the line above.
+  const missing = notes.filter(
+    ([name, , status]) =>
+      status.state === "error" ||
+      (status.state === "not_connected" && !name.includes("AI visits")),
+  );
   if (missing.length === 0) return null;
   return (
     <Panel>

@@ -15,6 +15,7 @@ import {
   extractPageDetails,
   yoastHeadSchema,
 } from "@/server/features/seo-lab/services/pageDetails";
+import { IndexNowService } from "@/server/features/indexnow/services/IndexNowService";
 import { AppError } from "@/server/lib/errors";
 
 // Reads a WordPress site's public REST API and logs edits into the change log.
@@ -28,6 +29,9 @@ const MAX_ITEMS_PER_RUN = 300;
 const FETCH_TIMEOUT_MS = 15_000;
 // Re-read a day back: WordPress filters "modified after" in its own time zone.
 const OVERLAP_DAYS = 1;
+// One IndexNow request per run; a bigger burst is a site-wide change, which
+// the engines would crawl on their own.
+const MAX_INDEXNOW_URLS = 100;
 
 const wpItemSchema = z.object({
   id: z.number(),
@@ -141,6 +145,7 @@ async function syncProject(projectId: string) {
 
   let logged = 0;
   let seen = 0;
+  const changedUrls: string[] = [];
   let capped = false;
   try {
     let budget = MAX_ITEMS_PER_RUN;
@@ -198,6 +203,7 @@ async function syncProject(projectId: string) {
       await WordpressRepository.upsertPages(pageRows);
       await WordpressRepository.insertWordpressChanges(changeRows);
       logged += changeRows.length;
+      changedUrls.push(...changeRows.map((row) => row.url));
     }
   } catch (error) {
     await WordpressRepository.setSourceStatus(projectId, {
@@ -209,7 +215,31 @@ async function syncProject(projectId: string) {
     lastSyncedAt: new Date().toISOString(),
     lastError: null,
   });
-  return { baseline, pagesRead: seen, changesLogged: logged, capped };
+  const indexnow = await pingIndexNow(projectId, changedUrls);
+  return { baseline, pagesRead: seen, changesLogged: logged, capped, indexnow };
+}
+
+// Edited and new pages go to IndexNow right away. A failure here never fails
+// the sync: the edits are already logged, and the ping is only a nudge.
+async function pingIndexNow(projectId: string, urls: string[]) {
+  if (urls.length === 0) return null;
+  try {
+    const result = await IndexNowService.pingChangedUrls(
+      projectId,
+      urls.slice(0, MAX_INDEXNOW_URLS),
+    );
+    if (result.state === "sent") {
+      await WordpressRepository.markIndexNowSent(
+        projectId,
+        result.urls,
+        new Date().toISOString(),
+      );
+    }
+    return result.message;
+  } catch (error) {
+    console.warn("[indexnow] auto-ping failed:", projectId, error);
+    return "IndexNow didn't respond.";
+  }
 }
 
 async function connect(projectId: string, siteInput: string) {

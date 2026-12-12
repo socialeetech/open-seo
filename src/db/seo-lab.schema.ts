@@ -158,6 +158,9 @@ export const projectWordpressPages = sqliteTable(
     // JSON: canonical, robots, social tags, schema types, outline and link
     // counts read from the page. See pageDetails.ts. null before the first read.
     details: text("details"),
+    // When this page's address was last sent to IndexNow after an edit. null if
+    // never sent (or the key file wasn't on the site yet).
+    indexnowSentAt: text("indexnow_sent_at"),
     // The site's own "modified" stamp for this version, as WordPress reports it.
     modifiedAt: text("modified_at").notNull(),
   },

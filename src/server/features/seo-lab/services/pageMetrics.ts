@@ -67,6 +67,54 @@ export function groupGaPages(rows: GaRow[]): Map<string, GaPageTotals> {
   );
 }
 
+const AI_SOURCE_NAMES: [RegExp, string][] = [
+  [/chatgpt|openai/i, "ChatGPT"],
+  [/perplexity/i, "Perplexity"],
+  [/copilot/i, "Copilot"],
+  [/gemini|bard/i, "Gemini"],
+  [/claude/i, "Claude"],
+  [/you\.com/i, "You.com"],
+];
+
+export type AiReferrals = {
+  sessions: number;
+  bySource: { source: string; sessions: number }[];
+};
+
+/** Sessions per page from AI assistants, split by which assistant sent them. */
+export function groupAiReferrals(rows: GaRow[]): Map<string, AiReferrals> {
+  const pages = new Map<string, Map<string, number>>();
+  for (const row of rows) {
+    const key =
+      typeof row.landingPage === "string" && typeof row.hostName === "string"
+        ? pageKey(row.landingPage, row.hostName)
+        : null;
+    if (key === null) continue;
+    const raw = String(row.sessionSource ?? "");
+    const source = AI_SOURCE_NAMES.find(([pattern]) => pattern.test(raw))?.[1];
+    if (!source) continue;
+    const sources = pages.get(key) ?? new Map<string, number>();
+    sources.set(source, (sources.get(source) ?? 0) + Number(row.sessions ?? 0));
+    pages.set(key, sources);
+  }
+  return new Map(
+    [...pages].map(([key, sources]) => {
+      const bySource = [...sources].map(([source, sessions]) => ({
+        source,
+        sessions,
+      }));
+      bySource.sort((a, b) => b.sessions - a.sessions);
+      return [
+        key,
+        {
+          sessions: bySource.reduce((sum, s) => sum + s.sessions, 0),
+          bySource,
+        },
+      ];
+    }),
+  );
+}
+
 // Display limits, not ranking rules: Google truncates by pixel width, and
 // these lengths are where titles and descriptions usually start to be cut.
 const TITLE_LONG = 60;
