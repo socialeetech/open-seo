@@ -52,6 +52,7 @@ jobs:
             echo "DATAFORSEO_API_KEY=$DATAFORSEO_API_KEY"
             echo "AUTH_MODE=cloudflare_access"
             echo "ACCESS_ALLOWED_EMAILS=$ACCESS_ALLOWED_EMAILS"
+            echo "CUSTOM_DOMAIN=aeo.socialee.in"
           } > .env.selfhost
       - run: node scripts/selfhost-deploy-preflight.mjs
       - run: pnpm build:report-widgets
