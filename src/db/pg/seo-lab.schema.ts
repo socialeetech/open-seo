@@ -173,3 +173,13 @@ export const rankSerpResults = pgTable(
     index("rank_serp_results_config_idx").on(table.configId),
   ],
 );
+
+// See ../seo-lab.schema.ts: per-project knobs for the Action plan.
+export const seoPlanSettings = pgTable("seo_plan_settings", {
+  projectId: text("project_id")
+    .primaryKey()
+    .references(() => projects.id, { onDelete: "cascade" }),
+  priorityTerms: text("priority_terms").notNull().default("[]"),
+  ignoreTerms: text("ignore_terms").notNull().default("[]"),
+  updatedAt: text("updated_at").notNull().default(isoNow),
+});

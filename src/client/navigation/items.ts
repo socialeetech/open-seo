@@ -18,6 +18,7 @@ import {
   TargetIcon,
   TreeStructureIcon,
   FileDashedIcon,
+  ListChecksIcon,
 } from "@phosphor-icons/react";
 import { linkOptions } from "@tanstack/react-router";
 import { GoogleGlyphMuted } from "@/client/features/gsc/GoogleGlyph";
@@ -65,6 +66,11 @@ const projectNavItems = [
     to: "/p/$projectId/competitors" as const,
     label: "Competitors",
     icon: TargetIcon,
+  },
+  {
+    to: "/p/$projectId/action-plan" as const,
+    label: "Action plan",
+    icon: ListChecksIcon,
   },
   {
     to: "/p/$projectId/content-gaps" as const,
@@ -188,6 +194,7 @@ export function getProjectNavGroups(projectId: string) {
         byPath("/p/$projectId/search-performance"),
         byPath("/p/$projectId/pages"),
         byPath("/p/$projectId/competitors"),
+        byPath("/p/$projectId/action-plan"),
         byPath("/p/$projectId/content-gaps"),
         byPath("/p/$projectId/link-map"),
         byPath("/p/$projectId/ai-readiness"),

@@ -4,6 +4,7 @@ import { PageInsightsService } from "@/server/features/seo-lab/services/PageInsi
 import { SiteScanService } from "@/server/features/seo-lab/services/SiteScanService";
 import { EditImpactService } from "@/server/features/seo-lab/services/EditImpactService";
 import { WordpressSyncService } from "@/server/features/seo-lab/services/WordpressSyncService";
+import { SeoPlanService } from "@/server/features/seo-lab/services/SeoPlanService";
 import { SeoLabService } from "@/server/features/seo-lab/services/SeoLabService";
 import { requireProjectContext } from "@/serverFunctions/middleware";
 import {
@@ -20,6 +21,7 @@ import {
   listPageInsightsSchema,
   listExperimentsSchema,
   pageInsightsSchema,
+  seoPlanSettingsSchema,
   startExperimentSchema,
   wordpressStatusSchema,
 } from "@/types/schemas/seoLab";
@@ -182,4 +184,19 @@ export const getContentGapData = createServerFn({ method: "POST" })
   .validator(siteScanSchema)
   .handler(async ({ context }) =>
     SiteScanService.getContentGapData(context.projectId),
+  );
+
+export const getSeoPlan = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(siteScanSchema)
+  .handler(async ({ context }) => SeoPlanService.getData(context.projectId));
+
+export const saveSeoPlanSettings = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(seoPlanSettingsSchema)
+  .handler(async ({ context, data }) =>
+    SeoPlanService.saveSettings(context.projectId, {
+      priorityTerms: data.priorityTerms,
+      ignoreTerms: data.ignoreTerms,
+    }),
   );

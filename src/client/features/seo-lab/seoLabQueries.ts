@@ -3,6 +3,7 @@ import {
   getAeoReadiness,
   getEditImpact,
   getContentGapData,
+  getSeoPlan,
   getLinkMap,
   getExperimentReadout,
   getWordpressStatus,
@@ -95,6 +96,14 @@ export const contentGapsQuery = (projectId: string) =>
   queryOptions({
     queryKey: ["seoLab", "contentGaps", projectId],
     queryFn: () => getContentGapData({ data: { projectId } }),
+    staleTime: 10 * 60 * 1000,
+    retry: false,
+  });
+
+export const seoPlanQuery = (projectId: string) =>
+  queryOptions({
+    queryKey: ["seoLab", "seoPlan", projectId],
+    queryFn: () => getSeoPlan({ data: { projectId } }),
     staleTime: 10 * 60 * 1000,
     retry: false,
   });

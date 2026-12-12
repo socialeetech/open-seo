@@ -95,3 +95,10 @@ export const siteScanSchema = projectScoped;
 export const pageInsightsSchema = projectScoped.extend({
   url: z.string().trim().url().max(2000),
 });
+
+const planTerm = z.string().trim().toLowerCase().min(1).max(60);
+
+export const seoPlanSettingsSchema = projectScoped.extend({
+  priorityTerms: z.array(planTerm).max(40),
+  ignoreTerms: z.array(planTerm).max(40),
+});
