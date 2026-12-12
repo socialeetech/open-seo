@@ -85,3 +85,9 @@ export const wordpressStatusSchema = projectScoped;
 export const connectWordpressSchema = projectScoped.extend({
   siteUrl: z.string().trim().min(3).max(300),
 });
+
+export const listPageInsightsSchema = projectScoped;
+
+export const pageInsightsSchema = projectScoped.extend({
+  url: z.string().trim().url().max(2000),
+});

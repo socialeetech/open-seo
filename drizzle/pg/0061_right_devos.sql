@@ -1,0 +1,1 @@
+ALTER TABLE "project_wordpress_pages" ADD COLUMN "details" text;

@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { Ga4KeyEventActivityService } from "@/server/features/seo-lab/services/Ga4KeyEventActivityService";
+import { PageInsightsService } from "@/server/features/seo-lab/services/PageInsightsService";
 import { WordpressSyncService } from "@/server/features/seo-lab/services/WordpressSyncService";
 import { SeoLabService } from "@/server/features/seo-lab/services/SeoLabService";
 import { requireProjectContext } from "@/serverFunctions/middleware";
@@ -12,7 +13,9 @@ import {
   experimentReadoutSchema,
   keyEventActivitySchema,
   listChangesSchema,
+  listPageInsightsSchema,
   listExperimentsSchema,
+  pageInsightsSchema,
   startExperimentSchema,
   wordpressStatusSchema,
 } from "@/types/schemas/seoLab";
@@ -134,3 +137,17 @@ export const disconnectWordpress = createServerFn({ method: "POST" })
     await WordpressSyncService.disconnect(context.projectId);
     return { ok: true };
   });
+
+export const listPageInsights = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(listPageInsightsSchema)
+  .handler(async ({ context }) =>
+    PageInsightsService.listPages(context.projectId),
+  );
+
+export const getPageInsights = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(pageInsightsSchema)
+  .handler(async ({ data, context }) =>
+    PageInsightsService.getPage(context.projectId, data.url),
+  );

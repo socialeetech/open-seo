@@ -155,6 +155,9 @@ export const projectWordpressPages = sqliteTable(
     contentHash: text("content_hash").notNull(),
     metaTitle: text("meta_title"),
     metaDescription: text("meta_description"),
+    // JSON: canonical, robots, social tags, schema types, outline and link
+    // counts read from the page. See pageDetails.ts. null before the first read.
+    details: text("details"),
     // The site's own "modified" stamp for this version, as WordPress reports it.
     modifiedAt: text("modified_at").notNull(),
   },
