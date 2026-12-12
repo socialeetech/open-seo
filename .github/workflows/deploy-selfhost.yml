@@ -1,0 +1,64 @@
+name: Deploy self-host (Cloudflare)
+
+# Manual deploy of this fork to your own Cloudflare account, for people who
+# can't run `pnpm deploy:selfhost` on a computer. Same steps as that script,
+# but it signs in with a Cloudflare API token instead of the browser login.
+#
+# Repository secrets needed (Settings > Secrets and variables > Actions):
+#   CLOUDFLARE_API_TOKEN   an API token for your account
+#   CLOUDFLARE_ACCOUNT_ID  your Cloudflare account id
+#   DATAFORSEO_API_KEY     your DataForSEO API key
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run only: show what would change, deploy nothing"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-selfhost
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      DATAFORSEO_API_KEY: ${{ secrets.DATAFORSEO_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Check the secrets are set
+        run: |
+          for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID DATAFORSEO_API_KEY; do
+            if [ -z "${!v}" ]; then echo "::error::Repository secret $v is not set"; exit 1; fi
+          done
+      - run: pnpm install --frozen-lockfile
+      - name: Write .env.selfhost
+        run: |
+          {
+            echo "DATAFORSEO_API_KEY=$DATAFORSEO_API_KEY"
+            echo "AUTH_MODE=password"
+          } > .env.selfhost
+      - run: node scripts/selfhost-deploy-preflight.mjs
+      - run: pnpm build:report-widgets
+      - run: pnpm exec vite build --mode selfhost
+      - run: pnpm exec tsc --noEmit
+      - name: Deploy
+        run: |
+          flags="--yes --adopt"
+          if [ "${{ inputs.dry_run }}" = "true" ]; then flags="$flags --dry-run"; fi
+          pnpm alchemy deploy deploy/alchemy/alchemy.run.ts --env-file .env.selfhost --stage selfhost $flags
+      - name: Remove env file
+        if: always()
+        run: rm -f .env.selfhost
