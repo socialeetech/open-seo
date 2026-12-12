@@ -3,10 +3,11 @@ import {
   index,
   integer,
   pgTable,
+  serial,
   text,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
-import { projects } from "./app.schema";
+import { projects, rankTrackingConfigs } from "./app.schema";
 
 // Timestamps are stored as *text* (same column shape as the SQLite schema); see
 // the note in pg/app.schema.ts.
@@ -144,5 +145,31 @@ export const projectWordpressPages = pgTable(
       table.wpType,
       table.wpId,
     ),
+  ],
+);
+
+// See ../seo-lab.schema.ts: the latest top 10 per tracked keyword and device.
+export const rankSerpResults = pgTable(
+  "rank_serp_results",
+  {
+    id: serial("id").primaryKey(),
+    configId: text("config_id")
+      .notNull()
+      .references(() => rankTrackingConfigs.id, { onDelete: "cascade" }),
+    trackingKeywordId: text("tracking_keyword_id").notNull(),
+    device: text("device", { enum: ["desktop", "mobile"] }).notNull(),
+    rank: integer("rank").notNull(),
+    domain: text("domain").notNull(),
+    url: text("url").notNull(),
+    title: text("title"),
+    checkedAt: text("checked_at").notNull().default(isoNow),
+  },
+  (table) => [
+    uniqueIndex("rank_serp_results_keyword_device_rank_idx").on(
+      table.trackingKeywordId,
+      table.device,
+      table.rank,
+    ),
+    index("rank_serp_results_config_idx").on(table.configId),
   ],
 );

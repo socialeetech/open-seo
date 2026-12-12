@@ -41,6 +41,25 @@ export function mapResultsToSnapshotRows(
   }));
 }
 
+/** Keep who ranks 1-10 for each keyword. Never fails the check over it. */
+export async function saveTopResults(
+  runId: string,
+  results: RankCheckResultWithDevice[],
+) {
+  try {
+    await RankTrackingRepository.replaceSerpResults(
+      runId,
+      results.map((r) => ({
+        keywordId: r.keywordId,
+        device: r.device,
+        topResults: r.topResults,
+      })),
+    );
+  } catch (error) {
+    console.warn(`[rank-check] ${runId} could not save top results:`, error);
+  }
+}
+
 export interface CheckContext {
   client: ReturnType<typeof createDataforseoClient>;
   keywords: KeywordEntry[];
@@ -318,6 +337,7 @@ export async function runQueuedCheck(
         await RankTrackingRepository.insertSnapshots(
           mapResultsToSnapshotRows(ctx.runId, results),
         );
+        await saveTopResults(ctx.runId, results);
         // Progress for the UI; finalize recounts from the DB anyway.
         const snapshots = await RankTrackingRepository.getSnapshotsForRun(
           ctx.runId,

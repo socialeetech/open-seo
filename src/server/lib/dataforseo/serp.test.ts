@@ -181,6 +181,24 @@ describe("rank check task queue", () => {
                     domain: "www.example.com",
                     url: "https://www.example.com/page",
                   },
+                  {
+                    type: "organic",
+                    rank_group: 1,
+                    rank_absolute: 1,
+                    domain: "Rival.com",
+                    title: "Rival page",
+                    url: "https://rival.com/a",
+                  },
+                  // Past the top 10, so it isn't kept.
+                  {
+                    type: "organic",
+                    rank_group: 14,
+                    rank_absolute: 15,
+                    domain: "far.com",
+                    url: "https://far.com/",
+                  },
+                  // Not an organic result.
+                  { type: "people_also_ask", rank_group: 2, rank_absolute: 2 },
                 ],
               },
             ],
@@ -204,7 +222,21 @@ describe("rank check task queue", () => {
         keyword: "alpha",
         position: 3,
         url: "https://www.example.com/page",
-        serpFeatures: ["organic"],
+        serpFeatures: ["organic", "people_also_ask"],
+        topResults: [
+          {
+            rank: 3,
+            domain: "example.com",
+            url: "https://www.example.com/page",
+            title: null,
+          },
+          {
+            rank: 1,
+            domain: "rival.com",
+            url: "https://rival.com/a",
+            title: "Rival page",
+          },
+        ],
       },
     });
   });
