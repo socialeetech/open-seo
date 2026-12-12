@@ -54,6 +54,7 @@ import { Route as STokenIndexRouteImport } from './routes/s/$token/index'
 import { Route as STokenOgDotpngRouteImport } from './routes/s/$token/og[.]png'
 import { Route as STokenRawRouteImport } from './routes/s/$token/raw'
 import { Route as AppPProjectIdIndexRouteImport } from './routes/_app/p/$projectId/index'
+import { Route as AppPProjectIdAiReadinessRouteImport } from './routes/_app/p/$projectId/ai-readiness'
 import { Route as AppPProjectIdAiVisibilityRouteImport } from './routes/_app/p/$projectId/ai-visibility'
 import { Route as AppPProjectIdBacklinksRouteImport } from './routes/_app/p/$projectId/backlinks'
 import { Route as AppPProjectIdBrandLookupRouteImport } from './routes/_app/p/$projectId/brand-lookup'
@@ -61,6 +62,7 @@ import { Route as AppPProjectIdContextRouteImport } from './routes/_app/p/$proje
 import { Route as AppPProjectIdDomainRouteImport } from './routes/_app/p/$projectId/domain'
 import { Route as AppPProjectIdKeywordsRouteImport } from './routes/_app/p/$projectId/keywords'
 import { Route as AppPProjectIdLabRouteImport } from './routes/_app/p/$projectId/lab'
+import { Route as AppPProjectIdLinkMapRouteImport } from './routes/_app/p/$projectId/link-map'
 import { Route as AppPProjectIdLocalSeoRouteImport } from './routes/_app/p/$projectId/local-seo'
 import { Route as AppPProjectIdPagesRouteImport } from './routes/_app/p/$projectId/pages'
 import { Route as AppPProjectIdPromptExplorerRouteImport } from './routes/_app/p/$projectId/prompt-explorer'
@@ -316,6 +318,12 @@ const AppPProjectIdIndexRoute = AppPProjectIdIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppPProjectIdRouteRoute,
 } as any)
+const AppPProjectIdAiReadinessRoute =
+  AppPProjectIdAiReadinessRouteImport.update({
+    id: '/ai-readiness',
+    path: '/ai-readiness',
+    getParentRoute: () => AppPProjectIdRouteRoute,
+  } as any)
 const AppPProjectIdAiVisibilityRoute =
   AppPProjectIdAiVisibilityRouteImport.update({
     id: '/ai-visibility',
@@ -351,6 +359,11 @@ const AppPProjectIdKeywordsRoute = AppPProjectIdKeywordsRouteImport.update({
 const AppPProjectIdLabRoute = AppPProjectIdLabRouteImport.update({
   id: '/lab',
   path: '/lab',
+  getParentRoute: () => AppPProjectIdRouteRoute,
+} as any)
+const AppPProjectIdLinkMapRoute = AppPProjectIdLinkMapRouteImport.update({
+  id: '/link-map',
+  path: '/link-map',
   getParentRoute: () => AppPProjectIdRouteRoute,
 } as any)
 const AppPProjectIdLocalSeoRoute = AppPProjectIdLocalSeoRouteImport.update({
@@ -554,6 +567,7 @@ export interface FileRoutesByFullPath {
   '/onboarding/': typeof AuthenticatedOnboardingIndexRoute
   '/e/$token/': typeof ETokenIndexRoute
   '/s/$token/': typeof STokenIndexRoute
+  '/p/$projectId/ai-readiness': typeof AppPProjectIdAiReadinessRoute
   '/p/$projectId/ai-visibility': typeof AppPProjectIdAiVisibilityRouteWithChildren
   '/p/$projectId/backlinks': typeof AppPProjectIdBacklinksRoute
   '/p/$projectId/brand-lookup': typeof AppPProjectIdBrandLookupRoute
@@ -561,6 +575,7 @@ export interface FileRoutesByFullPath {
   '/p/$projectId/domain': typeof AppPProjectIdDomainRoute
   '/p/$projectId/keywords': typeof AppPProjectIdKeywordsRoute
   '/p/$projectId/lab': typeof AppPProjectIdLabRoute
+  '/p/$projectId/link-map': typeof AppPProjectIdLinkMapRoute
   '/p/$projectId/local-seo': typeof AppPProjectIdLocalSeoRouteWithChildren
   '/p/$projectId/pages': typeof AppPProjectIdPagesRoute
   '/p/$projectId/prompt-explorer': typeof AppPProjectIdPromptExplorerRoute
@@ -631,12 +646,14 @@ export interface FileRoutesByTo {
   '/onboarding': typeof AuthenticatedOnboardingIndexRoute
   '/e/$token': typeof ETokenIndexRoute
   '/s/$token': typeof STokenIndexRoute
+  '/p/$projectId/ai-readiness': typeof AppPProjectIdAiReadinessRoute
   '/p/$projectId/backlinks': typeof AppPProjectIdBacklinksRoute
   '/p/$projectId/brand-lookup': typeof AppPProjectIdBrandLookupRoute
   '/p/$projectId/context': typeof AppPProjectIdContextRoute
   '/p/$projectId/domain': typeof AppPProjectIdDomainRoute
   '/p/$projectId/keywords': typeof AppPProjectIdKeywordsRoute
   '/p/$projectId/lab': typeof AppPProjectIdLabRoute
+  '/p/$projectId/link-map': typeof AppPProjectIdLinkMapRoute
   '/p/$projectId/pages': typeof AppPProjectIdPagesRoute
   '/p/$projectId/prompt-explorer': typeof AppPProjectIdPromptExplorerRoute
   '/p/$projectId/sam': typeof AppPProjectIdSamRoute
@@ -710,6 +727,7 @@ export interface FileRoutesById {
   '/_authenticated/onboarding/': typeof AuthenticatedOnboardingIndexRoute
   '/e/$token/': typeof ETokenIndexRoute
   '/s/$token/': typeof STokenIndexRoute
+  '/_app/p/$projectId/ai-readiness': typeof AppPProjectIdAiReadinessRoute
   '/_app/p/$projectId/ai-visibility': typeof AppPProjectIdAiVisibilityRouteWithChildren
   '/_app/p/$projectId/backlinks': typeof AppPProjectIdBacklinksRoute
   '/_app/p/$projectId/brand-lookup': typeof AppPProjectIdBrandLookupRoute
@@ -717,6 +735,7 @@ export interface FileRoutesById {
   '/_app/p/$projectId/domain': typeof AppPProjectIdDomainRoute
   '/_app/p/$projectId/keywords': typeof AppPProjectIdKeywordsRoute
   '/_app/p/$projectId/lab': typeof AppPProjectIdLabRoute
+  '/_app/p/$projectId/link-map': typeof AppPProjectIdLinkMapRoute
   '/_app/p/$projectId/local-seo': typeof AppPProjectIdLocalSeoRouteWithChildren
   '/_app/p/$projectId/pages': typeof AppPProjectIdPagesRoute
   '/_app/p/$projectId/prompt-explorer': typeof AppPProjectIdPromptExplorerRoute
@@ -791,6 +810,7 @@ export interface FileRouteTypes {
     | '/onboarding/'
     | '/e/$token/'
     | '/s/$token/'
+    | '/p/$projectId/ai-readiness'
     | '/p/$projectId/ai-visibility'
     | '/p/$projectId/backlinks'
     | '/p/$projectId/brand-lookup'
@@ -798,6 +818,7 @@ export interface FileRouteTypes {
     | '/p/$projectId/domain'
     | '/p/$projectId/keywords'
     | '/p/$projectId/lab'
+    | '/p/$projectId/link-map'
     | '/p/$projectId/local-seo'
     | '/p/$projectId/pages'
     | '/p/$projectId/prompt-explorer'
@@ -868,12 +889,14 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/e/$token'
     | '/s/$token'
+    | '/p/$projectId/ai-readiness'
     | '/p/$projectId/backlinks'
     | '/p/$projectId/brand-lookup'
     | '/p/$projectId/context'
     | '/p/$projectId/domain'
     | '/p/$projectId/keywords'
     | '/p/$projectId/lab'
+    | '/p/$projectId/link-map'
     | '/p/$projectId/pages'
     | '/p/$projectId/prompt-explorer'
     | '/p/$projectId/sam'
@@ -946,6 +969,7 @@ export interface FileRouteTypes {
     | '/_authenticated/onboarding/'
     | '/e/$token/'
     | '/s/$token/'
+    | '/_app/p/$projectId/ai-readiness'
     | '/_app/p/$projectId/ai-visibility'
     | '/_app/p/$projectId/backlinks'
     | '/_app/p/$projectId/brand-lookup'
@@ -953,6 +977,7 @@ export interface FileRouteTypes {
     | '/_app/p/$projectId/domain'
     | '/_app/p/$projectId/keywords'
     | '/_app/p/$projectId/lab'
+    | '/_app/p/$projectId/link-map'
     | '/_app/p/$projectId/local-seo'
     | '/_app/p/$projectId/pages'
     | '/_app/p/$projectId/prompt-explorer'
@@ -1334,6 +1359,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPProjectIdIndexRouteImport
       parentRoute: typeof AppPProjectIdRouteRoute
     }
+    '/_app/p/$projectId/ai-readiness': {
+      id: '/_app/p/$projectId/ai-readiness'
+      path: '/ai-readiness'
+      fullPath: '/p/$projectId/ai-readiness'
+      preLoaderRoute: typeof AppPProjectIdAiReadinessRouteImport
+      parentRoute: typeof AppPProjectIdRouteRoute
+    }
     '/_app/p/$projectId/ai-visibility': {
       id: '/_app/p/$projectId/ai-visibility'
       path: '/ai-visibility'
@@ -1381,6 +1413,13 @@ declare module '@tanstack/react-router' {
       path: '/lab'
       fullPath: '/p/$projectId/lab'
       preLoaderRoute: typeof AppPProjectIdLabRouteImport
+      parentRoute: typeof AppPProjectIdRouteRoute
+    }
+    '/_app/p/$projectId/link-map': {
+      id: '/_app/p/$projectId/link-map'
+      path: '/link-map'
+      fullPath: '/p/$projectId/link-map'
+      preLoaderRoute: typeof AppPProjectIdLinkMapRouteImport
       parentRoute: typeof AppPProjectIdRouteRoute
     }
     '/_app/p/$projectId/local-seo': {
@@ -1667,6 +1706,7 @@ const AppPProjectIdSettingsRouteWithChildren =
   )
 
 interface AppPProjectIdRouteRouteChildren {
+  AppPProjectIdAiReadinessRoute: typeof AppPProjectIdAiReadinessRoute
   AppPProjectIdAiVisibilityRoute: typeof AppPProjectIdAiVisibilityRouteWithChildren
   AppPProjectIdBacklinksRoute: typeof AppPProjectIdBacklinksRoute
   AppPProjectIdBrandLookupRoute: typeof AppPProjectIdBrandLookupRoute
@@ -1674,6 +1714,7 @@ interface AppPProjectIdRouteRouteChildren {
   AppPProjectIdDomainRoute: typeof AppPProjectIdDomainRoute
   AppPProjectIdKeywordsRoute: typeof AppPProjectIdKeywordsRoute
   AppPProjectIdLabRoute: typeof AppPProjectIdLabRoute
+  AppPProjectIdLinkMapRoute: typeof AppPProjectIdLinkMapRoute
   AppPProjectIdLocalSeoRoute: typeof AppPProjectIdLocalSeoRouteWithChildren
   AppPProjectIdPagesRoute: typeof AppPProjectIdPagesRoute
   AppPProjectIdPromptExplorerRoute: typeof AppPProjectIdPromptExplorerRoute
@@ -1692,6 +1733,7 @@ interface AppPProjectIdRouteRouteChildren {
 }
 
 const AppPProjectIdRouteRouteChildren: AppPProjectIdRouteRouteChildren = {
+  AppPProjectIdAiReadinessRoute: AppPProjectIdAiReadinessRoute,
   AppPProjectIdAiVisibilityRoute: AppPProjectIdAiVisibilityRouteWithChildren,
   AppPProjectIdBacklinksRoute: AppPProjectIdBacklinksRoute,
   AppPProjectIdBrandLookupRoute: AppPProjectIdBrandLookupRoute,
@@ -1699,6 +1741,7 @@ const AppPProjectIdRouteRouteChildren: AppPProjectIdRouteRouteChildren = {
   AppPProjectIdDomainRoute: AppPProjectIdDomainRoute,
   AppPProjectIdKeywordsRoute: AppPProjectIdKeywordsRoute,
   AppPProjectIdLabRoute: AppPProjectIdLabRoute,
+  AppPProjectIdLinkMapRoute: AppPProjectIdLinkMapRoute,
   AppPProjectIdLocalSeoRoute: AppPProjectIdLocalSeoRouteWithChildren,
   AppPProjectIdPagesRoute: AppPProjectIdPagesRoute,
   AppPProjectIdPromptExplorerRoute: AppPProjectIdPromptExplorerRoute,

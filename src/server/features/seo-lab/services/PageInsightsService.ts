@@ -9,8 +9,8 @@ import {
   groupAiReferrals,
   groupGaPages,
   pageFlags,
-  pageKey,
 } from "@/server/features/seo-lab/services/pageMetrics";
+import { pageKey } from "@/shared/page-key";
 import { AppError } from "@/server/lib/errors";
 
 // The Pages view: every page WordPress has told us about, with its tags, what

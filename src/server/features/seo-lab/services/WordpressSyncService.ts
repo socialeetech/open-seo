@@ -1,4 +1,3 @@
-import { z } from "zod";
 import { WordpressRepository } from "@/server/features/seo-lab/repositories/WordpressRepository";
 import {
   changeDayFromModified,
@@ -16,6 +15,11 @@ import {
   yoastHeadSchema,
 } from "@/server/features/seo-lab/services/pageDetails";
 import { IndexNowService } from "@/server/features/indexnow/services/IndexNowService";
+import {
+  fetchType,
+  TYPES,
+  type WpItem,
+} from "@/server/features/seo-lab/services/wordpressApi";
 import { AppError } from "@/server/lib/errors";
 
 // Reads a WordPress site's public REST API and logs edits into the change log.
@@ -23,86 +27,12 @@ import { AppError } from "@/server/lib/errors";
 // needed or stored. Plugin, theme and settings changes aren't visible this
 // way; those stay manual entries.
 
-const TYPES = ["posts", "pages", "product"] as const;
-const PER_PAGE = 50;
 const MAX_ITEMS_PER_RUN = 300;
-const FETCH_TIMEOUT_MS = 15_000;
 // Re-read a day back: WordPress filters "modified after" in its own time zone.
 const OVERLAP_DAYS = 1;
 // One IndexNow request per run; a bigger burst is a site-wide change, which
 // the engines would crawl on their own.
 const MAX_INDEXNOW_URLS = 100;
-
-const wpItemSchema = z.object({
-  id: z.number(),
-  link: z.string(),
-  date: z.string(),
-  modified: z.string(),
-  title: z.object({ rendered: z.string().optional() }).optional(),
-  content: z.object({ rendered: z.string().optional() }).optional(),
-  yoast_head_json: z
-    .object({
-      title: z.string().optional(),
-      description: z.string().optional(),
-    })
-    .passthrough()
-    .optional(),
-});
-type WpItem = z.infer<typeof wpItemSchema>;
-
-type Fetched = { items: WpItem[]; capped: boolean };
-
-async function fetchType(
-  origin: string,
-  type: (typeof TYPES)[number],
-  since: string | null,
-  budget: number,
-): Promise<Fetched> {
-  const items: WpItem[] = [];
-  let capped = false;
-  for (let page = 1; ; page++) {
-    const params = new URLSearchParams({
-      per_page: String(PER_PAGE),
-      page: String(page),
-      orderby: "modified",
-      order: "desc",
-      _fields: "id,link,date,modified,title,content,yoast_head_json",
-    });
-    if (since) params.set("modified_after", `${since}T00:00:00`);
-    let response: Response;
-    try {
-      response = await fetch(`${origin}/wp-json/wp/v2/${type}?${params}`, {
-        headers: { Accept: "application/json" },
-        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      });
-    } catch {
-      throw new AppError(
-        "INTERNAL_ERROR",
-        `Couldn't reach ${origin}. Check the address and that the site is up.`,
-      );
-    }
-    // A site without this content type (no WooCommerce), or past the last page.
-    if (response.status === 404 || response.status === 400) break;
-    if (!response.ok) {
-      throw new AppError(
-        "INTERNAL_ERROR",
-        `${origin} answered ${response.status} for ${type}. A security plugin may be blocking its public API.`,
-      );
-    }
-    const body: unknown = await response.json();
-    if (!Array.isArray(body)) break;
-    for (const raw of body) {
-      const parsed = wpItemSchema.safeParse(raw);
-      if (parsed.success) items.push(parsed.data);
-    }
-    if (items.length >= budget) {
-      capped = true;
-      break;
-    }
-    if (body.length < PER_PAGE) break;
-  }
-  return { items: items.slice(0, budget), capped };
-}
 
 async function snapshotOf(item: WpItem): Promise<PageSnapshot> {
   const text = htmlToText(item.content?.rendered ?? "");

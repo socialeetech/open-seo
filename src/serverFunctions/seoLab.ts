@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { Ga4KeyEventActivityService } from "@/server/features/seo-lab/services/Ga4KeyEventActivityService";
 import { PageInsightsService } from "@/server/features/seo-lab/services/PageInsightsService";
+import { SiteScanService } from "@/server/features/seo-lab/services/SiteScanService";
 import { EditImpactService } from "@/server/features/seo-lab/services/EditImpactService";
 import { WordpressSyncService } from "@/server/features/seo-lab/services/WordpressSyncService";
 import { SeoLabService } from "@/server/features/seo-lab/services/SeoLabService";
@@ -12,6 +13,7 @@ import {
   createExperimentSchema,
   deleteChangeSchema,
   editImpactSchema,
+  siteScanSchema,
   experimentReadoutSchema,
   keyEventActivitySchema,
   listChangesSchema,
@@ -159,4 +161,18 @@ export const getEditImpact = createServerFn({ method: "POST" })
   .validator(editImpactSchema)
   .handler(async ({ context }) =>
     EditImpactService.getEditImpact(context.projectId),
+  );
+
+export const getLinkMap = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(siteScanSchema)
+  .handler(async ({ context }) =>
+    SiteScanService.getLinkMap(context.projectId),
+  );
+
+export const getAeoReadiness = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(siteScanSchema)
+  .handler(async ({ context }) =>
+    SiteScanService.getAeoReadiness(context.projectId),
   );

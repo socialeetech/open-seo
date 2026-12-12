@@ -1,23 +1,9 @@
+import { pageKey } from "@/shared/page-key";
 import type { PageDetails } from "@/server/features/seo-lab/services/pageDetails";
 
 // Small pure helpers behind the Pages view: matching a page across WordPress,
 // Search Console and GA4 (each spells the address a little differently), and
 // the quick checks shown next to a page's tags.
-
-/** host + path, lower-cased, no "www.", query, hash or trailing slash. */
-export function pageKey(input: string, fallbackHost?: string): string | null {
-  try {
-    const url = new URL(
-      input,
-      fallbackHost ? `https://${fallbackHost}` : undefined,
-    );
-    const host = url.hostname.toLowerCase().replace(/^www\./, "");
-    const path = url.pathname.toLowerCase().replace(/\/+$/, "") || "/";
-    return `${host}${path}`;
-  } catch {
-    return null;
-  }
-}
 
 export type GaPageTotals = {
   views: number;
