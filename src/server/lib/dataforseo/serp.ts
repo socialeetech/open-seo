@@ -148,6 +148,35 @@ export interface RankCheckResult {
   position: number | null;
   url: string | null;
   serpFeatures: string[];
+  /** The first organic results, in order. Kept to show who else ranks. */
+  topResults: RankCheckTopResult[];
+}
+
+export interface RankCheckTopResult {
+  rank: number;
+  domain: string;
+  url: string;
+  title: string | null;
+}
+
+const TOP_RESULTS_KEPT = 10;
+
+function topOrganicResults(items: SerpLiveItem[]): RankCheckTopResult[] {
+  const rows: RankCheckTopResult[] = [];
+  for (const item of items) {
+    if (item.type !== "organic" || item.domain == null || item.url == null) {
+      continue;
+    }
+    const rank = item.rank_group ?? item.rank_absolute;
+    if (rank == null || rank > TOP_RESULTS_KEPT) continue;
+    rows.push({
+      rank,
+      domain: item.domain.toLowerCase().replace(/^www\./, ""),
+      url: item.url,
+      title: item.title ?? null,
+    });
+  }
+  return rows;
 }
 
 function buildRankCheckResult(
@@ -172,6 +201,7 @@ function buildRankCheckResult(
       : null,
     url: organicMatch?.url ?? null,
     serpFeatures: [...new Set(items.map((item) => item.type).filter(Boolean))],
+    topResults: topOrganicResults(items),
   };
 }
 

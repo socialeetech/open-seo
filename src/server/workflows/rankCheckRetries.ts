@@ -10,6 +10,7 @@ import {
   COLLECT_STEP_CONFIG,
   expandToTaskInputs,
   mapResultsToSnapshotRows,
+  saveTopResults,
   runQueuedTasks,
   type CheckContext,
   type RankCheckResultWithDevice,
@@ -167,6 +168,7 @@ async function saveReads(
     await RankTrackingRepository.upsertSnapshots(
       mapResultsToSnapshotRows(runId, toSave),
     );
+    await saveTopResults(runId, toSave);
   }
   return updated;
 }

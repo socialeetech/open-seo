@@ -6,7 +6,7 @@ import {
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 import { sql } from "drizzle-orm";
-import { projects } from "./app.schema";
+import { projects, rankTrackingConfigs } from "./app.schema";
 
 // ============================================================================
 // SEO Lab: what changed on a site and which tests were run because of it.
@@ -170,5 +170,37 @@ export const projectWordpressPages = sqliteTable(
       table.wpType,
       table.wpId,
     ),
+  ],
+);
+
+// The top 10 organic results for each tracked keyword and device, as of the
+// latest check. Replaced on every check, so the table stays one SERP deep per
+// keyword instead of growing with each run. Domains that keep showing up here
+// are the site's real search competitors.
+export const rankSerpResults = sqliteTable(
+  "rank_serp_results",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    configId: text("config_id")
+      .notNull()
+      .references(() => rankTrackingConfigs.id, { onDelete: "cascade" }),
+    trackingKeywordId: text("tracking_keyword_id").notNull(),
+    device: text("device", { enum: ["desktop", "mobile"] }).notNull(),
+    // Position among organic results (1 = top).
+    rank: integer("rank").notNull(),
+    domain: text("domain").notNull(),
+    url: text("url").notNull(),
+    title: text("title"),
+    checkedAt: text("checked_at")
+      .notNull()
+      .default(sql`(current_timestamp)`),
+  },
+  (table) => [
+    uniqueIndex("rank_serp_results_keyword_device_rank_idx").on(
+      table.trackingKeywordId,
+      table.device,
+      table.rank,
+    ),
+    index("rank_serp_results_config_idx").on(table.configId),
   ],
 );

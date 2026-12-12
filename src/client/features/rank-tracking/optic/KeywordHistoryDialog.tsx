@@ -15,6 +15,7 @@ import type {
   RankTrackingConfig,
   RankTrackingRow,
 } from "@/types/schemas/rank-tracking";
+import { KeywordTopResults } from "@/client/features/competitors/KeywordTopResults";
 import { MoveBadge, PositionValue } from "./cells";
 import { PositionChart, type PositionPoint } from "./PositionChart";
 import { buildHistoryRows, CheckList, type HistoryRow } from "./HistoryChecks";
@@ -261,6 +262,13 @@ function HistoryBody({
           />
         )}
       </section>
+
+      <KeywordTopResults
+        projectId={projectId}
+        configId={config.id}
+        trackingKeywordId={row.trackingKeywordId}
+        device={trackedDevices[0]}
+      />
 
       <CheckList
         rows={historyRows}

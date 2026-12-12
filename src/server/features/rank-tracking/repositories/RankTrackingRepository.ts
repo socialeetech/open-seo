@@ -42,6 +42,11 @@ import {
   deleteNotFoundSnapshots,
   getSnapshotsForRun,
 } from "./runQueries";
+import {
+  getSerpResultsForConfigs,
+  getSerpResultsForKeyword,
+  replaceSerpResults,
+} from "@/server/features/rank-tracking/repositories/serpResultQueries";
 
 // ---------------------------------------------------------------------------
 // Config CRUD
@@ -338,4 +343,7 @@ export const RankTrackingRepository = {
   getKeywordHistory,
   getConfigTrend,
   getPositionMatrix,
+  replaceSerpResults,
+  getSerpResultsForConfigs,
+  getSerpResultsForKeyword,
 };

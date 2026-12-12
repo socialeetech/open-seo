@@ -442,6 +442,13 @@
       "when": 1797088528378,
       "tag": "0062_complete_patriot",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1797102763515,
+      "tag": "0063_keen_frightful_four",
+      "breakpoints": true
     }
   ]
 }
