@@ -12,6 +12,7 @@ import {
   ChatCenteredIcon,
   MagnifyingGlassIcon,
   TrendUpIcon,
+  FlaskIcon,
 } from "@phosphor-icons/react";
 import { linkOptions } from "@tanstack/react-router";
 import { GoogleGlyphMuted } from "@/client/features/gsc/GoogleGlyph";
@@ -49,6 +50,11 @@ const projectNavItems = [
     to: "/p/$projectId/search-performance" as const,
     label: "GSC Insights",
     icon: GoogleGlyphMuted,
+  },
+  {
+    to: "/p/$projectId/lab" as const,
+    label: "SEO Lab",
+    icon: FlaskIcon,
   },
   {
     to: "/p/$projectId/domain" as const,

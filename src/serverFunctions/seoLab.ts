@@ -1,0 +1,104 @@
+import { createServerFn } from "@tanstack/react-start";
+import { Ga4KeyEventActivityService } from "@/server/features/seo-lab/services/Ga4KeyEventActivityService";
+import { SeoLabService } from "@/server/features/seo-lab/services/SeoLabService";
+import { requireProjectContext } from "@/serverFunctions/middleware";
+import {
+  addChangeSchema,
+  concludeExperimentSchema,
+  createExperimentSchema,
+  deleteChangeSchema,
+  experimentReadoutSchema,
+  keyEventActivitySchema,
+  listChangesSchema,
+  listExperimentsSchema,
+  startExperimentSchema,
+} from "@/types/schemas/seoLab";
+
+// Everything here is a person using the Lab screen, so writes are authored "user".
+
+export const listChanges = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(listChangesSchema)
+  .handler(async ({ context }) => SeoLabService.listChanges(context.projectId));
+
+export const addChange = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(addChangeSchema)
+  .handler(async ({ data, context }) =>
+    SeoLabService.addChange({
+      projectId: context.projectId,
+      changeDate: data.changeDate,
+      url: data.url,
+      category: data.category,
+      summary: data.summary,
+      createdBy: "user",
+    }),
+  );
+
+export const deleteChange = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(deleteChangeSchema)
+  .handler(async ({ data, context }) =>
+    SeoLabService.deleteChange(context.projectId, data.changeId),
+  );
+
+export const listExperiments = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(listExperimentsSchema)
+  .handler(async ({ context }) =>
+    SeoLabService.listExperiments(context.projectId),
+  );
+
+export const createExperiment = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(createExperimentSchema)
+  .handler(async ({ data, context }) =>
+    SeoLabService.createExperiment({
+      projectId: context.projectId,
+      code: data.code,
+      hypothesis: data.hypothesis,
+      change: data.change,
+      metric: data.metric,
+      windowDays: data.windowDays,
+      decisionRule: data.decisionRule,
+      testUrls: data.testUrls,
+      controlUrls: data.controlUrls,
+      createdBy: "user",
+    }),
+  );
+
+export const startExperiment = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(startExperimentSchema)
+  .handler(async ({ data, context }) =>
+    SeoLabService.startExperiment(
+      context.projectId,
+      data.experimentId,
+      data.startDate,
+    ),
+  );
+
+export const concludeExperiment = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(concludeExperimentSchema)
+  .handler(async ({ data, context }) =>
+    SeoLabService.concludeExperiment(
+      context.projectId,
+      data.experimentId,
+      data.result,
+    ),
+  );
+
+export const getExperimentReadout = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(experimentReadoutSchema)
+  .handler(async ({ data, context }) =>
+    SeoLabService.getReadout(context.projectId, data.experimentId),
+  );
+
+export const getKeyEventActivity = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(keyEventActivitySchema)
+  .handler(async ({ context }) =>
+    Ga4KeyEventActivityService.getKeyEventActivity(context.projectId),
+  );
