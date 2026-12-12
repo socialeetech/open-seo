@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  groupAiReferrals,
-  groupGaPages,
-  pageFlags,
-} from "./pageMetrics";
+import { groupAiReferrals, groupGaPages, pageFlags } from "./pageMetrics";
 import { pageKey } from "@/shared/page-key";
 
 describe("pageKey", () => {

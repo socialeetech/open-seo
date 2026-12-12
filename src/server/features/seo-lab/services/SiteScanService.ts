@@ -1,4 +1,5 @@
 import { ProjectRepository } from "@/server/features/projects/repositories/ProjectRepository";
+import { KeywordDemandRepository } from "@/server/features/seo-lab/repositories/KeywordDemandRepository";
 import { WordpressRepository } from "@/server/features/seo-lab/repositories/WordpressRepository";
 import {
   accessFor,
@@ -93,6 +94,49 @@ async function getLinkMap(projectId: string) {
     texts: site.pages.map((p) => ({ url: p.url, text: p.content.text })),
   };
 }
+
+/**
+ * The researched keywords that have monthly searches, and what the site's pages
+ * say. The browser matches them (shared/content-gaps), off the Worker's budget.
+ */
+async function getContentGapData(projectId: string) {
+  const [site, rows] = await Promise.all([
+    loadSite(projectId),
+    KeywordDemandRepository.listWithVolume(projectId),
+  ]);
+  // The same keyword can be saved for more than one market. Keep the biggest.
+  const best = new Map<string, DemandRow>();
+  for (const row of rows) {
+    const volume = row.volume ?? 0;
+    const key = row.keyword.toLowerCase();
+    if (volume > (best.get(key)?.volume ?? 0)) {
+      best.set(key, { ...row, volume });
+    }
+  }
+  return {
+    siteUrl: site.origin,
+    capped: site.capped,
+    keywords: [...best.values()],
+    pages: site.pages.map((p) => ({
+      url: p.url,
+      title: p.title,
+      head: [
+        p.title,
+        new URL(p.url).pathname.replace(/[-_/]+/g, " "),
+        ...(p.details?.headings ?? []).map((h) => h.text),
+      ].join(" "),
+      text: p.content.text,
+    })),
+  };
+}
+
+type DemandRow = {
+  keyword: string;
+  volume: number;
+  difficulty: number | null;
+  cpc: number | null;
+  intent: string | null;
+};
 
 async function probe(url: string, agent: string) {
   try {
@@ -201,4 +245,8 @@ async function getAeoReadiness(projectId: string) {
   };
 }
 
-export const SiteScanService = { getLinkMap, getAeoReadiness };
+export const SiteScanService = {
+  getLinkMap,
+  getAeoReadiness,
+  getContentGapData,
+};

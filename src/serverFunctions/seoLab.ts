@@ -176,3 +176,10 @@ export const getAeoReadiness = createServerFn({ method: "POST" })
   .handler(async ({ context }) =>
     SiteScanService.getAeoReadiness(context.projectId),
   );
+
+export const getContentGapData = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(siteScanSchema)
+  .handler(async ({ context }) =>
+    SiteScanService.getContentGapData(context.projectId),
+  );
