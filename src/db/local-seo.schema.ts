@@ -198,3 +198,32 @@ export const localRankResults = sqliteTable(
     index("local_rank_results_business_idx").on(t.businessId),
   ],
 );
+
+// Which Google Business Profile location a tracked business is linked to. The
+// OAuth grant itself stays in Better Auth's account table under the
+// "google-business-profile" provider, owned by connectedByUserId.
+export const gbpLinks = sqliteTable(
+  "gbp_links",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    trackerId: text("tracker_id")
+      .notNull()
+      .references(() => localRankTrackers.id, { onDelete: "cascade" }),
+    connectedByUserId: text("connected_by_user_id").notNull(),
+    googleAccountId: text("google_account_id").notNull(),
+    // "accounts/123" and "locations/456", as the Business Profile APIs name them.
+    accountName: text("account_name").notNull(),
+    locationName: text("location_name").notNull(),
+    title: text("title").notNull(),
+    createdAt: text("created_at")
+      .notNull()
+      .default(sql`(current_timestamp)`),
+  },
+  (t) => [
+    uniqueIndex("gbp_links_tracker_idx").on(t.trackerId),
+    index("gbp_links_project_idx").on(t.projectId),
+  ],
+);

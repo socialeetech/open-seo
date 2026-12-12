@@ -1,0 +1,88 @@
+import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
+import { GbpService } from "@/server/features/local-seo/services/GbpService";
+import { requireOrgPermission } from "@/server/auth/org-gate";
+import {
+  createGoogleAuthorizationUrl,
+  GBP_INTEGRATION,
+} from "@/server/features/google/googleOAuth";
+import { getPublicOrigin } from "@/server/mcp/public-origin";
+import {
+  requireAuthenticatedContext,
+  requireProjectContext,
+} from "./middleware";
+import {
+  createGbpPostSchema,
+  linkGbpSchema,
+  localTrackerIdSchema,
+  startGbpLinkSchema,
+} from "@/types/schemas/local-seo";
+
+export const startGbpLink = createServerFn({ method: "POST" })
+  .middleware(requireAuthenticatedContext)
+  .validator(startGbpLinkSchema)
+  .handler(async ({ data, context }) => ({
+    url: await createGoogleAuthorizationUrl({
+      integration: GBP_INTEGRATION,
+      userId: context.userId,
+      callbackURL: data.callbackURL,
+      publicOrigin: getPublicOrigin(getRequest()),
+    }),
+  }));
+
+export const getGbpStatus = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(localTrackerIdSchema)
+  .handler(({ data, context }) =>
+    GbpService.getStatus(context.projectId, data.trackerId, context.userId),
+  );
+
+export const listGbpLocations = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(localTrackerIdSchema)
+  .handler(({ context }) => GbpService.listLocations(context.userId));
+
+export const linkGbpLocation = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(linkGbpSchema)
+  .handler(async ({ data, context }) => {
+    requireOrgPermission(context, { integration: ["manage"] });
+    await GbpService.link({
+      projectId: context.projectId,
+      trackerId: data.trackerId,
+      userId: context.userId,
+      accountName: data.accountName,
+      locationName: data.locationName,
+    });
+    return { linked: true as const };
+  });
+
+export const unlinkGbpLocation = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(localTrackerIdSchema)
+  .handler(async ({ data, context }) => {
+    requireOrgPermission(context, { integration: ["manage"] });
+    await GbpService.unlink(context.projectId, data.trackerId);
+    return { linked: false as const };
+  });
+
+export const getGbpOverview = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(localTrackerIdSchema)
+  .handler(({ data, context }) =>
+    GbpService.getOverview(context.projectId, data.trackerId),
+  );
+
+export const createGbpPost = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(createGbpPostSchema)
+  .handler(({ data, context }) => {
+    requireOrgPermission(context, { integration: ["manage"] });
+    return GbpService.createPost({
+      projectId: context.projectId,
+      trackerId: data.trackerId,
+      summary: data.summary,
+      cta: data.cta,
+      url: data.url,
+    });
+  });

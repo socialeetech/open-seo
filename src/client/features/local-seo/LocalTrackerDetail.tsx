@@ -23,6 +23,7 @@ import {
   localAreaLabel,
   LocalScanStatus,
 } from "@/shared/local-seo";
+import { LocalGbpPanel } from "./LocalGbpPanel";
 import { LocalAuditPanel } from "./LocalAuditPanel";
 import { LocalAreaDialog } from "./LocalAreaDialog";
 import { LocalKeywordMap } from "./LocalKeywordMap";
@@ -253,6 +254,11 @@ function TrackerContent({
         />
       ) : null}
       <LocalAuditPanel projectId={projectId} trackerId={tracker.id} />
+      <LocalGbpPanel
+        projectId={projectId}
+        trackerId={tracker.id}
+        title={tracker.title}
+      />
       {managingKeywords && (
         <LocalKeywordsDialog
           projectId={projectId}
