@@ -20,6 +20,7 @@ import {
   TreeStructureIcon,
   FileDashedIcon,
   LightbulbIcon,
+  GaugeIcon,
   ListChecksIcon,
 } from "@phosphor-icons/react";
 import { linkOptions } from "@tanstack/react-router";
@@ -88,6 +89,11 @@ const projectNavItems = [
     to: "/p/$projectId/content-ideas" as const,
     label: "Content ideas",
     icon: LightbulbIcon,
+  },
+  {
+    to: "/p/$projectId/page-speed" as const,
+    label: "Page speed",
+    icon: GaugeIcon,
   },
   {
     to: "/p/$projectId/link-map" as const,
@@ -209,6 +215,7 @@ export function getProjectNavGroups(projectId: string) {
         byPath("/p/$projectId/action-plan"),
         byPath("/p/$projectId/content-gaps"),
         byPath("/p/$projectId/content-ideas"),
+        byPath("/p/$projectId/page-speed"),
         byPath("/p/$projectId/link-map"),
         byPath("/p/$projectId/ai-readiness"),
         byPath("/p/$projectId/lab"),
