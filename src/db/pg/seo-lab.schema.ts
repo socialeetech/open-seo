@@ -320,3 +320,26 @@ export const pagespeedRuns = pgTable(
     ),
   ],
 );
+
+// ChatGPT's Business Hub has no export or API yet, so someone types in the
+// weekly numbers from its dashboard. One row per project per week.
+export const chatgptHubEntries = pgTable(
+  "chatgpt_hub_entries",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    // Monday of the week, YYYY-MM-DD.
+    weekStart: text("week_start").notNull(),
+    shown: integer("shown").notNull().default(0),
+    clicks: integer("clicks").notNull().default(0),
+    createdAt: text("created_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("chatgpt_hub_entries_project_week_idx").on(
+      table.projectId,
+      table.weekStart,
+    ),
+  ],
+);

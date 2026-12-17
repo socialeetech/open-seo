@@ -27,6 +27,8 @@ import {
 } from "./DashboardAgentCard";
 import { WorkspaceMergeBanner } from "./WorkspaceMergeBanner";
 import { SearchPanel } from "./SearchPanel";
+import { LocalTotalsPanel } from "./LocalTotalsPanel";
+import { AiNumbersPanel } from "./AiNumbersPanel";
 import { BingPanel } from "./BingPanel";
 import { AllSearchPropertiesPanel } from "./AllSearchPropertiesPanel";
 import { Ga4Card } from "./Ga4Card";
@@ -197,6 +199,8 @@ export function DashboardPage({
             {gscConnected ? (
               <AllSearchPropertiesPanel projectId={projectId} />
             ) : null}
+            <LocalTotalsPanel projectId={projectId} />
+            <AiNumbersPanel projectId={projectId} />
             <BingPanel projectId={projectId} />
             {ga4Connected || !activation.ga4.cardDismissedAt ? (
               <Ga4Card projectId={projectId} connected={ga4Connected} />

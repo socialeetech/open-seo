@@ -183,7 +183,60 @@ async function getCombined(input: { projectId: string; days: number }) {
   };
 }
 
+/** Last 28 days of one search term (and anything containing it) on every
+ *  property of the project: the site, plus YouTube or Instagram properties. */
+async function queryAcross(projectId: string, keyword: string) {
+  const properties = await listProperties(projectId);
+  const end = isoDate(Date.now() - 3 * DAY_MS);
+  const start = isoDate(Date.now() - 30 * DAY_MS);
+  return Promise.all(
+    properties.map(async (property) => {
+      try {
+        const client = createGscClient({
+          userId: property.connectedByUserId,
+          gscAccountId: property.gscAccountId ?? undefined,
+        });
+        const rows = await client.querySearchAnalytics(property.siteUrl, {
+          startDate: start,
+          endDate: end,
+          dimensions: ["query"],
+          dimensionFilterGroups: [
+            {
+              groupType: "and",
+              filters: [
+                {
+                  dimension: "query",
+                  operator: "contains",
+                  expression: keyword,
+                },
+              ],
+            },
+          ],
+          rowLimit: 250,
+          dataState: "final",
+        });
+        const totals = totalsFromDaily(
+          rows.map((row) => ({
+            date: "",
+            clicks: row.clicks,
+            impressions: row.impressions,
+            position: row.position ?? 0,
+          })),
+        );
+        return { property, totals, error: null as string | null };
+      } catch {
+        return {
+          property,
+          totals: null,
+          error: "Search Console could not be read for this property.",
+        };
+      }
+    }),
+  );
+}
+
 export const GscPropertiesService = {
+  queryAcross,
   listProperties,
   addProperty,
   removeProperty,
