@@ -118,4 +118,21 @@ describe("relevance", () => {
     );
     expect(row?.page?.title).toContain("& more");
   });
+
+  it("ignores question words when judging the topic", () => {
+    const rows = findGaps(
+      [
+        demand("what is colonoscopy test"),
+        demand("best ecommerce marketing agency"),
+      ],
+      sitePages,
+    );
+    expect(
+      rows.find((r) => r.keyword === "what is colonoscopy test")?.relevance,
+    ).toBe("unrelated");
+    expect(
+      rows.find((r) => r.keyword === "best ecommerce marketing agency")
+        ?.relevance,
+    ).toBe("on_topic");
+  });
 });
