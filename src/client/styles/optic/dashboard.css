@@ -1049,3 +1049,36 @@
   font-size: 13px;
   opacity: 0.8;
 }
+
+.o-dash-setup-list {
+  display: grid;
+  gap: 2px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.o-dash-setup-row {
+  display: grid;
+  grid-template-columns: 20px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 4px;
+  border-radius: 8px;
+}
+.o-dash-setup-row[data-state="done"] {
+  color: var(--o-ink-3);
+}
+.o-dash-setup-row[data-state="done"] svg {
+  color: #15803d;
+}
+.o-dash-setup-row[data-state="next"] {
+  background: var(--o-surface-2, rgba(0, 0, 0, 0.03));
+}
+.o-dash-setup-text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.o-dash-setup-text small {
+  color: var(--o-ink-2);
+}
