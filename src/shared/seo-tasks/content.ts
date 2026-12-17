@@ -88,7 +88,11 @@ function newPageTasks(ctx: TaskContext): TaskDraft[] {
       pages,
     );
     for (const gap of gaps) {
-      if (gap.status === "covered" || taken.has(gap.keyword.toLowerCase()))
+      if (
+        gap.relevance !== "on_topic" ||
+        gap.status === "covered" ||
+        taken.has(gap.keyword.toLowerCase())
+      )
         continue;
       const base = Math.min(90, 35 + Math.log10(1 + gap.volume) * 14);
       out.push({
