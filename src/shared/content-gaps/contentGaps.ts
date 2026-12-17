@@ -83,7 +83,7 @@ const LEARNER_WORDS = new Set([
 const LEARNER_PHRASES = ["full form", "digital garage"];
 /** A topic word must open at least this many pages (or 1% of the site). */
 const MIN_PAGES_FOR_TOPIC = 3;
-const ON_TOPIC_SHARE = 0.5;
+const ON_TOPIC_SHARE = 0.6;
 
 function stem(word: string): string {
   if (word.length > 4 && word.endsWith("ies")) return `${word.slice(0, -3)}y`;
@@ -142,7 +142,12 @@ function relevanceOf(
   const core = words.filter((w) => !LEARNER_WORDS.has(w));
   if (core.length === 0) return learner ? "learner" : "on_topic";
   const inTopic = core.filter((w) => topic.has(w)).length;
-  if (inTopic === 0 || inTopic / core.length < ON_TOPIC_SHARE) {
+  // One shared everyday word ("test", "point", "floor") is not a topic, so a
+  // keyword of two or more words needs at least two of its words on the site.
+  if (
+    inTopic / core.length < ON_TOPIC_SHARE ||
+    (core.length > 1 && inTopic < 2)
+  ) {
     return "unrelated";
   }
   return learner ? "learner" : "on_topic";
