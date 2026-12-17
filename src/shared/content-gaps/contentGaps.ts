@@ -80,6 +80,25 @@ const LEARNER_WORDS = new Set([
   "image",
   "meaning",
 ]);
+/** Question and comparison words that say nothing about the topic. */
+const FILLER_WORDS = new Set([
+  "what",
+  "how",
+  "why",
+  "who",
+  "when",
+  "which",
+  "it",
+  "do",
+  "does",
+  "can",
+  "best",
+  "top",
+  "before",
+  "after",
+  "over",
+  "vs",
+]);
 const LEARNER_PHRASES = ["full form", "digital garage"];
 /** A topic word must open at least this many pages (or 1% of the site). */
 const MIN_PAGES_FOR_TOPIC = 3;
@@ -139,7 +158,9 @@ function relevanceOf(
     words.some((w) => LEARNER_WORDS.has(w)) ||
     LEARNER_PHRASES.some((p) => keyword.toLowerCase().includes(p));
   // "course" and "internship" say who is searching, not what the topic is.
-  const core = words.filter((w) => !LEARNER_WORDS.has(w));
+  const core = words.filter(
+    (w) => !LEARNER_WORDS.has(w) && !FILLER_WORDS.has(w),
+  );
   if (core.length === 0) return learner ? "learner" : "on_topic";
   const inTopic = core.filter((w) => topic.has(w)).length;
   // One shared everyday word ("test", "point", "floor") is not a topic, so a
