@@ -42,3 +42,36 @@ export const gscConnections = sqliteTable(
     index("gsc_connections_organization_idx").on(table.organizationId),
   ],
 );
+
+// Additional Search Console properties on a project (for example a YouTube or
+// Instagram property beside the website). The project's main property stays in
+// gsc_connections so existing single-property features are untouched; these
+// rows only feed the combined totals on the dashboard.
+export const gscExtraProperties = sqliteTable(
+  "gsc_extra_properties",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    siteUrl: text("site_url").notNull(),
+    platform: text("platform"),
+    platformHandle: text("platform_handle"),
+    connectedByUserId: text("connected_by_user_id").notNull(),
+    gscAccountId: text("gsc_account_id"),
+    connectedAccountEmail: text("connected_account_email"),
+    createdAt: text("created_at")
+      .notNull()
+      .default(sql`(current_timestamp)`),
+  },
+  (table) => [
+    uniqueIndex("gsc_extra_properties_project_site_idx").on(
+      table.projectId,
+      table.siteUrl,
+    ),
+    index("gsc_extra_properties_organization_idx").on(table.organizationId),
+  ],
+);

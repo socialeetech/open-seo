@@ -1016,3 +1016,36 @@
 .o-area-dashboard .o-dash-dotsep {
   color: var(--o-ink-3);
 }
+
+/* ═══════════════ All search properties ═══════════════ */
+.o-dash-props {
+  width: 100%;
+  margin-top: 14px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.o-dash-props th {
+  text-align: left;
+  font-weight: 500;
+  opacity: 0.7;
+  padding: 6px 8px;
+}
+.o-dash-props td {
+  padding: 8px;
+  border-top: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+}
+.o-dash-props th:not(:first-child),
+.o-dash-props td:not(:first-child) {
+  text-align: right;
+}
+.o-dash-props-add {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 14px;
+}
+.o-dash-props-msg {
+  margin-top: 10px;
+  font-size: 13px;
+  opacity: 0.8;
+}
