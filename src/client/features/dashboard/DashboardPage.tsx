@@ -18,6 +18,7 @@ import {
   getDashboardActivation,
   getDashboardOverview,
 } from "@/serverFunctions/dashboard";
+import { ProjectSetupChecklist } from "./ProjectSetupChecklist";
 import { DashboardOnboarding } from "./DashboardOnboarding";
 import { isAgentConnected } from "./dashboardSteps";
 import {
@@ -174,6 +175,10 @@ export function DashboardPage({
 
       {tab === "overview" ? (
         <>
+          <ProjectSetupChecklist
+            key={`setup-${projectId}`}
+            projectId={projectId}
+          />
           <DashboardOnboarding
             key={projectId}
             projectId={projectId}
