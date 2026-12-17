@@ -31,6 +31,10 @@ async function getLink(projectId: string, trackerId: string) {
   return row ?? null;
 }
 
+async function listLinks(projectId: string) {
+  return db.select().from(gbpLinks).where(eq(gbpLinks.projectId, projectId));
+}
+
 async function saveLink(link: LinkInput) {
   await db.delete(gbpLinks).where(eq(gbpLinks.trackerId, link.trackerId));
   await db.insert(gbpLinks).values(link);
@@ -44,4 +48,10 @@ async function deleteLink(projectId: string, trackerId: string) {
     );
 }
 
-export const GbpRepository = { getGrant, getLink, saveLink, deleteLink };
+export const GbpRepository = {
+  getGrant,
+  getLink,
+  listLinks,
+  saveLink,
+  deleteLink,
+};

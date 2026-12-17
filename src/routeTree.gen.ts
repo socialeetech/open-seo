@@ -64,6 +64,7 @@ import { Route as AppPProjectIdContentGapsRouteImport } from './routes/_app/p/$p
 import { Route as AppPProjectIdContentIdeasRouteImport } from './routes/_app/p/$projectId/content-ideas'
 import { Route as AppPProjectIdContextRouteImport } from './routes/_app/p/$projectId/context'
 import { Route as AppPProjectIdDomainRouteImport } from './routes/_app/p/$projectId/domain'
+import { Route as AppPProjectIdKeywordViewRouteImport } from './routes/_app/p/$projectId/keyword-view'
 import { Route as AppPProjectIdKeywordsRouteImport } from './routes/_app/p/$projectId/keywords'
 import { Route as AppPProjectIdLabRouteImport } from './routes/_app/p/$projectId/lab'
 import { Route as AppPProjectIdLinkMapRouteImport } from './routes/_app/p/$projectId/link-map'
@@ -381,6 +382,12 @@ const AppPProjectIdDomainRoute = AppPProjectIdDomainRouteImport.update({
   path: '/domain',
   getParentRoute: () => AppPProjectIdRouteRoute,
 } as any)
+const AppPProjectIdKeywordViewRoute =
+  AppPProjectIdKeywordViewRouteImport.update({
+    id: '/keyword-view',
+    path: '/keyword-view',
+    getParentRoute: () => AppPProjectIdRouteRoute,
+  } as any)
 const AppPProjectIdKeywordsRoute = AppPProjectIdKeywordsRouteImport.update({
   id: '/keywords',
   path: '/keywords',
@@ -622,6 +629,7 @@ export interface FileRoutesByFullPath {
   '/p/$projectId/content-ideas': typeof AppPProjectIdContentIdeasRoute
   '/p/$projectId/context': typeof AppPProjectIdContextRoute
   '/p/$projectId/domain': typeof AppPProjectIdDomainRoute
+  '/p/$projectId/keyword-view': typeof AppPProjectIdKeywordViewRoute
   '/p/$projectId/keywords': typeof AppPProjectIdKeywordsRoute
   '/p/$projectId/lab': typeof AppPProjectIdLabRoute
   '/p/$projectId/link-map': typeof AppPProjectIdLinkMapRoute
@@ -707,6 +715,7 @@ export interface FileRoutesByTo {
   '/p/$projectId/content-ideas': typeof AppPProjectIdContentIdeasRoute
   '/p/$projectId/context': typeof AppPProjectIdContextRoute
   '/p/$projectId/domain': typeof AppPProjectIdDomainRoute
+  '/p/$projectId/keyword-view': typeof AppPProjectIdKeywordViewRoute
   '/p/$projectId/keywords': typeof AppPProjectIdKeywordsRoute
   '/p/$projectId/lab': typeof AppPProjectIdLabRoute
   '/p/$projectId/link-map': typeof AppPProjectIdLinkMapRoute
@@ -796,6 +805,7 @@ export interface FileRoutesById {
   '/_app/p/$projectId/content-ideas': typeof AppPProjectIdContentIdeasRoute
   '/_app/p/$projectId/context': typeof AppPProjectIdContextRoute
   '/_app/p/$projectId/domain': typeof AppPProjectIdDomainRoute
+  '/_app/p/$projectId/keyword-view': typeof AppPProjectIdKeywordViewRoute
   '/_app/p/$projectId/keywords': typeof AppPProjectIdKeywordsRoute
   '/_app/p/$projectId/lab': typeof AppPProjectIdLabRoute
   '/_app/p/$projectId/link-map': typeof AppPProjectIdLinkMapRoute
@@ -886,6 +896,7 @@ export interface FileRouteTypes {
     | '/p/$projectId/content-ideas'
     | '/p/$projectId/context'
     | '/p/$projectId/domain'
+    | '/p/$projectId/keyword-view'
     | '/p/$projectId/keywords'
     | '/p/$projectId/lab'
     | '/p/$projectId/link-map'
@@ -971,6 +982,7 @@ export interface FileRouteTypes {
     | '/p/$projectId/content-ideas'
     | '/p/$projectId/context'
     | '/p/$projectId/domain'
+    | '/p/$projectId/keyword-view'
     | '/p/$projectId/keywords'
     | '/p/$projectId/lab'
     | '/p/$projectId/link-map'
@@ -1059,6 +1071,7 @@ export interface FileRouteTypes {
     | '/_app/p/$projectId/content-ideas'
     | '/_app/p/$projectId/context'
     | '/_app/p/$projectId/domain'
+    | '/_app/p/$projectId/keyword-view'
     | '/_app/p/$projectId/keywords'
     | '/_app/p/$projectId/lab'
     | '/_app/p/$projectId/link-map'
@@ -1517,6 +1530,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPProjectIdDomainRouteImport
       parentRoute: typeof AppPProjectIdRouteRoute
     }
+    '/_app/p/$projectId/keyword-view': {
+      id: '/_app/p/$projectId/keyword-view'
+      path: '/keyword-view'
+      fullPath: '/p/$projectId/keyword-view'
+      preLoaderRoute: typeof AppPProjectIdKeywordViewRouteImport
+      parentRoute: typeof AppPProjectIdRouteRoute
+    }
     '/_app/p/$projectId/keywords': {
       id: '/_app/p/$projectId/keywords'
       path: '/keywords'
@@ -1853,6 +1873,7 @@ interface AppPProjectIdRouteRouteChildren {
   AppPProjectIdContentIdeasRoute: typeof AppPProjectIdContentIdeasRoute
   AppPProjectIdContextRoute: typeof AppPProjectIdContextRoute
   AppPProjectIdDomainRoute: typeof AppPProjectIdDomainRoute
+  AppPProjectIdKeywordViewRoute: typeof AppPProjectIdKeywordViewRoute
   AppPProjectIdKeywordsRoute: typeof AppPProjectIdKeywordsRoute
   AppPProjectIdLabRoute: typeof AppPProjectIdLabRoute
   AppPProjectIdLinkMapRoute: typeof AppPProjectIdLinkMapRoute
@@ -1886,6 +1907,7 @@ const AppPProjectIdRouteRouteChildren: AppPProjectIdRouteRouteChildren = {
   AppPProjectIdContentIdeasRoute: AppPProjectIdContentIdeasRoute,
   AppPProjectIdContextRoute: AppPProjectIdContextRoute,
   AppPProjectIdDomainRoute: AppPProjectIdDomainRoute,
+  AppPProjectIdKeywordViewRoute: AppPProjectIdKeywordViewRoute,
   AppPProjectIdKeywordsRoute: AppPProjectIdKeywordsRoute,
   AppPProjectIdLabRoute: AppPProjectIdLabRoute,
   AppPProjectIdLinkMapRoute: AppPProjectIdLinkMapRoute,

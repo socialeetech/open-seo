@@ -11,6 +11,7 @@ import {
   MapPinIcon,
   CompassIcon,
   ChatCenteredIcon,
+  BinocularsIcon,
   MagnifyingGlassIcon,
   TrendUpIcon,
   FilesIcon,
@@ -89,6 +90,11 @@ const projectNavItems = [
     to: "/p/$projectId/content-ideas" as const,
     label: "Content ideas",
     icon: LightbulbIcon,
+  },
+  {
+    to: "/p/$projectId/keyword-view" as const,
+    label: "Keyword view",
+    icon: BinocularsIcon,
   },
   {
     to: "/p/$projectId/page-speed" as const,
@@ -215,6 +221,7 @@ export function getProjectNavGroups(projectId: string) {
         byPath("/p/$projectId/action-plan"),
         byPath("/p/$projectId/content-gaps"),
         byPath("/p/$projectId/content-ideas"),
+        byPath("/p/$projectId/keyword-view"),
         byPath("/p/$projectId/page-speed"),
         byPath("/p/$projectId/link-map"),
         byPath("/p/$projectId/ai-readiness"),

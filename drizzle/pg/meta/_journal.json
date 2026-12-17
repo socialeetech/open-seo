@@ -498,6 +498,13 @@
       "when": 1797501259515,
       "tag": "0070_petite_secret_warriors",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1797502251223,
+      "tag": "0071_oval_may_parker",
+      "breakpoints": true
     }
   ]
 }

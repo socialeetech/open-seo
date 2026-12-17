@@ -143,6 +143,7 @@ export const {
   seoTasks,
   contentIdeaSignals,
   pagespeedRuns,
+  chatgptHubEntries,
   seoTaskSnapshots,
   reports,
   reportTemplates,
