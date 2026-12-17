@@ -60,14 +60,14 @@ describe("findGaps", () => {
     const rows = findGaps(
       [
         kw("what is d2c", 500),
-        kw("blinkit seller", 100),
+        kw("blinkit seller shipping", 100),
         kw("myntra seller shipping", 900),
       ],
       pages,
     );
     expect(rows.map((r) => r.keyword)).toEqual([
       "myntra seller shipping",
-      "blinkit seller",
+      "blinkit seller shipping",
       "what is d2c",
     ]);
     expect(summarizeGaps(rows)).toMatchObject({
