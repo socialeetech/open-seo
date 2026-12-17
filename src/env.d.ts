@@ -83,6 +83,8 @@ declare namespace Cloudflare {
     GOOGLE_CLIENT_ID?: string;
     GOOGLE_CLIENT_SECRET?: string;
     GOOGLE_MAPS_API_KEY?: string;
+    PAGESPEED_API_KEY?: string;
+    BING_WEBMASTER_API_KEY?: string;
     // Sign in with ChatGPT (hosted only, optional). The client ID is public
     // and inlined into the client build, which shows the button only when it
     // is set. Only a client OpenAI registered as confidential has a secret.

@@ -142,6 +142,7 @@ export const {
   seoPlanSettings,
   seoTasks,
   contentIdeaSignals,
+  pagespeedRuns,
   seoTaskSnapshots,
   reports,
   reportTemplates,

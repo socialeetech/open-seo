@@ -38,6 +38,9 @@ jobs:
       GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
       # Needed with the Google client: it encrypts the stored Google tokens.
       BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+      # Optional: PageSpeed Insights key (free) and Bing Webmaster API key.
+      PAGESPEED_API_KEY: ${{ secrets.PAGESPEED_API_KEY }}
+      BING_WEBMASTER_API_KEY: ${{ secrets.BING_WEBMASTER_API_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -64,6 +67,12 @@ jobs:
             fi
             if [ -n "$BETTER_AUTH_SECRET" ]; then
               echo "BETTER_AUTH_SECRET=$BETTER_AUTH_SECRET"
+            fi
+            if [ -n "$PAGESPEED_API_KEY" ]; then
+              echo "PAGESPEED_API_KEY=$PAGESPEED_API_KEY"
+            fi
+            if [ -n "$BING_WEBMASTER_API_KEY" ]; then
+              echo "BING_WEBMASTER_API_KEY=$BING_WEBMASTER_API_KEY"
             fi
           } > .env.selfhost
       - run: node scripts/selfhost-deploy-preflight.mjs

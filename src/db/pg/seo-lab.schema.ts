@@ -283,3 +283,40 @@ export const contentIdeaSignals = pgTable(
     ),
   ],
 );
+
+// One PageSpeed Insights reading of one page on one device. Lab numbers come
+// from Lighthouse; field numbers (real Chrome users, 28 days) exist only for
+// pages with enough traffic.
+export const pagespeedRuns = pgTable(
+  "pagespeed_runs",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    url: text("url").notNull(),
+    strategy: text("strategy", { enum: ["mobile", "desktop"] }).notNull(),
+    // 0 to 100.
+    score: integer("score"),
+    lcpMs: integer("lcp_ms"),
+    fcpMs: integer("fcp_ms"),
+    tbtMs: integer("tbt_ms"),
+    // Layout shift times 1000, so it fits an integer column.
+    clsMilli: integer("cls_milli"),
+    // Real-user 75th percentile, when Google has it.
+    fieldLcpMs: integer("field_lcp_ms"),
+    fieldInpMs: integer("field_inp_ms"),
+    fieldClsMilli: integer("field_cls_milli"),
+    // JSON: the three audits that would save the most time.
+    opportunities: text("opportunities").notNull().default("[]"),
+    checkedAt: text("checked_at").notNull(),
+  },
+  (table) => [
+    index("pagespeed_runs_project_url_idx").on(
+      table.projectId,
+      table.url,
+      table.strategy,
+      table.checkedAt,
+    ),
+  ],
+);
