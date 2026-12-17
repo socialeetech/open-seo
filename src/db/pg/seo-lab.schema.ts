@@ -247,3 +247,39 @@ export const seoTaskSnapshots = pgTable(
     ),
   ],
 );
+
+// ============================================================================
+// Content ideas: raw signals (Google Trends related queries, People Also Ask)
+// fetched on DataForSEO's standard queue. One row per project, seed keyword and
+// source; `payload` is JSON text, parsed with Zod where it is read.
+// ============================================================================
+
+export const contentIdeaSignals = pgTable(
+  "content_idea_signals",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    keyword: text("keyword").notNull(),
+    source: text("source", { enum: ["trends", "paa"] }).notNull(),
+    taskId: text("task_id"),
+    status: text("status", { enum: ["pending", "done", "failed"] })
+      .notNull()
+      .default("pending"),
+    payload: text("payload").notNull().default("{}"),
+    requestedAt: text("requested_at").notNull(),
+    collectedAt: text("collected_at"),
+  },
+  (table) => [
+    uniqueIndex("content_idea_signals_project_keyword_source_idx").on(
+      table.projectId,
+      table.keyword,
+      table.source,
+    ),
+    index("content_idea_signals_project_status_idx").on(
+      table.projectId,
+      table.status,
+    ),
+  ],
+);

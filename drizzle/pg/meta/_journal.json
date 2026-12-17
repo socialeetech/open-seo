@@ -484,6 +484,13 @@
       "when": 1797489300284,
       "tag": "0068_sharp_spirit",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1797496081999,
+      "tag": "0069_smooth_katie_power",
+      "breakpoints": true
     }
   ]
 }

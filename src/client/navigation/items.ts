@@ -19,6 +19,7 @@ import {
   TargetIcon,
   TreeStructureIcon,
   FileDashedIcon,
+  LightbulbIcon,
   ListChecksIcon,
 } from "@phosphor-icons/react";
 import { linkOptions } from "@tanstack/react-router";
@@ -82,6 +83,11 @@ const projectNavItems = [
     to: "/p/$projectId/content-gaps" as const,
     label: "Content gaps",
     icon: FileDashedIcon,
+  },
+  {
+    to: "/p/$projectId/content-ideas" as const,
+    label: "Content ideas",
+    icon: LightbulbIcon,
   },
   {
     to: "/p/$projectId/link-map" as const,
@@ -202,6 +208,7 @@ export function getProjectNavGroups(projectId: string) {
         byPath("/p/$projectId/competitors"),
         byPath("/p/$projectId/action-plan"),
         byPath("/p/$projectId/content-gaps"),
+        byPath("/p/$projectId/content-ideas"),
         byPath("/p/$projectId/link-map"),
         byPath("/p/$projectId/ai-readiness"),
         byPath("/p/$projectId/lab"),

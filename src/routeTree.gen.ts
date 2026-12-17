@@ -54,18 +54,19 @@ import { Route as STokenIndexRouteImport } from './routes/s/$token/index'
 import { Route as STokenOgDotpngRouteImport } from './routes/s/$token/og[.]png'
 import { Route as STokenRawRouteImport } from './routes/s/$token/raw'
 import { Route as AppPProjectIdIndexRouteImport } from './routes/_app/p/$projectId/index'
+import { Route as AppPProjectIdActionPlanRouteImport } from './routes/_app/p/$projectId/action-plan'
 import { Route as AppPProjectIdAiReadinessRouteImport } from './routes/_app/p/$projectId/ai-readiness'
 import { Route as AppPProjectIdAiVisibilityRouteImport } from './routes/_app/p/$projectId/ai-visibility'
 import { Route as AppPProjectIdBacklinksRouteImport } from './routes/_app/p/$projectId/backlinks'
 import { Route as AppPProjectIdBrandLookupRouteImport } from './routes/_app/p/$projectId/brand-lookup'
 import { Route as AppPProjectIdCompetitorsRouteImport } from './routes/_app/p/$projectId/competitors'
+import { Route as AppPProjectIdContentGapsRouteImport } from './routes/_app/p/$projectId/content-gaps'
+import { Route as AppPProjectIdContentIdeasRouteImport } from './routes/_app/p/$projectId/content-ideas'
 import { Route as AppPProjectIdContextRouteImport } from './routes/_app/p/$projectId/context'
 import { Route as AppPProjectIdDomainRouteImport } from './routes/_app/p/$projectId/domain'
 import { Route as AppPProjectIdKeywordsRouteImport } from './routes/_app/p/$projectId/keywords'
 import { Route as AppPProjectIdLabRouteImport } from './routes/_app/p/$projectId/lab'
 import { Route as AppPProjectIdLinkMapRouteImport } from './routes/_app/p/$projectId/link-map'
-import { Route as AppPProjectIdActionPlanRouteImport } from './routes/_app/p/$projectId/action-plan'
-import { Route as AppPProjectIdContentGapsRouteImport } from './routes/_app/p/$projectId/content-gaps'
 import { Route as AppPProjectIdLocalIntelRouteImport } from './routes/_app/p/$projectId/local-intel'
 import { Route as AppPProjectIdLocalSeoRouteImport } from './routes/_app/p/$projectId/local-seo'
 import { Route as AppPProjectIdPagesRouteImport } from './routes/_app/p/$projectId/pages'
@@ -323,6 +324,11 @@ const AppPProjectIdIndexRoute = AppPProjectIdIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppPProjectIdRouteRoute,
 } as any)
+const AppPProjectIdActionPlanRoute = AppPProjectIdActionPlanRouteImport.update({
+  id: '/action-plan',
+  path: '/action-plan',
+  getParentRoute: () => AppPProjectIdRouteRoute,
+} as any)
 const AppPProjectIdAiReadinessRoute =
   AppPProjectIdAiReadinessRouteImport.update({
     id: '/ai-readiness',
@@ -352,6 +358,18 @@ const AppPProjectIdCompetitorsRoute =
     path: '/competitors',
     getParentRoute: () => AppPProjectIdRouteRoute,
   } as any)
+const AppPProjectIdContentGapsRoute =
+  AppPProjectIdContentGapsRouteImport.update({
+    id: '/content-gaps',
+    path: '/content-gaps',
+    getParentRoute: () => AppPProjectIdRouteRoute,
+  } as any)
+const AppPProjectIdContentIdeasRoute =
+  AppPProjectIdContentIdeasRouteImport.update({
+    id: '/content-ideas',
+    path: '/content-ideas',
+    getParentRoute: () => AppPProjectIdRouteRoute,
+  } as any)
 const AppPProjectIdContextRoute = AppPProjectIdContextRouteImport.update({
   id: '/context',
   path: '/context',
@@ -375,16 +393,6 @@ const AppPProjectIdLabRoute = AppPProjectIdLabRouteImport.update({
 const AppPProjectIdLinkMapRoute = AppPProjectIdLinkMapRouteImport.update({
   id: '/link-map',
   path: '/link-map',
-  getParentRoute: () => AppPProjectIdRouteRoute,
-} as any)
-const AppPProjectIdActionPlanRoute = AppPProjectIdActionPlanRouteImport.update({
-  id: '/action-plan',
-  path: '/action-plan',
-  getParentRoute: () => AppPProjectIdRouteRoute,
-} as any)
-const AppPProjectIdContentGapsRoute = AppPProjectIdContentGapsRouteImport.update({
-  id: '/content-gaps',
-  path: '/content-gaps',
   getParentRoute: () => AppPProjectIdRouteRoute,
 } as any)
 const AppPProjectIdLocalIntelRoute = AppPProjectIdLocalIntelRouteImport.update({
@@ -598,18 +606,19 @@ export interface FileRoutesByFullPath {
   '/onboarding/': typeof AuthenticatedOnboardingIndexRoute
   '/e/$token/': typeof ETokenIndexRoute
   '/s/$token/': typeof STokenIndexRoute
+  '/p/$projectId/action-plan': typeof AppPProjectIdActionPlanRoute
   '/p/$projectId/ai-readiness': typeof AppPProjectIdAiReadinessRoute
   '/p/$projectId/ai-visibility': typeof AppPProjectIdAiVisibilityRouteWithChildren
   '/p/$projectId/backlinks': typeof AppPProjectIdBacklinksRoute
   '/p/$projectId/brand-lookup': typeof AppPProjectIdBrandLookupRoute
   '/p/$projectId/competitors': typeof AppPProjectIdCompetitorsRoute
+  '/p/$projectId/content-gaps': typeof AppPProjectIdContentGapsRoute
+  '/p/$projectId/content-ideas': typeof AppPProjectIdContentIdeasRoute
   '/p/$projectId/context': typeof AppPProjectIdContextRoute
   '/p/$projectId/domain': typeof AppPProjectIdDomainRoute
   '/p/$projectId/keywords': typeof AppPProjectIdKeywordsRoute
   '/p/$projectId/lab': typeof AppPProjectIdLabRoute
   '/p/$projectId/link-map': typeof AppPProjectIdLinkMapRoute
-  '/p/$projectId/action-plan': typeof AppPProjectIdActionPlanRoute
-  '/p/$projectId/content-gaps': typeof AppPProjectIdContentGapsRoute
   '/p/$projectId/local-intel': typeof AppPProjectIdLocalIntelRoute
   '/p/$projectId/local-seo': typeof AppPProjectIdLocalSeoRouteWithChildren
   '/p/$projectId/pages': typeof AppPProjectIdPagesRoute
@@ -682,17 +691,18 @@ export interface FileRoutesByTo {
   '/onboarding': typeof AuthenticatedOnboardingIndexRoute
   '/e/$token': typeof ETokenIndexRoute
   '/s/$token': typeof STokenIndexRoute
+  '/p/$projectId/action-plan': typeof AppPProjectIdActionPlanRoute
   '/p/$projectId/ai-readiness': typeof AppPProjectIdAiReadinessRoute
   '/p/$projectId/backlinks': typeof AppPProjectIdBacklinksRoute
   '/p/$projectId/brand-lookup': typeof AppPProjectIdBrandLookupRoute
   '/p/$projectId/competitors': typeof AppPProjectIdCompetitorsRoute
+  '/p/$projectId/content-gaps': typeof AppPProjectIdContentGapsRoute
+  '/p/$projectId/content-ideas': typeof AppPProjectIdContentIdeasRoute
   '/p/$projectId/context': typeof AppPProjectIdContextRoute
   '/p/$projectId/domain': typeof AppPProjectIdDomainRoute
   '/p/$projectId/keywords': typeof AppPProjectIdKeywordsRoute
   '/p/$projectId/lab': typeof AppPProjectIdLabRoute
   '/p/$projectId/link-map': typeof AppPProjectIdLinkMapRoute
-  '/p/$projectId/action-plan': typeof AppPProjectIdActionPlanRoute
-  '/p/$projectId/content-gaps': typeof AppPProjectIdContentGapsRoute
   '/p/$projectId/local-intel': typeof AppPProjectIdLocalIntelRoute
   '/p/$projectId/pages': typeof AppPProjectIdPagesRoute
   '/p/$projectId/prompt-explorer': typeof AppPProjectIdPromptExplorerRoute
@@ -768,18 +778,19 @@ export interface FileRoutesById {
   '/_authenticated/onboarding/': typeof AuthenticatedOnboardingIndexRoute
   '/e/$token/': typeof ETokenIndexRoute
   '/s/$token/': typeof STokenIndexRoute
+  '/_app/p/$projectId/action-plan': typeof AppPProjectIdActionPlanRoute
   '/_app/p/$projectId/ai-readiness': typeof AppPProjectIdAiReadinessRoute
   '/_app/p/$projectId/ai-visibility': typeof AppPProjectIdAiVisibilityRouteWithChildren
   '/_app/p/$projectId/backlinks': typeof AppPProjectIdBacklinksRoute
   '/_app/p/$projectId/brand-lookup': typeof AppPProjectIdBrandLookupRoute
   '/_app/p/$projectId/competitors': typeof AppPProjectIdCompetitorsRoute
+  '/_app/p/$projectId/content-gaps': typeof AppPProjectIdContentGapsRoute
+  '/_app/p/$projectId/content-ideas': typeof AppPProjectIdContentIdeasRoute
   '/_app/p/$projectId/context': typeof AppPProjectIdContextRoute
   '/_app/p/$projectId/domain': typeof AppPProjectIdDomainRoute
   '/_app/p/$projectId/keywords': typeof AppPProjectIdKeywordsRoute
   '/_app/p/$projectId/lab': typeof AppPProjectIdLabRoute
   '/_app/p/$projectId/link-map': typeof AppPProjectIdLinkMapRoute
-  '/_app/p/$projectId/action-plan': typeof AppPProjectIdActionPlanRoute
-  '/_app/p/$projectId/content-gaps': typeof AppPProjectIdContentGapsRoute
   '/_app/p/$projectId/local-intel': typeof AppPProjectIdLocalIntelRoute
   '/_app/p/$projectId/local-seo': typeof AppPProjectIdLocalSeoRouteWithChildren
   '/_app/p/$projectId/pages': typeof AppPProjectIdPagesRoute
@@ -856,18 +867,19 @@ export interface FileRouteTypes {
     | '/onboarding/'
     | '/e/$token/'
     | '/s/$token/'
+    | '/p/$projectId/action-plan'
     | '/p/$projectId/ai-readiness'
     | '/p/$projectId/ai-visibility'
     | '/p/$projectId/backlinks'
     | '/p/$projectId/brand-lookup'
     | '/p/$projectId/competitors'
+    | '/p/$projectId/content-gaps'
+    | '/p/$projectId/content-ideas'
     | '/p/$projectId/context'
     | '/p/$projectId/domain'
     | '/p/$projectId/keywords'
     | '/p/$projectId/lab'
     | '/p/$projectId/link-map'
-    | '/p/$projectId/action-plan'
-    | '/p/$projectId/content-gaps'
     | '/p/$projectId/local-intel'
     | '/p/$projectId/local-seo'
     | '/p/$projectId/pages'
@@ -940,17 +952,18 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/e/$token'
     | '/s/$token'
+    | '/p/$projectId/action-plan'
     | '/p/$projectId/ai-readiness'
     | '/p/$projectId/backlinks'
     | '/p/$projectId/brand-lookup'
     | '/p/$projectId/competitors'
+    | '/p/$projectId/content-gaps'
+    | '/p/$projectId/content-ideas'
     | '/p/$projectId/context'
     | '/p/$projectId/domain'
     | '/p/$projectId/keywords'
     | '/p/$projectId/lab'
     | '/p/$projectId/link-map'
-    | '/p/$projectId/action-plan'
-    | '/p/$projectId/content-gaps'
     | '/p/$projectId/local-intel'
     | '/p/$projectId/pages'
     | '/p/$projectId/prompt-explorer'
@@ -1025,18 +1038,19 @@ export interface FileRouteTypes {
     | '/_authenticated/onboarding/'
     | '/e/$token/'
     | '/s/$token/'
+    | '/_app/p/$projectId/action-plan'
     | '/_app/p/$projectId/ai-readiness'
     | '/_app/p/$projectId/ai-visibility'
     | '/_app/p/$projectId/backlinks'
     | '/_app/p/$projectId/brand-lookup'
     | '/_app/p/$projectId/competitors'
+    | '/_app/p/$projectId/content-gaps'
+    | '/_app/p/$projectId/content-ideas'
     | '/_app/p/$projectId/context'
     | '/_app/p/$projectId/domain'
     | '/_app/p/$projectId/keywords'
     | '/_app/p/$projectId/lab'
     | '/_app/p/$projectId/link-map'
-    | '/_app/p/$projectId/action-plan'
-    | '/_app/p/$projectId/content-gaps'
     | '/_app/p/$projectId/local-intel'
     | '/_app/p/$projectId/local-seo'
     | '/_app/p/$projectId/pages'
@@ -1421,6 +1435,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPProjectIdIndexRouteImport
       parentRoute: typeof AppPProjectIdRouteRoute
     }
+    '/_app/p/$projectId/action-plan': {
+      id: '/_app/p/$projectId/action-plan'
+      path: '/action-plan'
+      fullPath: '/p/$projectId/action-plan'
+      preLoaderRoute: typeof AppPProjectIdActionPlanRouteImport
+      parentRoute: typeof AppPProjectIdRouteRoute
+    }
     '/_app/p/$projectId/ai-readiness': {
       id: '/_app/p/$projectId/ai-readiness'
       path: '/ai-readiness'
@@ -1456,6 +1477,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPProjectIdCompetitorsRouteImport
       parentRoute: typeof AppPProjectIdRouteRoute
     }
+    '/_app/p/$projectId/content-gaps': {
+      id: '/_app/p/$projectId/content-gaps'
+      path: '/content-gaps'
+      fullPath: '/p/$projectId/content-gaps'
+      preLoaderRoute: typeof AppPProjectIdContentGapsRouteImport
+      parentRoute: typeof AppPProjectIdRouteRoute
+    }
+    '/_app/p/$projectId/content-ideas': {
+      id: '/_app/p/$projectId/content-ideas'
+      path: '/content-ideas'
+      fullPath: '/p/$projectId/content-ideas'
+      preLoaderRoute: typeof AppPProjectIdContentIdeasRouteImport
+      parentRoute: typeof AppPProjectIdRouteRoute
+    }
     '/_app/p/$projectId/context': {
       id: '/_app/p/$projectId/context'
       path: '/context'
@@ -1489,20 +1524,6 @@ declare module '@tanstack/react-router' {
       path: '/link-map'
       fullPath: '/p/$projectId/link-map'
       preLoaderRoute: typeof AppPProjectIdLinkMapRouteImport
-      parentRoute: typeof AppPProjectIdRouteRoute
-    }
-    '/_app/p/$projectId/action-plan': {
-      id: '/_app/p/$projectId/action-plan'
-      path: '/action-plan'
-      fullPath: '/p/$projectId/action-plan'
-      preLoaderRoute: typeof AppPProjectIdActionPlanRouteImport
-      parentRoute: typeof AppPProjectIdRouteRoute
-    }
-    '/_app/p/$projectId/content-gaps': {
-      id: '/_app/p/$projectId/content-gaps'
-      path: '/content-gaps'
-      fullPath: '/p/$projectId/content-gaps'
-      preLoaderRoute: typeof AppPProjectIdContentGapsRouteImport
       parentRoute: typeof AppPProjectIdRouteRoute
     }
     '/_app/p/$projectId/local-intel': {
@@ -1803,18 +1824,19 @@ const AppPProjectIdSettingsRouteWithChildren =
   )
 
 interface AppPProjectIdRouteRouteChildren {
+  AppPProjectIdActionPlanRoute: typeof AppPProjectIdActionPlanRoute
   AppPProjectIdAiReadinessRoute: typeof AppPProjectIdAiReadinessRoute
   AppPProjectIdAiVisibilityRoute: typeof AppPProjectIdAiVisibilityRouteWithChildren
   AppPProjectIdBacklinksRoute: typeof AppPProjectIdBacklinksRoute
   AppPProjectIdBrandLookupRoute: typeof AppPProjectIdBrandLookupRoute
   AppPProjectIdCompetitorsRoute: typeof AppPProjectIdCompetitorsRoute
+  AppPProjectIdContentGapsRoute: typeof AppPProjectIdContentGapsRoute
+  AppPProjectIdContentIdeasRoute: typeof AppPProjectIdContentIdeasRoute
   AppPProjectIdContextRoute: typeof AppPProjectIdContextRoute
   AppPProjectIdDomainRoute: typeof AppPProjectIdDomainRoute
   AppPProjectIdKeywordsRoute: typeof AppPProjectIdKeywordsRoute
   AppPProjectIdLabRoute: typeof AppPProjectIdLabRoute
   AppPProjectIdLinkMapRoute: typeof AppPProjectIdLinkMapRoute
-  AppPProjectIdActionPlanRoute: typeof AppPProjectIdActionPlanRoute
-  AppPProjectIdContentGapsRoute: typeof AppPProjectIdContentGapsRoute
   AppPProjectIdLocalIntelRoute: typeof AppPProjectIdLocalIntelRoute
   AppPProjectIdLocalSeoRoute: typeof AppPProjectIdLocalSeoRouteWithChildren
   AppPProjectIdPagesRoute: typeof AppPProjectIdPagesRoute
@@ -1834,18 +1856,19 @@ interface AppPProjectIdRouteRouteChildren {
 }
 
 const AppPProjectIdRouteRouteChildren: AppPProjectIdRouteRouteChildren = {
+  AppPProjectIdActionPlanRoute: AppPProjectIdActionPlanRoute,
   AppPProjectIdAiReadinessRoute: AppPProjectIdAiReadinessRoute,
   AppPProjectIdAiVisibilityRoute: AppPProjectIdAiVisibilityRouteWithChildren,
   AppPProjectIdBacklinksRoute: AppPProjectIdBacklinksRoute,
   AppPProjectIdBrandLookupRoute: AppPProjectIdBrandLookupRoute,
   AppPProjectIdCompetitorsRoute: AppPProjectIdCompetitorsRoute,
+  AppPProjectIdContentGapsRoute: AppPProjectIdContentGapsRoute,
+  AppPProjectIdContentIdeasRoute: AppPProjectIdContentIdeasRoute,
   AppPProjectIdContextRoute: AppPProjectIdContextRoute,
   AppPProjectIdDomainRoute: AppPProjectIdDomainRoute,
   AppPProjectIdKeywordsRoute: AppPProjectIdKeywordsRoute,
   AppPProjectIdLabRoute: AppPProjectIdLabRoute,
   AppPProjectIdLinkMapRoute: AppPProjectIdLinkMapRoute,
-  AppPProjectIdActionPlanRoute: AppPProjectIdActionPlanRoute,
-  AppPProjectIdContentGapsRoute: AppPProjectIdContentGapsRoute,
   AppPProjectIdLocalIntelRoute: AppPProjectIdLocalIntelRoute,
   AppPProjectIdLocalSeoRoute: AppPProjectIdLocalSeoRouteWithChildren,
   AppPProjectIdPagesRoute: AppPProjectIdPagesRoute,
