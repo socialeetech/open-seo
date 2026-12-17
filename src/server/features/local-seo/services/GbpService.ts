@@ -94,7 +94,8 @@ async function listLocations(userId: string) {
     accountId: grant.accountId,
   });
   const accounts = await GbpClient.listAccounts(token);
-  const lists = await Promise.all(
+  // One account failing (no access, quota) shouldn't hide all the others.
+  const settled = await Promise.allSettled(
     accounts.map(async (a) =>
       (await GbpClient.listLocations(token, a.name)).map((location) => ({
         accountName: a.name,
@@ -103,6 +104,15 @@ async function listLocations(userId: string) {
       })),
     ),
   );
+  const failed = settled.find((r) => r.status === "rejected");
+  if (failed && settled.every((r) => r.status === "rejected")) {
+    throw failed.reason;
+  }
+  const lists = settled.flatMap((result) => {
+    if (result.status === "fulfilled") return [result.value];
+    console.error("GBP account listing failed", result.reason);
+    return [];
+  });
   return lists.flat();
 }
 
