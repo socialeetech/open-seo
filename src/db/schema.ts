@@ -160,6 +160,7 @@ export const {
   billingCustomerStatus,
   ga4Connections,
   gscConnections,
+  gscExtraProperties,
   telemetryState,
   aiTrackers,
   aiPrompts,

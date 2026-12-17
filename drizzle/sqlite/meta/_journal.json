@@ -624,6 +624,13 @@
       "when": 1797109300240,
       "tag": "0088_clammy_earthquake",
       "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "6",
+      "when": 1797488689103,
+      "tag": "0089_exotic_gateway",
+      "breakpoints": true
     }
   ]
 }
