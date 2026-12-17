@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findGaps, summarizeGaps, tokens } from "./contentGaps";
+import { findGaps, funnelOf, summarizeGaps, tokens } from "./contentGaps";
 
 const pages = [
   {
@@ -134,5 +134,48 @@ describe("relevance", () => {
       rows.find((r) => r.keyword === "best ecommerce marketing agency")
         ?.relevance,
     ).toBe("on_topic");
+  });
+});
+
+describe("funnel", () => {
+  it("puts hiring searches at the bottom, comparisons in the middle, learning at the top", () => {
+    expect(funnelOf("d2c marketing agency in surat", null)).toBe("bottom");
+    expect(funnelOf("performance marketing cost", null)).toBe("bottom");
+    expect(funnelOf("best shopify apps vs klaviyo", null)).toBe("middle");
+    expect(funnelOf("how to choose a marketing agency", null)).toBe("bottom");
+    expect(funnelOf("roas calculator", null)).toBe("middle");
+    expect(funnelOf("what is d2c", null)).toBe("top");
+    expect(funnelOf("what is an agency", null)).toBe("top");
+    expect(funnelOf("d2c brands", "transactional")).toBe("bottom");
+  });
+
+  it("orders open gaps bottom first", () => {
+    const rows = findGaps(
+      [
+        {
+          keyword: "what is d2c",
+          volume: 9000,
+          difficulty: null,
+          cpc: null,
+          intent: null,
+        },
+        {
+          keyword: "roas calculator",
+          volume: 500,
+          difficulty: null,
+          cpc: null,
+          intent: null,
+        },
+        {
+          keyword: "d2c agency",
+          volume: 100,
+          difficulty: null,
+          cpc: null,
+          intent: null,
+        },
+      ],
+      [],
+    );
+    expect(rows.map((r) => r.funnel)).toEqual(["bottom", "middle", "top"]);
   });
 });

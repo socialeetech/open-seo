@@ -13,6 +13,7 @@ import { getStandardErrorMessage } from "@/client/lib/error-messages";
 import {
   findGaps,
   summarizeGaps,
+  type GapFunnel,
   type GapRelevance,
   type GapRow,
   type GapStatus,
@@ -31,6 +32,16 @@ const RELEVANCE_LABEL: Record<GapRelevance, string> = {
   on_topic: "About your site",
   learner: "Learners and job seekers",
   unrelated: "Unrelated",
+};
+const FUNNEL_LABEL: Record<GapFunnel, string> = {
+  bottom: "Ready to hire",
+  middle: "Comparing",
+  top: "Learning",
+};
+const FUNNEL_CLASS: Record<GapFunnel, string> = {
+  bottom: "font-medium text-[#15803d]",
+  middle: "text-[#b45309]",
+  top: "text-[var(--o-ink-3)]",
 };
 const STATUS_LABEL: Record<GapStatus, string> = {
   gap: "No page",
@@ -131,6 +142,7 @@ function Body({
         "Monthly searches",
         "Difficulty",
         "Intent",
+        "Stage",
         "Status",
         "Closest page",
         "What to do",
@@ -140,6 +152,7 @@ function Body({
         r.volume,
         r.difficulty ?? "",
         r.intent ?? "",
+        FUNNEL_LABEL[r.funnel],
         STATUS_LABEL[r.status],
         r.page?.url ?? "",
         r.advice,
@@ -207,6 +220,7 @@ function Body({
               <th className="py-2 pr-3 font-medium">Keyword</th>
               <th className="py-2 pr-3 text-right font-medium">Searches</th>
               <th className="py-2 pr-3 text-right font-medium">Difficulty</th>
+              <th className="py-2 pr-3 font-medium">Stage</th>
               <th className="py-2 pr-3 font-medium">Status</th>
               <th className="py-2 font-medium">What to do</th>
             </tr>
@@ -220,6 +234,9 @@ function Body({
                 </td>
                 <td className="py-1.5 pr-3 text-right tabular-nums">
                   {r.difficulty ?? "-"}
+                </td>
+                <td className={`py-1.5 pr-3 ${FUNNEL_CLASS[r.funnel]}`}>
+                  {FUNNEL_LABEL[r.funnel]}
                 </td>
                 <td className={`py-1.5 pr-3 ${STATUS_CLASS[r.status]}`}>
                   {STATUS_LABEL[r.status]}
@@ -246,10 +263,12 @@ function Body({
         Keywords are first sorted by whether they match what the site is about:
         the words must appear in the headings of several pages. Course, job and
         template searches are split out because those searchers rarely hire an
-        agency. A keyword counts as covered when every word in it appears in a
-        page's title, address or headings. It's matched on words, not meaning,
-        so check a few before writing. Demand comes from keywords you've already
-        researched, so research more to widen the list.
+        agency. Rows are ordered by funnel stage: people ready to hire first,
+        then people comparing options, then people learning. A keyword counts as
+        covered when every word in it appears in a page's title, address or
+        headings. It's matched on words, not meaning, so check a few before
+        writing. Demand comes from keywords you've already researched, so
+        research more to widen the list.
         {capped ? " The site is large, so only the first pages were read." : ""}
       </p>
     </Panel>

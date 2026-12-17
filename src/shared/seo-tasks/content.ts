@@ -94,7 +94,12 @@ function newPageTasks(ctx: TaskContext): TaskDraft[] {
         taken.has(gap.keyword.toLowerCase())
       )
         continue;
-      const base = Math.min(90, 35 + Math.log10(1 + gap.volume) * 14);
+      // Pages for people ready to hire come first, then people comparing.
+      const funnelBoost = { bottom: 14, middle: 6, top: 0 }[gap.funnel];
+      const base = Math.min(
+        95,
+        35 + Math.log10(1 + gap.volume) * 14 + funnelBoost,
+      );
       out.push({
         key: `content:new:${gap.keyword.toLowerCase()}`,
         category: "content",
