@@ -1,0 +1,191 @@
+import { AppError } from "@/server/lib/errors";
+import { createGscClient } from "@/server/lib/gscClient";
+import { GscConnectionRepository } from "@/server/features/gsc/repositories/GscConnectionRepository";
+import { GscExtraPropertyRepository } from "@/server/features/gsc/repositories/GscExtraPropertyRepository";
+import { GscService } from "@/server/features/gsc/services/GscService";
+import {
+  combineTotals,
+  mergeDaily,
+  totalsFromDaily,
+  type DailyRow,
+  type PropertyTotals,
+} from "@/server/features/gsc/combineProperties";
+
+const SITE_UNVERIFIED_PERMISSION = "siteUnverifiedUser";
+const DAY_MS = 86_400_000;
+
+type PropertyRef = {
+  id: string;
+  kind: "primary" | "extra";
+  siteUrl: string;
+  platform: string | null;
+  platformHandle: string | null;
+  connectedAccountEmail: string | null;
+  connectedByUserId: string;
+  gscAccountId: string | null;
+};
+
+async function listProperties(projectId: string): Promise<PropertyRef[]> {
+  const [primary, extras] = await Promise.all([
+    GscConnectionRepository.getByProjectId(projectId),
+    GscExtraPropertyRepository.listByProjectId(projectId),
+  ]);
+  const refs: PropertyRef[] = [];
+  if (primary) refs.push({ ...primary, kind: "primary" });
+  for (const extra of extras) {
+    if (primary && extra.siteUrl === primary.siteUrl) continue;
+    refs.push({ ...extra, kind: "extra" });
+  }
+  return refs;
+}
+
+/** Add another verified property (a YouTube or Instagram property, a second
+ *  site) to a project. Checked against the user's own Search Console list. */
+async function addProperty(input: {
+  projectId: string;
+  organizationId: string;
+  userId: string;
+  accountId: string;
+  siteUrl: string;
+}) {
+  const { accounts } = await GscService.listSitesForUserWithGrantStatus(
+    input.userId,
+  );
+  const account = accounts.find((item) => item.accountId === input.accountId);
+  const site = account?.sites.find((item) => item.siteUrl === input.siteUrl);
+  if (!account || !site) {
+    throw new AppError(
+      "NOT_FOUND",
+      "That Search Console property isn't available on your connected Google account.",
+    );
+  }
+  if (site.permissionLevel === SITE_UNVERIFIED_PERMISSION) {
+    throw new AppError(
+      "FORBIDDEN",
+      "You don't have verified access to that Search Console property.",
+    );
+  }
+  return GscExtraPropertyRepository.add({
+    projectId: input.projectId,
+    organizationId: input.organizationId,
+    siteUrl: input.siteUrl,
+    platform: site.platformProperty?.platform ?? null,
+    platformHandle: site.platformProperty?.handle ?? null,
+    connectedByUserId: input.userId,
+    gscAccountId: input.accountId,
+    connectedAccountEmail: account.email,
+  });
+}
+
+async function removeProperty(input: { projectId: string; id: string }) {
+  await GscExtraPropertyRepository.remove(input);
+}
+
+function isoDate(ms: number): string {
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
+async function dailyRows(
+  property: PropertyRef,
+  startDate: string,
+  endDate: string,
+): Promise<DailyRow[]> {
+  const client = createGscClient({
+    userId: property.connectedByUserId,
+    gscAccountId: property.gscAccountId ?? undefined,
+  });
+  const rows = await client.querySearchAnalytics(property.siteUrl, {
+    startDate,
+    endDate,
+    dimensions: ["date"],
+    rowLimit: 1000,
+    dataState: "final",
+  });
+  return rows
+    .filter((row) => row.keys?.[0])
+    .map((row) => ({
+      date: row.keys![0],
+      clicks: row.clicks,
+      impressions: row.impressions,
+      position: row.position ?? 0,
+    }));
+}
+
+type PropertyResult = {
+  id: string;
+  kind: "primary" | "extra";
+  siteUrl: string;
+  platform: string | null;
+  platformHandle: string | null;
+  current: PropertyTotals | null;
+  previous: PropertyTotals | null;
+  error: string | null;
+};
+
+/** Last `days` days (ending three days ago, when Search Console data settles)
+ *  against the same length before it, for every property on the project. */
+async function getCombined(input: { projectId: string; days: number }) {
+  const properties = await listProperties(input.projectId);
+  const end = Date.now() - 3 * DAY_MS;
+  const currentStart = end - (input.days - 1) * DAY_MS;
+  const previousEnd = currentStart - DAY_MS;
+  const previousStart = previousEnd - (input.days - 1) * DAY_MS;
+  const range = {
+    currentStart: isoDate(currentStart),
+    currentEnd: isoDate(end),
+    previousStart: isoDate(previousStart),
+    previousEnd: isoDate(previousEnd),
+  };
+
+  const loaded = await Promise.all(
+    properties.map(async (property) => {
+      try {
+        const [current, previous] = await Promise.all([
+          dailyRows(property, range.currentStart, range.currentEnd),
+          dailyRows(property, range.previousStart, range.previousEnd),
+        ]);
+        return { property, current, previous, error: null };
+      } catch (error) {
+        console.error("Combined GSC read failed", property.siteUrl, error);
+        return {
+          property,
+          current: [] as DailyRow[],
+          previous: [] as DailyRow[],
+          error: "Search Console could not be read for this property.",
+        };
+      }
+    }),
+  );
+
+  const perProperty: PropertyResult[] = loaded.map((item) => ({
+    id: item.property.id,
+    kind: item.property.kind,
+    siteUrl: item.property.siteUrl,
+    platform: item.property.platform,
+    platformHandle: item.property.platformHandle,
+    current: item.error ? null : totalsFromDaily(item.current),
+    previous: item.error ? null : totalsFromDaily(item.previous),
+    error: item.error,
+  }));
+  const ok = loaded.filter((item) => !item.error);
+  return {
+    range,
+    properties: perProperty,
+    combined: {
+      current: combineTotals(
+        perProperty.flatMap((item) => (item.current ? [item.current] : [])),
+      ),
+      previous: combineTotals(
+        perProperty.flatMap((item) => (item.previous ? [item.previous] : [])),
+      ),
+    },
+    daily: mergeDaily(ok.map((item) => item.current)),
+  };
+}
+
+export const GscPropertiesService = {
+  listProperties,
+  addProperty,
+  removeProperty,
+  getCombined,
+};
