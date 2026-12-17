@@ -12,7 +12,8 @@ import {
   postTrendsTask,
 } from "@/server/lib/dataforseo/trends";
 
-// A week's worth of checks, spread over the daily job and the Refresh button.
+// Nothing here runs on its own: every request comes from someone pressing
+// Find new ideas. Weekly caps keep the DataForSEO spend small.
 // A Workers Free request makes at most 50 outbound calls, so one run asks for
 // a small batch and collects a small batch.
 const WEEKLY_TRENDS_CAP = 100;
@@ -21,8 +22,18 @@ const TRENDS_PER_RUN = 15;
 const PAA_PER_RUN = 5;
 const COLLECT_PER_RUN = 25;
 const WEEK_MS = 7 * 86_400_000;
+/** After a refresh the button stays off this long, so nobody pays twice by accident. */
+const LOCK_MS = 30 * 60_000;
+
+function lockedUntilOf(requestedAt: string[], now: Date): string | null {
+  const latest = sort(requestedAt, (a, b) => b.localeCompare(a))[0];
+  if (!latest) return null;
+  const until = new Date(new Date(latest).getTime() + LOCK_MS);
+  return until.getTime() > now.getTime() ? until.toISOString() : null;
+}
 
 type RefreshResult = {
+  lockedUntil: string | null;
   trendsRequested: number;
   paaRequested: number;
   requestedThisWeek: { trends: number; paa: number };
@@ -46,6 +57,20 @@ async function requestRefresh(projectId: string): Promise<RefreshResult> {
         row.source === source &&
         row.requestedAt >= since,
     );
+
+  const lockedUntil = lockedUntilOf(
+    existing.map((row) => row.requestedAt),
+    now,
+  );
+  if (lockedUntil) {
+    return {
+      lockedUntil,
+      trendsRequested: 0,
+      paaRequested: 0,
+      requestedThisWeek: { trends: trendsDone, paa: paaDone },
+      caps: { trends: WEEKLY_TRENDS_CAP, paa: WEEKLY_PAA_CAP },
+    };
+  }
 
   const trendsRoom = Math.max(
     0,
@@ -100,6 +125,10 @@ async function requestRefresh(projectId: string): Promise<RefreshResult> {
   }
 
   return {
+    lockedUntil:
+      trendsRequested + paaRequested > 0
+        ? lockedUntilOf([now.toISOString()], now)
+        : null,
     trendsRequested,
     paaRequested,
     requestedThisWeek: {
@@ -149,6 +178,7 @@ async function collectPending(projectId: string): Promise<number> {
 async function getIdeas(projectId: string): Promise<{
   ideas: ContentIdea[];
   pending: number;
+  lockedUntil: string | null;
   lastCollectedAt: string | null;
   seedCount: number;
 }> {
@@ -176,30 +206,13 @@ async function getIdeas(projectId: string): Promise<{
   return {
     ideas: buildIdeas(signals),
     pending: rows.filter((row) => row.status === "pending").length,
+    lockedUntil: lockedUntilOf(
+      rows.map((row) => row.requestedAt),
+      new Date(),
+    ),
     lastCollectedAt: sort(collected, (a, b) => b.localeCompare(a))[0] ?? null,
     seedCount: seeds.length,
   };
 }
 
-/**
- * The daily cron. A Worker invocation has a small outbound-call budget, so the
- * days alternate: Monday, Wednesday and Friday ask for a batch (one project),
- * the other days only collect finished checks.
- */
-async function runDaily(now: Date): Promise<void> {
-  const askDay = [1, 3, 5].includes(now.getUTCDay());
-  if (askDay) {
-    const projectId = await ContentIdeaRepository.pickProjectToRefresh();
-    if (projectId) await requestRefresh(projectId);
-    return;
-  }
-  const projects = await ContentIdeaRepository.listProjectsWithPending(3);
-  for (const projectId of projects) await collectPending(projectId);
-}
-
-export const ContentIdeasService = {
-  requestRefresh,
-  collectPending,
-  getIdeas,
-  runDaily,
-};
+export const ContentIdeasService = { requestRefresh, collectPending, getIdeas };

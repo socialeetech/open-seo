@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LightbulbIcon, WarningIcon } from "@phosphor-icons/react";
 import {
@@ -38,6 +38,17 @@ export function ContentIdeasPage({ projectId }: { projectId: string }) {
     onSuccess: () =>
       client.invalidateQueries({ queryKey: ["seoLab", "contentIdeas"] }),
   });
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 15_000);
+    return () => clearInterval(timer);
+  }, []);
+  const lockedUntil =
+    refresh.data?.lockedUntil ?? query.data?.lockedUntil ?? null;
+  const minutesLeft =
+    lockedUntil && new Date(lockedUntil).getTime() > now
+      ? Math.ceil((new Date(lockedUntil).getTime() - now) / 60_000)
+      : 0;
   const ideas = query.data?.ideas;
   const shown = useMemo(
     () =>
@@ -86,10 +97,18 @@ export function ContentIdeasPage({ projectId }: { projectId: string }) {
               <button
                 type="button"
                 className="o-btn o-sm o-btn-primary"
-                disabled={refresh.isPending || query.data.seedCount === 0}
+                disabled={
+                  refresh.isPending ||
+                  query.data.seedCount === 0 ||
+                  minutesLeft > 0
+                }
                 onClick={() => refresh.mutate()}
               >
-                {refresh.isPending ? "Asking..." : "Find new ideas"}
+                {refresh.isPending
+                  ? "Asking..."
+                  : minutesLeft > 0
+                    ? `Available in ${minutesLeft} min`
+                    : "Find new ideas"}
               </button>
               <span className="o-hint">
                 {query.data.seedCount} tracked keywords
@@ -109,7 +128,8 @@ export function ContentIdeasPage({ projectId }: { projectId: string }) {
                 {getStandardErrorMessage(refresh.error)}
               </p>
             ) : null}
-            {refresh.data ? (
+            {refresh.data &&
+            refresh.data.trendsRequested + refresh.data.paaRequested > 0 ? (
               <p className="o-hint">
                 Asked about {refresh.data.trendsRequested} keywords for rising
                 searches and {refresh.data.paaRequested} for questions. This

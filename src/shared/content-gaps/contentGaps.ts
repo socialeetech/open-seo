@@ -22,8 +22,16 @@ export type GapPage = {
 
 export type GapStatus = "gap" | "weak" | "covered";
 
+/**
+ * on_topic: about what this site is about.
+ * learner: the searcher wants to study or get a job, not buy (course, internship).
+ * unrelated: most of its words never appear on the site, so it's a different business.
+ */
+export type GapRelevance = "on_topic" | "learner" | "unrelated";
+
 export type GapRow = DemandKeyword & {
   status: GapStatus;
+  relevance: GapRelevance;
   /** The page that covers it, or the closest page when there's a gap. */
   page: { url: string; title: string } | null;
   /** Share of the keyword's words found on that page, 0 to 1. */
@@ -51,6 +59,31 @@ const STOP = new Set([
   "by",
 ]);
 const NEARBY_OVERLAP = 0.5;
+/** Words that mean the searcher wants to learn or get hired, not to hire. */
+const LEARNER_WORDS = new Set([
+  "course",
+  "certification",
+  "certificate",
+  "internship",
+  "institute",
+  "syllabus",
+  "salary",
+  "job",
+  "fresher",
+  "tutorial",
+  "pdf",
+  "book",
+  "freelancer",
+  "executive",
+  "wish",
+  "template",
+  "image",
+  "meaning",
+]);
+const LEARNER_PHRASES = ["full form", "digital garage"];
+/** A topic word must open at least this many pages (or 1% of the site). */
+const MIN_PAGES_FOR_TOPIC = 3;
+const ON_TOPIC_SHARE = 0.5;
 
 function stem(word: string): string {
   if (word.length > 4 && word.endsWith("ies")) return `${word.slice(0, -3)}y`;
@@ -78,6 +111,55 @@ function indexPages(pages: GapPage[]): Indexed[] {
       all: new Set([...head, ...tokens(page.text)]),
     };
   });
+}
+
+/** Words the site is clearly about: the ones in the headings of several pages. */
+function topicWords(indexed: Indexed[]): Set<string> {
+  const counts = new Map<string, number>();
+  for (const entry of indexed) {
+    for (const word of entry.head)
+      counts.set(word, (counts.get(word) ?? 0) + 1);
+  }
+  // On a small site every heading word is part of the topic.
+  const min =
+    indexed.length < 30
+      ? 1
+      : Math.max(MIN_PAGES_FOR_TOPIC, Math.ceil(indexed.length * 0.01));
+  return new Set(
+    [...counts].flatMap(([word, count]) => (count >= min ? [word] : [])),
+  );
+}
+
+function relevanceOf(
+  keyword: string,
+  words: string[],
+  topic: Set<string>,
+): GapRelevance {
+  const learner =
+    words.some((w) => LEARNER_WORDS.has(w)) ||
+    LEARNER_PHRASES.some((p) => keyword.toLowerCase().includes(p));
+  // "course" and "internship" say who is searching, not what the topic is.
+  const core = words.filter((w) => !LEARNER_WORDS.has(w));
+  if (core.length === 0) return learner ? "learner" : "on_topic";
+  const inTopic = core.filter((w) => topic.has(w)).length;
+  if (inTopic === 0 || inTopic / core.length < ON_TOPIC_SHARE) {
+    return "unrelated";
+  }
+  return learner ? "learner" : "on_topic";
+}
+
+/** Page titles arrive HTML-escaped from WordPress ("&#038;"). */
+export function decodeEntities(text: string): string {
+  return text
+    .replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n: string) =>
+      String.fromCodePoint(Number.parseInt(n, 16)),
+    )
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;|&#039;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">");
 }
 
 function share(words: string[], set: Set<string>): number {
@@ -111,6 +193,7 @@ export function findGaps(
   pages: GapPage[],
 ): GapRow[] {
   const indexed = indexPages(pages);
+  const topic = topicWords(indexed);
   const rows = keywords.map((keyword): GapRow => {
     const words = [...new Set(tokens(keyword.keyword))];
     let best: Indexed | null = null;
@@ -129,10 +212,13 @@ export function findGaps(
     if (words.length === 0) status = "covered";
     else if (bestHead === 1) status = "covered";
     else if (bestAll === 1) status = "weak";
-    const page = best ? { url: best.page.url, title: best.page.title } : null;
+    const page = best
+      ? { url: best.page.url, title: decodeEntities(best.page.title) }
+      : null;
     return {
       ...keyword,
       status,
+      relevance: relevanceOf(keyword.keyword, words, topic),
       page: status === "gap" && bestAll < NEARBY_OVERLAP ? null : page,
       overlap: bestAll,
       advice: adviceFor(status, keyword, page, bestAll),
@@ -143,7 +229,8 @@ export function findGaps(
   return rows;
 }
 
-export function summarizeGaps(rows: GapRow[]) {
+export function summarizeGaps(allRows: GapRow[]) {
+  const rows = allRows.filter((r) => r.relevance === "on_topic");
   const volume = (status: GapStatus) =>
     rows
       .filter((r) => r.status === status)
@@ -152,6 +239,7 @@ export function summarizeGaps(rows: GapRow[]) {
     gap: rows.filter((r) => r.status === "gap").length,
     weak: rows.filter((r) => r.status === "weak").length,
     covered: rows.filter((r) => r.status === "covered").length,
+    hidden: allRows.length - rows.length,
     gapVolume: volume("gap"),
     weakVolume: volume("weak"),
   };

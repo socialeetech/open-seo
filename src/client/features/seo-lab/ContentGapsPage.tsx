@@ -13,6 +13,7 @@ import { getStandardErrorMessage } from "@/client/lib/error-messages";
 import {
   findGaps,
   summarizeGaps,
+  type GapRelevance,
   type GapRow,
   type GapStatus,
 } from "@/shared/content-gaps/contentGaps";
@@ -25,6 +26,12 @@ const FILTERS: Array<{ id: GapStatus | "all"; label: string }> = [
   { id: "covered", label: "Covered" },
   { id: "all", label: "All" },
 ];
+const RELEVANCE_IDS: GapRelevance[] = ["on_topic", "learner", "unrelated"];
+const RELEVANCE_LABEL: Record<GapRelevance, string> = {
+  on_topic: "About your site",
+  learner: "Learners and job seekers",
+  unrelated: "Unrelated",
+};
 const STATUS_LABEL: Record<GapStatus, string> = {
   gap: "No page",
   weak: "Only mentioned",
@@ -89,9 +96,16 @@ function Body({
   capped: boolean;
 }) {
   const [filter, setFilter] = useState<GapStatus | "all">("gap");
+  const [relevance, setRelevance] = useState<GapRelevance>("on_topic");
   const summary = summarizeGaps(rows);
+  const counts = {
+    on_topic: rows.filter((r) => r.relevance === "on_topic").length,
+    learner: rows.filter((r) => r.relevance === "learner").length,
+    unrelated: rows.filter((r) => r.relevance === "unrelated").length,
+  };
+  const inScope = rows.filter((r) => r.relevance === relevance);
   const shown =
-    filter === "all" ? rows : rows.filter((r) => r.status === filter);
+    filter === "all" ? inScope : inScope.filter((r) => r.status === filter);
 
   if (rows.length === 0) {
     return (
@@ -121,7 +135,7 @@ function Body({
         "Closest page",
         "What to do",
       ],
-      rows: rows.map((r) => [
+      rows: inScope.map((r) => [
         r.keyword,
         r.volume,
         r.difficulty ?? "",
@@ -165,6 +179,23 @@ function Body({
             </button>
           ))}
         </div>
+        <label className="flex items-center gap-1.5 text-[12px] text-[var(--o-ink-2)]">
+          Keywords
+          <select
+            className="o-input o-sm"
+            value={relevance}
+            onChange={(e) => {
+              const next = RELEVANCE_IDS.find((id) => id === e.target.value);
+              if (next) setRelevance(next);
+            }}
+          >
+            {RELEVANCE_IDS.map((id) => (
+              <option key={id} value={id}>
+                {RELEVANCE_LABEL[id]} ({counts[id]})
+              </option>
+            ))}
+          </select>
+        </label>
         <div className="ml-auto">
           <ExportMenu label="Export" onExport={exportAll} />
         </div>
@@ -212,9 +243,12 @@ function Body({
         </table>
       </div>
       <p className="o-hint">
-        A keyword counts as covered when every word in it appears in a page's
-        title, address or headings. It's matched on words, not meaning, so check
-        a few before writing. Demand comes from keywords you've already
+        Keywords are first sorted by whether they match what the site is about:
+        the words must appear in the headings of several pages. Course, job and
+        template searches are split out because those searchers rarely hire an
+        agency. A keyword counts as covered when every word in it appears in a
+        page's title, address or headings. It's matched on words, not meaning,
+        so check a few before writing. Demand comes from keywords you've already
         researched, so research more to widen the list.
         {capped ? " The site is large, so only the first pages were read." : ""}
       </p>

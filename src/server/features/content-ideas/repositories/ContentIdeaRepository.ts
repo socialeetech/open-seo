@@ -1,5 +1,4 @@
 import { and, desc, eq, gte, sql } from "drizzle-orm";
-import { sort } from "remeda";
 import { db } from "@/db";
 import {
   contentIdeaSignals,
@@ -138,36 +137,7 @@ async function markFailed(id: string): Promise<void> {
     .where(eq(contentIdeaSignals.id, id));
 }
 
-/** Projects with unfinished checks, then projects that have keywords to ask about. */
-async function listProjectsWithPending(limit: number): Promise<string[]> {
-  const rows = await db
-    .selectDistinct({ projectId: contentIdeaSignals.projectId })
-    .from(contentIdeaSignals)
-    .where(eq(contentIdeaSignals.status, "pending"))
-    .limit(limit);
-  return rows.map((row) => row.projectId);
-}
-
-/** The project whose keywords were asked about longest ago (or never). */
-async function pickProjectToRefresh(): Promise<string | null> {
-  const rows = await db
-    .select({
-      projectId: rankTrackingConfigs.projectId,
-      last: sql<
-        string | null
-      >`(select max(requested_at) from content_idea_signals where project_id = ${rankTrackingConfigs.projectId})`,
-    })
-    .from(rankTrackingConfigs)
-    .limit(50);
-  const sorted = sort(rows, (a, b) =>
-    (a.last ?? "").localeCompare(b.last ?? ""),
-  );
-  return sorted[0]?.projectId ?? null;
-}
-
 export const ContentIdeaRepository = {
-  listProjectsWithPending,
-  pickProjectToRefresh,
   listByProject,
   listPending,
   countRequestedSince,

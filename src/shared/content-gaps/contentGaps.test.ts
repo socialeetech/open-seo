@@ -61,12 +61,12 @@ describe("findGaps", () => {
       [
         kw("what is d2c", 500),
         kw("blinkit seller", 100),
-        kw("myntra seller login", 900),
+        kw("myntra seller shipping", 900),
       ],
       pages,
     );
     expect(rows.map((r) => r.keyword)).toEqual([
-      "myntra seller login",
+      "myntra seller shipping",
       "blinkit seller",
       "what is d2c",
     ]);
@@ -75,5 +75,47 @@ describe("findGaps", () => {
       covered: 1,
       gapVolume: 1000,
     });
+  });
+});
+
+const demand = (keyword: string) => ({
+  keyword,
+  volume: 100,
+  difficulty: null,
+  cpc: null,
+  intent: null,
+});
+
+describe("relevance", () => {
+  const sitePages = [1, 2, 3, 4].map((n) => ({
+    url: `https://x.in/p${n}`,
+    title: `Ecommerce marketing agency ${n} &#038; more`,
+    head: "ecommerce marketing agency d2c performance",
+    text: "",
+  }));
+
+  it("separates unrelated, learner and on-topic keywords", () => {
+    const rows = findGaps(
+      [
+        demand("night lamp"),
+        demand("power factor"),
+        demand("marketing course"),
+        demand("d2c marketing agency kerala"),
+      ],
+      sitePages,
+    );
+    const by = (k: string) => rows.find((r) => r.keyword === k)?.relevance;
+    expect(by("night lamp")).toBe("unrelated");
+    expect(by("power factor")).toBe("unrelated");
+    expect(by("marketing course")).toBe("learner");
+    expect(by("d2c marketing agency kerala")).toBe("on_topic");
+  });
+
+  it("decodes HTML entities in the closest page title", () => {
+    const [row] = findGaps(
+      [demand("ecommerce marketing agency pune")],
+      sitePages,
+    );
+    expect(row?.page?.title).toContain("& more");
   });
 });
