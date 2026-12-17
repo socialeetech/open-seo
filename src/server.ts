@@ -355,6 +355,14 @@ export default {
       } catch (err) {
         console.error("[cron] WordPress change sync failed:", err);
       }
+      // Daily: ask for, or collect, content ideas (Trends and People Also Ask).
+      try {
+        const { ContentIdeasService } =
+          await import("@/server/features/content-ideas/services/ContentIdeasService");
+        await ContentIdeasService.runDaily(new Date());
+      } catch (err) {
+        console.error("[cron] Content ideas run failed:", err);
+      }
       return;
     }
 

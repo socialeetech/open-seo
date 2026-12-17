@@ -141,6 +141,7 @@ export const {
   rankSerpResults,
   seoPlanSettings,
   seoTasks,
+  contentIdeaSignals,
   seoTaskSnapshots,
   reports,
   reportTemplates,
