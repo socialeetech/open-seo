@@ -30,6 +30,7 @@ const TIMEOUT_MS = 20_000;
 const LOCATION_FIELDS =
   "name,title,storefrontAddress,categories,profile,websiteUri,phoneNumbers,regularHours,metadata";
 const MAX_LOCATION_PAGES = 5;
+const MAX_ACCOUNT_PAGES = 10;
 const MAX_REVIEW_PAGES = 4;
 
 function accessMessage(status: number, body: string): string | null {
@@ -94,15 +95,28 @@ function ymd(date: string, prefix: string): string[] {
 
 export const GbpClient = {
   async listAccounts(token: string) {
-    const data = await request(
-      token,
-      `${ACCOUNTS}/accounts?pageSize=20`,
-      accountsResponseSchema,
-    );
-    return (data.accounts ?? []).map((a) => ({
-      name: a.name,
-      label: a.accountName ?? a.name,
-    }));
+    // Agencies see every client's account separately, and Google hands them
+    // out 20 at a time, so one page quietly hides most of them.
+    const out: Array<{ name: string; label: string }> = [];
+    let pageToken: string | undefined;
+    for (let page = 0; page < MAX_ACCOUNT_PAGES; page++) {
+      const params = new URLSearchParams({ pageSize: "20" });
+      if (pageToken) params.set("pageToken", pageToken);
+      const data = await request(
+        token,
+        `${ACCOUNTS}/accounts?${params}`,
+        accountsResponseSchema,
+      );
+      out.push(
+        ...(data.accounts ?? []).map((a) => ({
+          name: a.name,
+          label: a.accountName ?? a.name,
+        })),
+      );
+      pageToken = data.nextPageToken;
+      if (!pageToken) break;
+    }
+    return out;
   },
 
   async listLocations(token: string, accountName: string) {

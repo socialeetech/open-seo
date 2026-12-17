@@ -105,6 +105,7 @@ export const accountsResponseSchema = z.object({
       }),
     )
     .optional(),
+  nextPageToken: z.string().optional(),
 });
 
 const date = z.object({ year: z.number(), month: z.number(), day: z.number() });
