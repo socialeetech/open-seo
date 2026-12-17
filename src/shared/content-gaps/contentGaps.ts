@@ -1,3 +1,5 @@
+import { sort } from "remeda";
+
 // Which keywords people search for that the site has no page for. Demand
 // comes from keyword research already saved in the project (search volume per
 // month). Coverage comes from the site's own pages. Nothing here calls an API,
@@ -29,8 +31,12 @@ export type GapStatus = "gap" | "weak" | "covered";
  */
 export type GapRelevance = "on_topic" | "learner" | "unrelated";
 
+/** Where the searcher is: ready to hire (bottom), comparing (middle), or learning (top). */
+export type GapFunnel = "bottom" | "middle" | "top";
+
 export type GapRow = DemandKeyword & {
   status: GapStatus;
+  funnel: GapFunnel;
   relevance: GapRelevance;
   /** The page that covers it, or the closest page when there's a gap. */
   page: { url: string; title: string } | null;
@@ -99,6 +105,52 @@ const FILLER_WORDS = new Set([
   "over",
   "vs",
 ]);
+const BOTTOM_WORDS = new Set([
+  "agency",
+  "company",
+  "service",
+  "consultant",
+  "consultancy",
+  "freelancer",
+  "pricing",
+  "price",
+  "cost",
+  "hire",
+  "quote",
+  "package",
+  "provider",
+  "expert",
+  "specialist",
+  "outsource",
+  "manager",
+]);
+const BOTTOM_PHRASES = ["near me", "in india", "work with", "get started"];
+const MIDDLE_WORDS = new Set([
+  "best",
+  "top",
+  "vs",
+  "versus",
+  "alternative",
+  "compare",
+  "comparison",
+  "review",
+  "tool",
+  "software",
+  "platform",
+  "calculator",
+  "strategy",
+  "checklist",
+  "framework",
+  "benchmark",
+  "roi",
+  "audit",
+]);
+const MIDDLE_PHRASES = [
+  "how to choose",
+  "how to",
+  "case study",
+  "which is better",
+];
 const LEARNER_PHRASES = ["full form", "digital garage"];
 /** A topic word must open at least this many pages (or 1% of the site). */
 const MIN_PAGES_FOR_TOPIC = 3;
@@ -174,6 +226,30 @@ function relevanceOf(
   return learner ? "learner" : "on_topic";
 }
 
+/**
+ * Bottom: wants to buy or hire. Middle: weighing options or solving a problem.
+ * Top: learning what something is. Transactional intent from keyword research
+ * counts as bottom, commercial as middle, when the words don't say.
+ */
+export function funnelOf(keyword: string, intent: string | null): GapFunnel {
+  const lower = keyword.toLowerCase();
+  const words = tokens(keyword);
+  const hasBottomPlace =
+    words.some((w) => BOTTOM_WORDS.has(w)) ||
+    BOTTOM_PHRASES.some((p) => lower.includes(p));
+  const asksWhat = /^(what|why|who)\b/.test(lower) || lower.includes("meaning");
+  if (hasBottomPlace && !asksWhat) return "bottom";
+  if (
+    words.some((w) => MIDDLE_WORDS.has(w)) ||
+    MIDDLE_PHRASES.some((p) => lower.includes(p))
+  ) {
+    return "middle";
+  }
+  if (intent === "transactional") return "bottom";
+  if (intent === "commercial") return "middle";
+  return "top";
+}
+
 /** Page titles arrive HTML-escaped from WordPress ("&#038;"). */
 export function decodeEntities(text: string): string {
   return text
@@ -244,15 +320,25 @@ export function findGaps(
     return {
       ...keyword,
       status,
+      funnel: funnelOf(keyword.keyword, keyword.intent),
       relevance: relevanceOf(keyword.keyword, words, topic),
       page: status === "gap" && bestAll < NEARBY_OVERLAP ? null : page,
       overlap: bestAll,
       advice: adviceFor(status, keyword, page, bestAll),
     };
   });
-  const order: Record<GapStatus, number> = { gap: 0, weak: 1, covered: 2 };
-  rows.sort((a, b) => order[a.status] - order[b.status] || b.volume - a.volume);
-  return rows;
+  // Open work first, bottom of the funnel before the middle, then the top.
+  // Inside a stage, a missing page outranks a weak one, then bigger demand.
+  const status: Record<GapStatus, number> = { gap: 0, weak: 1, covered: 2 };
+  const stage: Record<GapFunnel, number> = { bottom: 0, middle: 1, top: 2 };
+  return sort(
+    rows,
+    (a, b) =>
+      Number(a.status === "covered") - Number(b.status === "covered") ||
+      stage[a.funnel] - stage[b.funnel] ||
+      status[a.status] - status[b.status] ||
+      b.volume - a.volume,
+  );
 }
 
 export function summarizeGaps(allRows: GapRow[]) {
