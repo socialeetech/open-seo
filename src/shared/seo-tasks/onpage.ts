@@ -12,6 +12,7 @@ const TITLE_MAX = 60;
 const TITLE_MIN = 25;
 const META_MAX = 160;
 const META_MIN = 70;
+const MAX_SOLO = 5;
 const SOLO_VIEWS = 50;
 const MAX_LISTED = 12;
 
@@ -125,7 +126,9 @@ function hygiene(ctx: TaskContext, pages: SitePage[]): TaskDraft[] {
     const failing = pages.filter(check.fails);
     if (failing.length === 0) continue;
     failing.sort((a, b) => viewsOf(ctx, b.url) - viewsOf(ctx, a.url));
-    const solo = failing.filter((p) => viewsOf(ctx, p.url) >= SOLO_VIEWS);
+    const solo = failing
+      .filter((p) => viewsOf(ctx, p.url) >= SOLO_VIEWS)
+      .slice(0, MAX_SOLO);
     const soloKeys = new Set(solo.map((p) => p.url));
     for (const p of solo) {
       out.push({
