@@ -19,6 +19,20 @@ export type GbpPoint = {
   places: string[];
 };
 
+export type AiKeyword = {
+  keyword: string;
+  position: number | null;
+  url: string | null;
+};
+
+export type SpeedPoint = {
+  url: string;
+  score: number | null;
+  lcpMs: number | null;
+  rating: "needs_work" | "poor";
+  opportunities: Array<{ title: string; savingsMs: number }>;
+};
+
 /** Everything the generators read, with the lookups they all need. */
 export type TaskContext = {
   rows: Row[];
@@ -34,7 +48,14 @@ export type TaskContext = {
   views: Map<string, number>;
   maxViews: number;
   /** Average engaged seconds per page (Analytics), by page key. */
-  engagement: Map<string, { views: number; avgSeconds: number | null }>;
+  engagement: Map<
+    string,
+    { views: number; avgSeconds: number | null; keyEvents: number }
+  >;
+  /** Tracked searches where Google shows an AI answer, with where we rank. */
+  aiKeywords: AiKeyword[];
+  /** Pages whose latest mobile speed check was poor or needs work. */
+  speed: SpeedPoint[];
   /** Titles of competitor pages in the top 10 of tracked keywords. */
   competitorTitles: Array<{ domain: string; title: string }>;
   /** Linked Google Business Profiles and where they send people. */
@@ -59,6 +80,8 @@ export function buildContext(input: {
   engagement?: TaskContext["engagement"];
   competitorTitles?: TaskContext["competitorTitles"];
   gbp?: GbpPoint[];
+  aiKeywords?: AiKeyword[];
+  speed?: SpeedPoint[];
 }): TaskContext {
   const views = new Map<string, number>();
   for (const total of totalsByPage(input.rows).values()) {
@@ -82,8 +105,13 @@ export function buildContext(input: {
     ...input,
     engagement:
       input.engagement ??
-      new Map<string, { views: number; avgSeconds: number | null }>(),
+      new Map<
+        string,
+        { views: number; avgSeconds: number | null; keyEvents: number }
+      >(),
     competitorTitles: input.competitorTitles ?? [],
+    aiKeywords: input.aiKeywords ?? [],
+    speed: input.speed ?? [],
     gbp: input.gbp ?? [],
     views,
     maxViews: Math.max(1, ...views.values()),
