@@ -1,0 +1,110 @@
+import { reverse } from "remeda";
+import { GbpClient } from "@/server/lib/gbpClient";
+import { getGoogleAccessToken } from "@/server/features/google/googleOAuth";
+import { GBP_OAUTH_PROVIDER_ID } from "@/shared/gbp";
+import { GbpRepository } from "@/server/features/local-seo/repositories/GbpRepository";
+import { Ga4ReportingService } from "@/server/features/ga4/services/Ga4ReportingService";
+import { RankTrackingRepository } from "@/server/features/rank-tracking/repositories/RankTrackingRepository";
+import { groupGaPages } from "@/server/features/seo-lab/services/pageMetrics";
+import { settle } from "@/server/features/seo-lab/services/PageInsightsService";
+
+// Extra reads for the playbook tasks (case studies, topic depth, Google
+// profile landing page). All free sources: Analytics, the saved top 10 for
+// tracked keywords, and the linked Google profiles. Each can fail without
+// taking the Action plan down.
+
+const MAX_PROFILES = 12;
+const MAX_TITLES = 400;
+
+async function engagement(projectId: string) {
+  const report = await Ga4ReportingService.runReport({
+    projectId,
+    kind: "page_performance",
+    channel: "all",
+    limit: 1000,
+  });
+  return [...groupGaPages(report.rows)].map(([key, g]) => ({
+    key,
+    views: g.views,
+    avgSeconds: g.avgEngagementSeconds,
+  }));
+}
+
+async function competitorTitles(projectId: string, ownHost: string | null) {
+  const configs = await RankTrackingRepository.getConfigsForProject(projectId);
+  const rows = await RankTrackingRepository.getSerpResultsForConfigs(
+    configs.map((c) => c.id),
+  );
+  const own = ownHost?.replace(/^www\./, "");
+  const out: Array<{ domain: string; title: string }> = [];
+  for (const row of rows) {
+    const domain = row.domain.replace(/^www\./, "");
+    if (!row.title || row.rank > 10 || (own && domain === own)) continue;
+    out.push({ domain, title: row.title });
+    if (out.length >= MAX_TITLES) break;
+  }
+  return out;
+}
+
+/** Lower-case place names from an address, most local (city) first. */
+export function placesOf(address: string | null): string[] {
+  if (!address) return [];
+  const parts = address
+    .split(",")
+    .map((p) => p.trim().toLowerCase())
+    .filter((p) => p.length >= 3 && !/\d/.test(p));
+  return [...new Set(reverse(parts))].slice(0, 3);
+}
+
+async function profiles(projectId: string) {
+  const links = (await GbpRepository.listLinks(projectId)).slice(
+    0,
+    MAX_PROFILES,
+  );
+  const out: Array<{
+    name: string;
+    title: string;
+    website: string | null;
+    places: string[];
+  }> = [];
+  for (const link of links) {
+    const found = await settle(async () => {
+      const token = await getGoogleAccessToken({
+        userId: link.connectedByUserId,
+        providerId: GBP_OAUTH_PROVIDER_ID,
+        accountId: link.googleAccountId,
+      });
+      return GbpClient.getLocation(token, link.locationName);
+    });
+    if (!found.value) continue;
+    out.push({
+      name: link.trackerId,
+      title: found.value.title,
+      website: found.value.website,
+      places: placesOf(found.value.address),
+    });
+  }
+  return out;
+}
+
+export async function getPlaybookInputs(
+  projectId: string,
+  siteUrl: string | null,
+) {
+  let host: string | null = null;
+  try {
+    host = siteUrl ? new URL(siteUrl).hostname : null;
+  } catch {
+    host = null;
+  }
+  const [ga, titles, gbp] = await Promise.all([
+    settle(() => engagement(projectId)),
+    settle(() => competitorTitles(projectId, host)),
+    settle(() => profiles(projectId)),
+  ]);
+  return {
+    engagement: ga.value ?? [],
+    competitorTitles: titles.value ?? [],
+    gbp: gbp.value ?? [],
+  };
+}

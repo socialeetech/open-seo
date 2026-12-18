@@ -11,6 +11,14 @@ import type {
 import { pageKey } from "@/shared/page-key";
 import type { AuditInputs, SiteInputs } from "./types";
 
+export type GbpPoint = {
+  name: string;
+  title: string;
+  website: string | null;
+  /** Lower-case place names from the profile's address, most local first. */
+  places: string[];
+};
+
 /** Everything the generators read, with the lookups they all need. */
 export type TaskContext = {
   rows: Row[];
@@ -25,6 +33,12 @@ export type TaskContext = {
   /** Views per page, by page key. */
   views: Map<string, number>;
   maxViews: number;
+  /** Average engaged seconds per page (Analytics), by page key. */
+  engagement: Map<string, { views: number; avgSeconds: number | null }>;
+  /** Titles of competitor pages in the top 10 of tracked keywords. */
+  competitorTitles: Array<{ domain: string; title: string }>;
+  /** Linked Google Business Profiles and where they send people. */
+  gbp: GbpPoint[];
   /** The search that brings a page the most views. */
   topQuery: Map<
     string,
@@ -42,6 +56,9 @@ export function buildContext(input: {
   site: SiteInputs | null;
   audit: AuditInputs | null;
   hasGsc: boolean;
+  engagement?: TaskContext["engagement"];
+  competitorTitles?: TaskContext["competitorTitles"];
+  gbp?: GbpPoint[];
 }): TaskContext {
   const views = new Map<string, number>();
   for (const total of totalsByPage(input.rows).values()) {
@@ -63,6 +80,11 @@ export function buildContext(input: {
   }
   return {
     ...input,
+    engagement:
+      input.engagement ??
+      new Map<string, { views: number; avgSeconds: number | null }>(),
+    competitorTitles: input.competitorTitles ?? [],
+    gbp: input.gbp ?? [],
     views,
     maxViews: Math.max(1, ...views.values()),
     topQuery,

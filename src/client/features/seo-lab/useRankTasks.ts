@@ -73,6 +73,14 @@ export function useRankTasks(projectId: string, analysis: Analysis) {
       site: inputs.data.site,
       audit: inputs.data.audit,
       hasGsc: analysis.hasGsc,
+      engagement: new Map(
+        inputs.data.engagement.map((e) => [
+          e.key,
+          { views: e.views, avgSeconds: e.avgSeconds },
+        ]),
+      ),
+      competitorTitles: inputs.data.competitorTitles,
+      gbp: inputs.data.gbp,
     });
     const { drafts, detectedKeys } = generateTasks(ctx);
     return {
