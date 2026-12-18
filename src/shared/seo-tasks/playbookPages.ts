@@ -7,6 +7,7 @@ import {
   viewsOf,
   type TaskContext,
 } from "./context";
+import { judge, kindOf, type Verdict } from "./quality";
 import type { SitePage, TaskDraft } from "./types";
 import {
   QUESTION,
@@ -14,10 +15,15 @@ import {
   MAX_SUPPORT_PER_PILLAR,
   cap,
   covers,
-  isCase,
-  isPost,
+  distinctiveWords,
   pillarsOf,
 } from "./playbookShared";
+
+// A search that names the pillar's own subject is on topic by definition, so
+// only learner searches ("course", "jobs") and places the site never mentions
+// are turned away.
+const suitable = (v: Verdict | undefined) =>
+  !!v && v.relevance !== "learner" && !v.foreignPlace;
 
 export function supportPageTasks(ctx: TaskContext): TaskDraft[] {
   if (!ctx.site) return [];
@@ -28,13 +34,20 @@ export function supportPageTasks(ctx: TaskContext): TaskDraft[] {
     ...ctx.rows.map((r) => ({ query: r.query, size: r.impressions })),
     ...ctx.demand.map((d) => ({ query: d.keyword, size: d.volume })),
   ];
+  const verdicts = judge(ctx, searches);
   for (const pillar of pillarsOf(ctx)) {
-    const words = topicWords(pillar.title).slice(0, 3);
+    const words = distinctiveWords(
+      pillar.title,
+      topicWords(pillar.title).slice(0, 4),
+    );
+    // A pillar with nothing distinctive in its name ("Marketing services")
+    // can't tell a supporting search from any other marketing search.
     if (words.length === 0) continue;
     const matching = searches.filter((s) => {
       const q = s.query.toLowerCase();
       return (
-        s.size >= 5 &&
+        s.size >= 50 &&
+        suitable(verdicts.get(q)) &&
         INFO_QUERY.test(q) &&
         words.some((w) => q.includes(w)) &&
         !used.has(q) &&
@@ -136,36 +149,54 @@ export function faqTasks(ctx: TaskContext): TaskDraft[] {
 
 type SchemaKind = { type: string; label: string; json: string };
 
-function schemaFor(page: SitePage, withFaq: boolean): SchemaKind | null {
-  if (isCase(page)) {
-    return {
-      type: "Article",
-      label: "Article (case study)",
-      json: `{"@context":"https://schema.org","@type":"Article","headline":"${page.title}","author":{"@type":"Organization","name":"<brand>"},"datePublished":"<YYYY-MM-DD>","image":"<main image URL>"}`,
-    };
+const org =
+  '"provider":{"@type":"Organization","name":"<brand>","url":"<home URL>"}';
+const FAQ_SCHEMA: SchemaKind = {
+  type: "FAQPage",
+  label: "FAQPage",
+  json: `{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"<question>","acceptedAnswer":{"@type":"Answer","text":"<answer>"}}]}`,
+};
+
+/** The one main schema type that fits what the page is. Pages with nothing
+ *  sensible to mark up (policies, thin pages) get none. */
+function mainSchemaFor(page: SitePage): SchemaKind | null {
+  const title = page.title.replace(/"/g, "'");
+  switch (kindOf(page)) {
+    case "case":
+      return {
+        type: "Article",
+        label: "Article (case study)",
+        json: `{"@context":"https://schema.org","@type":"Article","headline":"${title}","author":{"@type":"Organization","name":"<brand>"},"datePublished":"<YYYY-MM-DD>","image":"<main image URL>"}`,
+      };
+    case "article":
+      return {
+        type: "Article",
+        label: "Article",
+        json: `{"@context":"https://schema.org","@type":"Article","headline":"${title}","author":{"@type":"Person","name":"<author>"},"datePublished":"<YYYY-MM-DD>","dateModified":"<YYYY-MM-DD>","image":"<main image URL>"}`,
+      };
+    case "tool":
+      return {
+        type: "WebApplication",
+        label: "WebApplication",
+        json: `{"@context":"https://schema.org","@type":"WebApplication","name":"${title}","applicationCategory":"BusinessApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"INR"}}`,
+      };
+    case "glossary":
+      return {
+        type: "DefinedTerm",
+        label: "DefinedTerm",
+        json: `{"@context":"https://schema.org","@type":"DefinedTerm","name":"<the term>","description":"<one-sentence definition>","inDefinedTermSet":"<glossary URL>"}`,
+      };
+    case "service":
+      return page.words >= 300
+        ? {
+            type: "Service",
+            label: "Service",
+            json: `{"@context":"https://schema.org","@type":"Service","name":"${title}",${org},"areaServed":"<city or country>","description":"<one sentence>"}`,
+          }
+        : null;
+    default:
+      return null;
   }
-  if (isPost(page)) {
-    return {
-      type: "Article",
-      label: "Article",
-      json: `{"@context":"https://schema.org","@type":"Article","headline":"${page.title}","author":{"@type":"Person","name":"<author>"},"datePublished":"<YYYY-MM-DD>","dateModified":"<YYYY-MM-DD>","image":"<main image URL>"}`,
-    };
-  }
-  if (withFaq) {
-    return {
-      type: "FAQPage",
-      label: "FAQPage",
-      json: `{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"<question>","acceptedAnswer":{"@type":"Answer","text":"<answer>"}}]}`,
-    };
-  }
-  if (page.role === "hub" || page.words >= 400) {
-    return {
-      type: "Service",
-      label: "Service",
-      json: `{"@context":"https://schema.org","@type":"Service","name":"${page.title}","provider":{"@type":"Organization","name":"<brand>","url":"<home URL>"},"areaServed":"<city or country>","description":"<one sentence>"}`,
-    };
-  }
-  return null;
 }
 
 export function schemaTasks(ctx: TaskContext): TaskDraft[] {
@@ -185,33 +216,41 @@ export function schemaTasks(ctx: TaskContext): TaskDraft[] {
           QUESTION.test(r.query) &&
           r.impressions >= 5,
       ).length >= 2 || page.questionHeadings >= 3;
-    const wanted = schemaFor(page, faq);
-    if (!wanted || page.schemaTypes.includes(wanted.type)) continue;
-    out.push({
-      key: `onpage:schema:${key}`,
-      category: "onpage",
-      type: "page_schema",
-      source: "site",
-      title: `Add ${wanted.label} schema to ${pathOf(page.url)}`,
-      detail:
-        "Schema tells search engines and AI tools what kind of page this is. It isn't a ranking boost on its own, but it makes the page easier to understand and eligible for richer results.",
-      steps: [
-        `Add this as JSON-LD in the page (an SEO plugin's schema box works), filled with the real details: ${wanted.json}`,
-        "Only mark up what is visible on the page. Don't add questions or reviews that aren't there.",
-        "Check it in Google's Rich Results Test, then save.",
-      ],
-      evidence: [
-        page.schemaTypes.length > 0
-          ? `Currently has: ${page.schemaTypes.join(", ")}.`
-          : "No structured data found on the page.",
-      ],
-      expect:
-        "The page should validate cleanly. Watch its views over the next month.",
-      url: page.url,
-      query: null,
-      priority: scoreFor(ctx, 38, page.url),
-      estClicks: null,
-    });
+    const wanted = [
+      mainSchemaFor(page),
+      faq && kindOf(page) !== "legal" ? FAQ_SCHEMA : null,
+    ];
+    for (const kind of wanted) {
+      if (!kind || page.schemaTypes.includes(kind.type)) continue;
+      out.push({
+        key:
+          kind.type === "FAQPage"
+            ? `onpage:schema:faq:${key}`
+            : `onpage:schema:${key}`,
+        category: "onpage",
+        type: "page_schema",
+        source: "site",
+        title: `Add ${kind.label} schema to ${pathOf(page.url)}`,
+        detail:
+          "Schema tells search engines and AI tools what kind of page this is. It isn't a ranking boost on its own, but it makes the page easier to understand and eligible for richer results.",
+        steps: [
+          `Add this as JSON-LD in the page (an SEO plugin's schema box works), filled with the real details: ${kind.json}`,
+          "Only mark up what is visible on the page. Don't add questions or reviews that aren't there.",
+          "Check it in Google's Rich Results Test, then save.",
+        ],
+        evidence: [
+          page.schemaTypes.length > 0
+            ? `Currently has: ${page.schemaTypes.join(", ")}.`
+            : "No structured data found on the page.",
+        ],
+        expect:
+          "The page should validate cleanly. Watch its views over the next month.",
+        url: page.url,
+        query: null,
+        priority: scoreFor(ctx, 38, page.url),
+        estClicks: null,
+      });
+    }
   }
   return out;
 }

@@ -1,12 +1,20 @@
-import { findGaps } from "@/shared/content-gaps/contentGaps";
+import { findGaps, type GapFunnel } from "@/shared/content-gaps/contentGaps";
 import { pageKey } from "@/shared/page-key";
 import { expectedCtr } from "@/shared/seo-plan/ctr";
 import { pathOf, scoreFor, topicWords, type TaskContext } from "./context";
+import { clusterQueries, judge, worthWriting } from "./quality";
 import type { TaskDraft } from "./types";
 
 const QUESTION =
   /^(what|how|why|when|which|who|where|can|does|do|is|are|should|will)\b/i;
 const THIN_WORDS = 300;
+const MAX_NEW_PAGE_TASKS = 25;
+// Pages for people about to hire count most, then people comparing.
+const FUNNEL_SCALE: Record<GapFunnel, number> = {
+  bottom: 1.15,
+  middle: 1,
+  top: 0.8,
+};
 
 function relatedQueries(ctx: TaskContext, topic: string, limit = 5): string[] {
   const words = topicWords(topic);
@@ -43,32 +51,58 @@ function newPageSteps(
   ];
 }
 
+type Candidate = {
+  query: string;
+  size: number;
+  source: "gsc" | "site";
+  type: "new_page" | "new_section";
+  priority: number;
+  estClicks: number | null;
+  detail: string;
+  evidence: string[];
+  url: string | null;
+  nearest: string | null;
+  funnel: GapFunnel;
+};
+
+const FUNNEL_NOTE: Record<GapFunnel, string> = {
+  bottom: "Buying intent: people searching this are close to hiring.",
+  middle: "Comparing options: people searching this are weighing who to pick.",
+  top: "Learning intent: people searching this are still finding out what it is.",
+};
+
 function newPageTasks(ctx: TaskContext): TaskDraft[] {
-  const out: TaskDraft[] = [];
+  const pool: Candidate[] = [];
   const taken = new Set<string>();
+  const gscSearches = ctx.opportunities
+    .filter((o) => o.kind === "create")
+    .map((o) => ({ query: o.query, size: o.volume ?? o.impressions }));
+  const verdicts = judge(ctx, gscSearches);
   for (const opp of ctx.opportunities) {
     if (opp.kind !== "create") continue;
     taken.add(opp.query.toLowerCase());
-    out.push({
-      key: `content:new:${opp.query.toLowerCase()}`,
-      category: "content",
-      type: "new_page",
+    const verdict = verdicts.get(opp.query.toLowerCase());
+    // Searches that have nothing to do with the business are not work.
+    if (!worthWriting(verdict) || verdict?.coveredBy) continue;
+    const funnel = verdict?.funnel ?? "top";
+    pool.push({
+      query: opp.query,
+      size: opp.volume ?? opp.impressions,
       source: "gsc",
-      title: `Write a page for "${opp.query}"`,
+      type: "new_page",
+      priority: Math.min(95, opp.priority * FUNNEL_SCALE[funnel]),
+      estClicks: opp.estClicks,
       detail: opp.why,
-      steps: newPageSteps(opp.query, relatedQueries(ctx, opp.query), null),
       evidence: [
+        FUNNEL_NOTE[funnel],
         `About ${opp.volume?.toLocaleString() ?? "?"} searches a month.`,
         opp.difficulty === null
           ? "Difficulty not researched."
           : `Keyword difficulty ${opp.difficulty}.`,
       ],
-      expect:
-        "The page should start collecting views for this search within a few weeks of being indexed. Track it in the rank tracker.",
       url: null,
-      query: opp.query,
-      priority: opp.priority,
-      estClicks: opp.estClicks,
+      nearest: null,
+      funnel,
     });
   }
   // Keywords with demand that no page is about, found by reading the pages.
@@ -87,11 +121,16 @@ function newPageTasks(ctx: TaskContext): TaskDraft[] {
       ctx.demand.map((d) => ({ ...d, cpc: null })),
       pages,
     );
+    const placeChecks = judge(
+      ctx,
+      gaps.map((g) => ({ query: g.keyword, size: g.volume })),
+    );
     for (const gap of gaps) {
       if (
         gap.relevance !== "on_topic" ||
         gap.status === "covered" ||
-        taken.has(gap.keyword.toLowerCase())
+        taken.has(gap.keyword.toLowerCase()) ||
+        !worthWriting(placeChecks.get(gap.keyword.toLowerCase()))
       )
         continue;
       // Pages for people ready to hire come first, then people comparing.
@@ -100,38 +139,63 @@ function newPageTasks(ctx: TaskContext): TaskDraft[] {
         95,
         35 + Math.log10(1 + gap.volume) * 14 + funnelBoost,
       );
-      out.push({
-        key: `content:new:${gap.keyword.toLowerCase()}`,
-        category: "content",
-        type: gap.status === "gap" ? "new_page" : "new_section",
+      pool.push({
+        query: gap.keyword,
+        size: gap.volume,
         source: "site",
-        title:
-          gap.status === "gap"
-            ? `Write a page for "${gap.keyword}"`
-            : `Give "${gap.keyword}" its own section`,
+        type: gap.status === "gap" ? "new_page" : "new_section",
+        priority: Math.round(base * 0.8),
+        estClicks: Math.round(gap.volume * expectedCtr(8)),
         detail: gap.advice,
-        steps: newPageSteps(
-          gap.keyword,
-          relatedQueries(ctx, gap.keyword),
-          gap.page ? pathOf(gap.page.url) : null,
-        ),
         evidence: [
+          FUNNEL_NOTE[gap.funnel],
           `About ${gap.volume.toLocaleString()} searches a month.`,
           gap.status === "gap"
             ? "No page's title, address or headings mention it."
             : `Only mentioned in passing on ${gap.page ? pathOf(gap.page.url) : "one page"}.`,
         ],
-        expect:
-          "Once indexed, the page should show up for this search in Search Console within weeks.",
         url: gap.status === "weak" && gap.page ? gap.page.url : null,
-        query: gap.keyword,
-        priority: Math.round(base * 0.8),
-        estClicks: Math.round(gap.volume * expectedCtr(8)),
+        nearest: gap.page ? pathOf(gap.page.url) : null,
+        funnel: gap.funnel,
       });
     }
   }
+  const out: TaskDraft[] = [];
+  const clusters = clusterQueries(pool.map((c) => ({ ...c })));
+  for (const { lead, variants } of clusters) {
+    const alsoCover = variants.map((v) => v.query);
+    out.push({
+      key: `content:new:${lead.query.toLowerCase()}`,
+      category: "content",
+      type: lead.type,
+      source: lead.source,
+      title:
+        lead.type === "new_page"
+          ? `Write a page for "${lead.query}"`
+          : `Give "${lead.query}" its own section`,
+      detail: lead.detail,
+      steps: newPageSteps(
+        lead.query,
+        [...alsoCover, ...relatedQueries(ctx, lead.query)].slice(0, 6),
+        lead.nearest,
+      ),
+      evidence:
+        alsoCover.length > 0
+          ? [
+              ...lead.evidence,
+              `One page can cover ${alsoCover.length} close variants: ${alsoCover.slice(0, 4).join("; ")}.`,
+            ]
+          : lead.evidence,
+      expect:
+        "Once indexed, the page should show up for this search in Search Console within weeks. Track it in the rank tracker.",
+      url: lead.url,
+      query: lead.query,
+      priority: lead.priority,
+      estClicks: lead.estClicks,
+    });
+  }
   out.sort((a, b) => b.priority - a.priority);
-  return out;
+  return out.slice(0, MAX_NEW_PAGE_TASKS);
 }
 
 function answerTasks(ctx: TaskContext): TaskDraft[] {
