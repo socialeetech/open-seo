@@ -163,8 +163,8 @@ describe("playbook tasks", () => {
       site: site([page(cs, { title: "Case study A" }), page(other)]),
       extra: {
         engagement: new Map([
-          ["x.com/case-study-a", { views: 90, avgSeconds: 120 }],
-          ["x.com/services", { views: 200, avgSeconds: 40 }],
+          ["x.com/case-study-a", { views: 90, avgSeconds: 120, keyEvents: 0 }],
+          ["x.com/services", { views: 200, avgSeconds: 40, keyEvents: 0 }],
         ]),
       },
     });

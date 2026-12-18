@@ -1,6 +1,11 @@
 import { useMemo, useState } from "react";
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react";
 import { impactOf, measure } from "@/shared/seo-tasks/impact";
+import {
+  EFFORT_LABEL,
+  effortOf,
+  startHere,
+} from "@/shared/seo-tasks/startHere";
 import { totalsOf } from "@/shared/seo-tasks/summary";
 import {
   CATEGORIES,
@@ -79,6 +84,7 @@ export function TasksTab({ rank, rows, range, hasGsc }: Props) {
     (t) => t.category === category && inFilter(t, filter),
   );
   const today = new Date();
+  const first = useMemo(() => startHere(tasks), [tasks]);
   const setStatus = (task: StoredTask, status: TaskStatus) =>
     rank.setStatus.mutate({
       id: task.id,
@@ -128,6 +134,36 @@ export function TasksTab({ rank, rows, range, hasGsc }: Props) {
           Search Console isn't connected yet, so tasks aren't ranked by traffic
           and the click upside is blank. Everything else still works.
         </p>
+      ) : null}
+
+      {first.length > 0 ? (
+        <section className="grid gap-2 rounded-lg border border-[var(--o-line)] p-3">
+          <h3 className="text-[13px] font-semibold">Start here this week</h3>
+          <p className="o-hint">
+            The best payoff for the effort, mixed across areas. Open the area to
+            see the steps.
+          </p>
+          <ol className="grid gap-1 text-[13px]">
+            {first.map((t) => (
+              <li key={t.id} className="flex flex-wrap items-baseline gap-2">
+                <button
+                  type="button"
+                  className="text-left underline-offset-2 hover:underline"
+                  onClick={() => {
+                    setCategory(t.category);
+                    setFilter("live");
+                  }}
+                >
+                  {t.title}
+                </button>
+                <span className="o-hint">
+                  {CATEGORY_LABEL[t.category]} ·{" "}
+                  {EFFORT_LABEL[effortOf(t.type)]}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </section>
       ) : null}
 
       <div className="flex flex-wrap items-center gap-2">

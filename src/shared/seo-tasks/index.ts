@@ -3,6 +3,8 @@ import { contentTasks } from "./content";
 import { linkTasks } from "./links";
 import { onpageTasks } from "./onpage";
 import { playbookTasks } from "./playbook";
+import { signalTasks } from "./playbookSignals";
+import { trustTasks } from "./playbookTrust";
 import { technicalTasks } from "./technical";
 import type { TaskDraft, TaskSource } from "./types";
 
@@ -21,6 +23,8 @@ export function generateTasks(ctx: TaskContext): {
     ...onpageTasks(ctx),
     ...technicalTasks(ctx),
     ...playbookTasks(ctx),
+    ...signalTasks(ctx),
+    ...trustTasks(ctx),
   ];
   // The audit also lists what the page read lists. Keep one of each key.
   const byKey = new Map<string, TaskDraft>();
@@ -56,11 +60,13 @@ export function completeSources(input: {
   hasGsc: boolean;
   hasSite: boolean;
   hasAudit: boolean;
+  hasGa4?: boolean;
 }): TaskSource[] {
   const out: TaskSource[] = [];
   if (input.hasGsc) out.push("gsc");
   if (input.hasSite) out.push("site");
   if (input.hasAudit) out.push("audit");
+  if (input.hasGa4) out.push("ga4");
   return out;
 }
 

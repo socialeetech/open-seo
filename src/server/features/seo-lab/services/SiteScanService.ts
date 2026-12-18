@@ -296,6 +296,7 @@ async function getSiteInputs(projectId: string): Promise<SiteInputs> {
       inbound: node?.inbound ?? 0,
       outbound: node?.outbound ?? 0,
       role: node?.role ?? "standalone",
+      modifiedAt: saved?.modifiedAt ?? null,
     };
   });
   const level = await siteLevel(projectId, site.origin);

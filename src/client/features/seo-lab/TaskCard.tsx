@@ -4,12 +4,14 @@ import { pathOf } from "@/shared/seo-plan/ctr";
 import type { LocalImpact } from "@/shared/local-intel/impact";
 import type { Impact } from "@/shared/seo-tasks/impact";
 import type { StoredTask, TaskStatus } from "@/shared/seo-tasks/types";
+import { EFFORT_LABEL, effortOf } from "@/shared/seo-tasks/startHere";
 import { Score } from "./PlanTables";
 
 const SOURCE_LABEL = {
   gsc: "Search Console",
   site: "Site read",
   audit: "Site audit",
+  ga4: "Analytics",
   local: "Map scans",
   gbp: "Business Profile",
   web: "Website check",
@@ -136,6 +138,7 @@ export function TaskCard(props: Props) {
           </button>
           <div className="ml-5 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-[var(--o-ink-2)]">
             <span className="o-chip">{SOURCE_LABEL[task.source]}</span>
+            <span className="o-chip">{EFFORT_LABEL[effortOf(task.type)]}</span>
             {task.status === "doing" ? (
               <span className="o-chip">In progress</span>
             ) : null}

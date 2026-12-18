@@ -6,6 +6,9 @@ import { GbpRepository } from "@/server/features/local-seo/repositories/GbpRepos
 import { Ga4ReportingService } from "@/server/features/ga4/services/Ga4ReportingService";
 import { RankTrackingRepository } from "@/server/features/rank-tracking/repositories/RankTrackingRepository";
 import { groupGaPages } from "@/server/features/seo-lab/services/pageMetrics";
+import { PageSpeedRepository } from "@/server/features/pagespeed/repositories/PageSpeedRepository";
+import { hasAiOverview } from "@/shared/ai-numbers/aiNumbers";
+import { overallRating } from "@/shared/pagespeed/rate";
 import { settle } from "@/server/features/seo-lab/services/PageInsightsService";
 
 // Extra reads for the playbook tasks (case studies, topic depth, Google
@@ -27,6 +30,7 @@ async function engagement(projectId: string) {
     key,
     views: g.views,
     avgSeconds: g.avgEngagementSeconds,
+    keyEvents: g.keyEvents,
   }));
 }
 
@@ -87,6 +91,89 @@ async function profiles(projectId: string) {
   return out;
 }
 
+/** Tracked searches that show an AI answer, with our best spot on each. */
+async function aiKeywords(projectId: string) {
+  const configs = await RankTrackingRepository.getConfigsForProject(projectId);
+  const rows = (
+    await Promise.all(
+      configs.map((c) =>
+        RankTrackingRepository.getLatestSnapshotsForKeywords(c.id),
+      ),
+    )
+  ).flat();
+  const best = new Map<
+    string,
+    {
+      keyword: string;
+      position: number | null;
+      url: string | null;
+      ai: boolean;
+    }
+  >();
+  for (const row of rows) {
+    const key = row.keyword.trim().toLowerCase();
+    const seen = best.get(key);
+    const better =
+      row.position !== null &&
+      (seen?.position === null ||
+        seen === undefined ||
+        row.position < seen.position);
+    best.set(key, {
+      keyword: key,
+      position: better ? row.position : (seen?.position ?? row.position),
+      url: better ? row.url : (seen?.url ?? row.url),
+      ai: (seen?.ai ?? false) || hasAiOverview(row.serpFeatures),
+    });
+  }
+  return [...best.values()]
+    .filter((k) => k.ai)
+    .map(({ keyword, position, url }) => ({ keyword, position, url }));
+}
+
+/** Pages whose newest mobile speed check isn't good. */
+async function slowPages(projectId: string) {
+  const runs = await PageSpeedRepository.listRuns(projectId, 200);
+  const seen = new Set<string>();
+  const out: Array<{
+    url: string;
+    score: number | null;
+    lcpMs: number | null;
+    rating: "needs_work" | "poor";
+    opportunities: Array<{ title: string; savingsMs: number }>;
+  }> = [];
+  for (const run of runs) {
+    if (run.strategy !== "mobile" || seen.has(run.url)) continue;
+    seen.add(run.url);
+    const rating = overallRating(run);
+    if (rating !== "poor" && rating !== "needs_work") continue;
+    out.push({
+      url: run.url,
+      score: run.score,
+      lcpMs: run.lcpMs,
+      rating,
+      opportunities: parseOpportunities(run.opportunities).slice(0, 3),
+    });
+  }
+  return out;
+}
+
+function parseOpportunities(raw: string) {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.flatMap((item: unknown) => {
+      if (typeof item !== "object" || item === null) return [];
+      const title = "title" in item ? item.title : null;
+      const savingsMs = "savingsMs" in item ? item.savingsMs : 0;
+      return typeof title === "string"
+        ? [{ title, savingsMs: typeof savingsMs === "number" ? savingsMs : 0 }]
+        : [];
+    });
+  } catch {
+    return [];
+  }
+}
+
 export async function getPlaybookInputs(
   projectId: string,
   siteUrl: string | null,
@@ -97,14 +184,19 @@ export async function getPlaybookInputs(
   } catch {
     host = null;
   }
-  const [ga, titles, gbp] = await Promise.all([
+  const [ga, titles, gbp, ai, speed] = await Promise.all([
     settle(() => engagement(projectId)),
     settle(() => competitorTitles(projectId, host)),
     settle(() => profiles(projectId)),
+    settle(() => aiKeywords(projectId)),
+    settle(() => slowPages(projectId)),
   ]);
   return {
     engagement: ga.value ?? [],
     competitorTitles: titles.value ?? [],
     gbp: gbp.value ?? [],
+    aiKeywords: ai.value ?? [],
+    speed: speed.value ?? [],
+    ga4Read: ga.value !== null,
   };
 }

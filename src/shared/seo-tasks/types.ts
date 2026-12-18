@@ -19,6 +19,7 @@ export const TASK_SOURCES = [
   "reviews",
   "setup",
   "organic",
+  "ga4",
 ] as const;
 export type TaskSource = (typeof TASK_SOURCES)[number];
 
@@ -74,6 +75,8 @@ export type SitePage = {
   inbound: number;
   outbound: number;
   role: string;
+  /** When WordPress says the page was last edited. */
+  modifiedAt?: string | null;
 };
 
 export type SiteLevel = {

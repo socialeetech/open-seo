@@ -1,3 +1,4 @@
+import { planSync } from "@/shared/seo-tasks/sync";
 import { useEffect, useMemo, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { syncSeoTasks, updateSeoTask } from "@/serverFunctions/seoTasks";
@@ -76,11 +77,13 @@ export function useRankTasks(projectId: string, analysis: Analysis) {
       engagement: new Map(
         inputs.data.engagement.map((e) => [
           e.key,
-          { views: e.views, avgSeconds: e.avgSeconds },
+          { views: e.views, avgSeconds: e.avgSeconds, keyEvents: e.keyEvents },
         ]),
       ),
       competitorTitles: inputs.data.competitorTitles,
       gbp: inputs.data.gbp,
+      aiKeywords: inputs.data.aiKeywords,
+      speed: inputs.data.speed,
     });
     const { drafts, detectedKeys } = generateTasks(ctx);
     return {
@@ -90,6 +93,7 @@ export function useRankTasks(projectId: string, analysis: Analysis) {
         hasGsc: analysis.hasGsc && !analysis.capped,
         hasSite: !!inputs.data.site && !inputs.data.site.capped,
         hasAudit: !!inputs.data.audit,
+        hasGa4: inputs.data.ga4Read,
       }),
     };
   }, [inputs.data, analysis]);
@@ -130,7 +134,24 @@ export function useRankTasks(projectId: string, analysis: Analysis) {
   useEffect(() => {
     if (ranAuto.current || !generated || !stored.data) return;
     const empty = stored.data.tasks.length === 0 && generated.drafts.length > 0;
-    if (!empty && lastDay === today()) return;
+    // Rules change between visits, so a same-day save can be out of date.
+    // Re-save once per visit when the plan would add or close anything.
+    const plan = planSync({
+      existing: stored.data.tasks.map((t) => ({
+        id: t.id,
+        key: t.key,
+        status: t.status,
+        source: t.source,
+        doneAt: t.doneAt,
+      })),
+      drafts: generated.drafts,
+      detectedKeys: new Set(generated.detectedKeys),
+      completeSources: new Set(generated.completeSources),
+      now: new Date(),
+      canReopen: () => false,
+    });
+    const outOfDate = plan.insert.length > 0 || plan.resolve.length > 0;
+    if (!empty && !outOfDate && lastDay === today()) return;
     ranAuto.current = true;
     sync.mutate();
   }, [generated, stored.data, lastDay, sync]);
