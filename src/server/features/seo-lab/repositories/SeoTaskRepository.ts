@@ -204,6 +204,55 @@ async function updateStatus(input: {
   return row ? toStored(row) : null;
 }
 
+async function insertManual(input: {
+  projectId: string;
+  title: string;
+  detail: string;
+  steps: string[];
+  category: StoredTask["category"];
+  url: string | null;
+  priority: number;
+  nowIso: string;
+}): Promise<StoredTask | null> {
+  const id = crypto.randomUUID();
+  await db.insert(seoTasks).values({
+    id,
+    projectId: input.projectId,
+    key: `manual:${id}`,
+    category: input.category,
+    type: "manual",
+    source: "manual",
+    title: input.title,
+    detail: input.detail,
+    steps: JSON.stringify(input.steps),
+    evidence: "[]",
+    expect: "",
+    url: input.url,
+    query: null,
+    priority: input.priority,
+    estClicks: null,
+    status: "open",
+    autoResolved: 0,
+    createdAt: input.nowIso,
+    updatedAt: input.nowIso,
+    lastSeenAt: input.nowIso,
+  });
+  return getOne(input.projectId, id);
+}
+
+/** Only tasks the team added can be deleted; generated ones are dismissed. */
+async function removeManual(projectId: string, id: string) {
+  await db
+    .delete(seoTasks)
+    .where(
+      and(
+        eq(seoTasks.projectId, projectId),
+        eq(seoTasks.id, id),
+        eq(seoTasks.source, "manual"),
+      ),
+    );
+}
+
 type SnapshotInput = {
   open: number;
   doing: number;
@@ -277,6 +326,8 @@ export const SeoTaskRepository = {
   applyPlan,
   getOne,
   updateStatus,
+  insertManual,
+  removeManual,
   saveSnapshot,
   listSnapshots,
 };

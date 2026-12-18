@@ -12,6 +12,7 @@ const SOURCE_LABEL = {
   site: "Site read",
   audit: "Site audit",
   ga4: "Analytics",
+  manual: "Added by the team",
   local: "Map scans",
   gbp: "Business Profile",
   web: "Website check",
@@ -80,6 +81,8 @@ type Props = {
   localImpact?: LocalImpact | null;
   busy: boolean;
   onStatus: (status: TaskStatus) => void;
+  /** Only for tasks the team added. */
+  onDelete?: () => void;
 };
 
 function Actions({ task, busy, onStatus }: Omit<Props, "impact">) {
@@ -204,6 +207,16 @@ export function TaskCard(props: Props) {
         </div>
         <div className="flex shrink-0 flex-wrap content-start justify-end gap-1.5">
           <Actions task={task} busy={props.busy} onStatus={props.onStatus} />
+          {props.onDelete ? (
+            <button
+              type="button"
+              disabled={props.busy}
+              className="o-btn o-sm o-btn-secondary"
+              onClick={props.onDelete}
+            >
+              Delete
+            </button>
+          ) : null}
         </div>
       </div>
     </li>

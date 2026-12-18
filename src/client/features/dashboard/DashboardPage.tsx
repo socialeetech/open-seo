@@ -29,6 +29,8 @@ import { WorkspaceMergeBanner } from "./WorkspaceMergeBanner";
 import { SearchPanel } from "./SearchPanel";
 import { LocalTotalsPanel } from "./LocalTotalsPanel";
 import { AiNumbersPanel } from "./AiNumbersPanel";
+import { GrowthPanel } from "./GrowthPanel";
+import { TargetsPanel } from "./TargetsPanel";
 import { BingPanel } from "./BingPanel";
 import { AllSearchPropertiesPanel } from "./AllSearchPropertiesPanel";
 import { Ga4Card } from "./Ga4Card";
@@ -199,6 +201,8 @@ export function DashboardPage({
             {gscConnected ? (
               <AllSearchPropertiesPanel projectId={projectId} />
             ) : null}
+            <TargetsPanel projectId={projectId} />
+            <GrowthPanel projectId={projectId} />
             <LocalTotalsPanel projectId={projectId} />
             <AiNumbersPanel projectId={projectId} />
             <BingPanel projectId={projectId} />

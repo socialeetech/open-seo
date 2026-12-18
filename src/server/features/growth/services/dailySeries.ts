@@ -1,0 +1,130 @@
+import { Ga4ConnectionRepository } from "@/server/features/ga4/repositories/Ga4ConnectionRepository";
+import {
+  AI_REFERRAL_SOURCE_PATTERN,
+  organicFilter,
+} from "@/server/features/ga4/services/Ga4ReportDefinitions";
+import { normalizeGa4Response } from "@/server/features/ga4/services/Ga4ReportNormalization";
+import { GscService } from "@/server/features/gsc/services/GscService";
+import {
+  createGa4DataClient,
+  type Ga4RunReportRequest,
+} from "@/server/lib/ga4Client";
+import {
+  normaliseDate,
+  type DayPoint,
+  type Series,
+} from "@/shared/growth/growth";
+
+// Four months of day-by-day numbers for the four metrics a target can use.
+// Each source is read on its own, so a missing connection leaves only its own
+// metrics empty.
+
+function request(
+  start: string,
+  end: string,
+  metric: "sessions" | "activeUsers",
+  filter: unknown,
+): Ga4RunReportRequest {
+  return {
+    dateRanges: [{ startDate: start, endDate: end }],
+    dimensions: [{ name: "date" }],
+    metrics: [{ name: metric }],
+    dimensionFilter: filter,
+    offset: "0",
+    limit: "1000",
+    orderBys: [{ dimension: { dimensionName: "date" } }],
+    keepEmptyRows: false,
+    returnPropertyQuota: true,
+  };
+}
+
+const aiFilter = {
+  filter: {
+    fieldName: "sessionSource",
+    stringFilter: {
+      matchType: "PARTIAL_REGEXP",
+      value: AI_REFERRAL_SOURCE_PATTERN,
+      caseSensitive: false,
+    },
+  },
+};
+
+async function gsc(
+  projectId: string,
+  start: string,
+  end: string,
+): Promise<DayPoint[] | null> {
+  try {
+    const result = await GscService.getPerformance({
+      projectId,
+      dimensions: ["date"],
+      startDate: start,
+      endDate: end,
+      rowLimit: 400,
+    });
+    return result.rows.flatMap((row) => {
+      const date = row.keys?.[0];
+      return date ? [{ date, value: row.clicks }] : [];
+    });
+  } catch {
+    return null;
+  }
+}
+
+async function ga4(projectId: string, start: string, end: string) {
+  const empty = { all: null, organic: null, ai: null } as const;
+  try {
+    const connection = await Ga4ConnectionRepository.getByProjectId(projectId);
+    if (!connection) return empty;
+    const client = createGa4DataClient({
+      userId: connection.connectedByUserId,
+      ga4AccountId: connection.ga4AccountId,
+      propertyId: connection.propertyId,
+    });
+    const asks = [
+      request(start, end, "sessions", undefined),
+      request(start, end, "activeUsers", organicFilter()),
+      request(start, end, "sessions", aiFilter),
+    ];
+    const reports = await Promise.all(
+      asks.map(async (ask) => {
+        const metric = ask.metrics[0]?.name ?? "sessions";
+        const normalized = normalizeGa4Response(
+          await client.runReport(ask),
+          ask,
+        );
+        return normalized.rows.flatMap((row) => {
+          const date = row.date;
+          const value = row[metric];
+          return typeof date === "string" && typeof value === "number"
+            ? [{ date: normaliseDate(date), value }]
+            : [];
+        });
+      }),
+    );
+    return {
+      all: reports[0] ?? [],
+      organic: reports[1] ?? [],
+      ai: reports[2] ?? [],
+    };
+  } catch {
+    return empty;
+  }
+}
+
+export async function readDailySeries(
+  projectId: string,
+  start: string,
+  end: string,
+): Promise<Series> {
+  const [clicks, analytics] = await Promise.all([
+    gsc(projectId, start, end),
+    ga4(projectId, start, end),
+  ]);
+  return {
+    organic_clicks: clicks,
+    organic_visitors: analytics.organic,
+    website_visits: analytics.all,
+    ai_visits: analytics.ai,
+  };
+}

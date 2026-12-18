@@ -145,6 +145,7 @@ export const {
   pagespeedRuns,
   chatgptHubEntries,
   seoTaskSnapshots,
+  seoTargets,
   reports,
   reportTemplates,
   audits,

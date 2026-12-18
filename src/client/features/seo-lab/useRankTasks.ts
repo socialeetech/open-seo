@@ -1,7 +1,12 @@
 import { planSync } from "@/shared/seo-tasks/sync";
 import { useEffect, useMemo, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { syncSeoTasks, updateSeoTask } from "@/serverFunctions/seoTasks";
+import {
+  addSeoTask,
+  removeSeoTask,
+  syncSeoTasks,
+  updateSeoTask,
+} from "@/serverFunctions/seoTasks";
 import type {
   Conflict,
   Decay,
@@ -130,6 +135,21 @@ export function useRankTasks(projectId: string, analysis: Analysis) {
       }),
   });
 
+  const refresh = () =>
+    queryClient.invalidateQueries({
+      queryKey: seoTasksQuery(projectId).queryKey,
+    });
+  const addTask = useMutation({
+    mutationFn: (
+      input: Omit<Parameters<typeof addSeoTask>[0]["data"], "projectId">,
+    ) => addSeoTask({ data: { projectId, ...input } }),
+    onSuccess: refresh,
+  });
+  const removeTask = useMutation({
+    mutationFn: (id: string) => removeSeoTask({ data: { projectId, id } }),
+    onSuccess: refresh,
+  });
+
   const lastDay = stored.data?.snapshots.at(-1)?.day ?? null;
   useEffect(() => {
     if (ranAuto.current || !generated || !stored.data) return;
@@ -161,5 +181,14 @@ export function useRankTasks(projectId: string, analysis: Analysis) {
       ? measure(analysis.rows, url, query, analysis.range)
       : null;
 
-  return { inputs, stored, generated, sync, setStatus, baselineFor };
+  return {
+    inputs,
+    stored,
+    generated,
+    sync,
+    setStatus,
+    addTask,
+    removeTask,
+    baselineFor,
+  };
 }
