@@ -23,6 +23,7 @@ import {
   LightbulbIcon,
   GaugeIcon,
   ListChecksIcon,
+  StorefrontIcon,
 } from "@phosphor-icons/react";
 import { linkOptions } from "@tanstack/react-router";
 import { GoogleGlyphMuted } from "@/client/features/gsc/GoogleGlyph";
@@ -95,6 +96,11 @@ const projectNavItems = [
     to: "/p/$projectId/keyword-view" as const,
     label: "Keyword view",
     icon: BinocularsIcon,
+  },
+  {
+    to: "/p/$projectId/channels" as const,
+    label: "Other channels",
+    icon: StorefrontIcon,
   },
   {
     to: "/p/$projectId/page-speed" as const,
@@ -222,6 +228,7 @@ export function getProjectNavGroups(projectId: string) {
         byPath("/p/$projectId/content-gaps"),
         byPath("/p/$projectId/content-ideas"),
         byPath("/p/$projectId/keyword-view"),
+        byPath("/p/$projectId/channels"),
         byPath("/p/$projectId/page-speed"),
         byPath("/p/$projectId/link-map"),
         byPath("/p/$projectId/ai-readiness"),

@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { CHANNEL_IDS, CHANNEL_STATUSES } from "@/shared/channels/channels";
 import { TASK_CATEGORIES, TASK_SOURCES } from "@/shared/seo-tasks/types";
 import {
   index,
@@ -369,4 +370,57 @@ export const seoTargets = pgTable(
     createdAt: text("created_at").notNull(),
   },
   (table) => [index("seo_targets_project_idx").on(table.projectId)],
+);
+
+// Free channels beyond Google search: what the team set up and each month's
+// numbers, typed in by hand. See src/shared/channels/channels.ts.
+export const channelProfiles = pgTable(
+  "channel_profiles",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    channel: text("channel", {
+      enum: CHANNEL_IDS,
+    }).notNull(),
+    status: text("status", {
+      enum: CHANNEL_STATUSES,
+    }).notNull(),
+    account: text("account"),
+    note: text("note"),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("channel_profiles_project_channel_idx").on(
+      table.projectId,
+      table.channel,
+    ),
+  ],
+);
+
+export const channelMetrics = pgTable(
+  "channel_metrics",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    channel: text("channel", {
+      enum: CHANNEL_IDS,
+    }).notNull(),
+    month: text("month").notNull(),
+    views: integer("views"),
+    clicks: integer("clicks"),
+    items: integer("items"),
+    issues: integer("issues"),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("channel_metrics_project_channel_month_idx").on(
+      table.projectId,
+      table.channel,
+      table.month,
+    ),
+  ],
 );

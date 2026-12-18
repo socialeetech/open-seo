@@ -666,6 +666,13 @@
       "when": 1797569547520,
       "tag": "0094_fantastic_wrecking_crew",
       "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "6",
+      "when": 1797621321483,
+      "tag": "0095_dapper_squirrel_girl",
+      "breakpoints": true
     }
   ]
 }

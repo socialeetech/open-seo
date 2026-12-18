@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Panel, PanelHead, Spinner } from "@/client/components/optic";
 import {
+  BING_PLACES_STEPS,
   CITATION_STATUSES,
   directoriesFor,
   napMismatches,
@@ -179,6 +180,23 @@ export function CitationsTab({
           the details differ, the Tasks tab says what to fix. {present} of{" "}
           {directories.length} marked present.
         </p>
+      </Panel>
+      <Panel>
+        <PanelHead
+          title="Bing Places"
+          count={STATUS_LABEL[byDirectory.get("bing")?.status ?? "unknown"]}
+        />
+        <p className="o-hint mb-2">
+          Feeds Bing, Copilot and other apps that use Bing's data. Few
+          businesses claim it, so it's an easy gap to close. Bing has no way for
+          us to read the listing, so do it by hand and mark it in the list
+          below.
+        </p>
+        <ol className="grid list-decimal gap-1 pl-5 text-[13px]">
+          {BING_PLACES_STEPS.map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
       </Panel>
       <Panel>
         <PanelHead title="Directories" count={directories.length} />

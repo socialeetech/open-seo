@@ -59,6 +59,7 @@ import { Route as AppPProjectIdAiReadinessRouteImport } from './routes/_app/p/$p
 import { Route as AppPProjectIdAiVisibilityRouteImport } from './routes/_app/p/$projectId/ai-visibility'
 import { Route as AppPProjectIdBacklinksRouteImport } from './routes/_app/p/$projectId/backlinks'
 import { Route as AppPProjectIdBrandLookupRouteImport } from './routes/_app/p/$projectId/brand-lookup'
+import { Route as AppPProjectIdChannelsRouteImport } from './routes/_app/p/$projectId/channels'
 import { Route as AppPProjectIdCompetitorsRouteImport } from './routes/_app/p/$projectId/competitors'
 import { Route as AppPProjectIdContentGapsRouteImport } from './routes/_app/p/$projectId/content-gaps'
 import { Route as AppPProjectIdContentIdeasRouteImport } from './routes/_app/p/$projectId/content-ideas'
@@ -354,6 +355,11 @@ const AppPProjectIdBrandLookupRoute =
     path: '/brand-lookup',
     getParentRoute: () => AppPProjectIdRouteRoute,
   } as any)
+const AppPProjectIdChannelsRoute = AppPProjectIdChannelsRouteImport.update({
+  id: '/channels',
+  path: '/channels',
+  getParentRoute: () => AppPProjectIdRouteRoute,
+} as any)
 const AppPProjectIdCompetitorsRoute =
   AppPProjectIdCompetitorsRouteImport.update({
     id: '/competitors',
@@ -624,6 +630,7 @@ export interface FileRoutesByFullPath {
   '/p/$projectId/ai-visibility': typeof AppPProjectIdAiVisibilityRouteWithChildren
   '/p/$projectId/backlinks': typeof AppPProjectIdBacklinksRoute
   '/p/$projectId/brand-lookup': typeof AppPProjectIdBrandLookupRoute
+  '/p/$projectId/channels': typeof AppPProjectIdChannelsRoute
   '/p/$projectId/competitors': typeof AppPProjectIdCompetitorsRoute
   '/p/$projectId/content-gaps': typeof AppPProjectIdContentGapsRoute
   '/p/$projectId/content-ideas': typeof AppPProjectIdContentIdeasRoute
@@ -710,6 +717,7 @@ export interface FileRoutesByTo {
   '/p/$projectId/ai-readiness': typeof AppPProjectIdAiReadinessRoute
   '/p/$projectId/backlinks': typeof AppPProjectIdBacklinksRoute
   '/p/$projectId/brand-lookup': typeof AppPProjectIdBrandLookupRoute
+  '/p/$projectId/channels': typeof AppPProjectIdChannelsRoute
   '/p/$projectId/competitors': typeof AppPProjectIdCompetitorsRoute
   '/p/$projectId/content-gaps': typeof AppPProjectIdContentGapsRoute
   '/p/$projectId/content-ideas': typeof AppPProjectIdContentIdeasRoute
@@ -800,6 +808,7 @@ export interface FileRoutesById {
   '/_app/p/$projectId/ai-visibility': typeof AppPProjectIdAiVisibilityRouteWithChildren
   '/_app/p/$projectId/backlinks': typeof AppPProjectIdBacklinksRoute
   '/_app/p/$projectId/brand-lookup': typeof AppPProjectIdBrandLookupRoute
+  '/_app/p/$projectId/channels': typeof AppPProjectIdChannelsRoute
   '/_app/p/$projectId/competitors': typeof AppPProjectIdCompetitorsRoute
   '/_app/p/$projectId/content-gaps': typeof AppPProjectIdContentGapsRoute
   '/_app/p/$projectId/content-ideas': typeof AppPProjectIdContentIdeasRoute
@@ -891,6 +900,7 @@ export interface FileRouteTypes {
     | '/p/$projectId/ai-visibility'
     | '/p/$projectId/backlinks'
     | '/p/$projectId/brand-lookup'
+    | '/p/$projectId/channels'
     | '/p/$projectId/competitors'
     | '/p/$projectId/content-gaps'
     | '/p/$projectId/content-ideas'
@@ -977,6 +987,7 @@ export interface FileRouteTypes {
     | '/p/$projectId/ai-readiness'
     | '/p/$projectId/backlinks'
     | '/p/$projectId/brand-lookup'
+    | '/p/$projectId/channels'
     | '/p/$projectId/competitors'
     | '/p/$projectId/content-gaps'
     | '/p/$projectId/content-ideas'
@@ -1066,6 +1077,7 @@ export interface FileRouteTypes {
     | '/_app/p/$projectId/ai-visibility'
     | '/_app/p/$projectId/backlinks'
     | '/_app/p/$projectId/brand-lookup'
+    | '/_app/p/$projectId/channels'
     | '/_app/p/$projectId/competitors'
     | '/_app/p/$projectId/content-gaps'
     | '/_app/p/$projectId/content-ideas'
@@ -1495,6 +1507,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPProjectIdBrandLookupRouteImport
       parentRoute: typeof AppPProjectIdRouteRoute
     }
+    '/_app/p/$projectId/channels': {
+      id: '/_app/p/$projectId/channels'
+      path: '/channels'
+      fullPath: '/p/$projectId/channels'
+      preLoaderRoute: typeof AppPProjectIdChannelsRouteImport
+      parentRoute: typeof AppPProjectIdRouteRoute
+    }
     '/_app/p/$projectId/competitors': {
       id: '/_app/p/$projectId/competitors'
       path: '/competitors'
@@ -1868,6 +1887,7 @@ interface AppPProjectIdRouteRouteChildren {
   AppPProjectIdAiVisibilityRoute: typeof AppPProjectIdAiVisibilityRouteWithChildren
   AppPProjectIdBacklinksRoute: typeof AppPProjectIdBacklinksRoute
   AppPProjectIdBrandLookupRoute: typeof AppPProjectIdBrandLookupRoute
+  AppPProjectIdChannelsRoute: typeof AppPProjectIdChannelsRoute
   AppPProjectIdCompetitorsRoute: typeof AppPProjectIdCompetitorsRoute
   AppPProjectIdContentGapsRoute: typeof AppPProjectIdContentGapsRoute
   AppPProjectIdContentIdeasRoute: typeof AppPProjectIdContentIdeasRoute
@@ -1902,6 +1922,7 @@ const AppPProjectIdRouteRouteChildren: AppPProjectIdRouteRouteChildren = {
   AppPProjectIdAiVisibilityRoute: AppPProjectIdAiVisibilityRouteWithChildren,
   AppPProjectIdBacklinksRoute: AppPProjectIdBacklinksRoute,
   AppPProjectIdBrandLookupRoute: AppPProjectIdBrandLookupRoute,
+  AppPProjectIdChannelsRoute: AppPProjectIdChannelsRoute,
   AppPProjectIdCompetitorsRoute: AppPProjectIdCompetitorsRoute,
   AppPProjectIdContentGapsRoute: AppPProjectIdContentGapsRoute,
   AppPProjectIdContentIdeasRoute: AppPProjectIdContentIdeasRoute,
