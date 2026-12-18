@@ -343,3 +343,30 @@ export const chatgptHubEntries = pgTable(
     ),
   ],
 );
+
+// A traffic goal the team sets: a monthly figure for one metric, with an
+// optional date. `start_value` is the 30-day figure on the day it was set, so
+// progress is measured from where the site began, not from zero.
+export const seoTargets = pgTable(
+  "seo_targets",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    metric: text("metric", {
+      enum: [
+        "organic_clicks",
+        "organic_visitors",
+        "website_visits",
+        "ai_visits",
+      ],
+    }).notNull(),
+    target: integer("target").notNull(),
+    startValue: integer("start_value"),
+    dueDate: text("due_date"),
+    createdOn: text("created_on").notNull(),
+    createdAt: text("created_at").notNull(),
+  },
+  (table) => [index("seo_targets_project_idx").on(table.projectId)],
+);

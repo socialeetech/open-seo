@@ -61,3 +61,18 @@ export const updateSeoTaskSchema = z.object({
   status: z.enum(["open", "doing", "done", "dismissed"]),
   baseline: baseline.nullable(),
 });
+
+export const addSeoTaskSchema = z.object({
+  projectId: z.string().min(1),
+  title: text(240).min(3),
+  detail: text(800),
+  steps: z.array(text(500)).max(30),
+  category,
+  url: text(600).nullable(),
+  priority: z.number().int().min(0).max(100),
+});
+
+export const removeSeoTaskSchema = z.object({
+  projectId: z.string().min(1),
+  id: z.string().min(1),
+});

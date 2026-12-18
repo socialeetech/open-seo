@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ArrowsClockwiseIcon } from "@phosphor-icons/react";
+import { ArrowsClockwiseIcon, PlusIcon } from "@phosphor-icons/react";
 import { impactOf, measure } from "@/shared/seo-tasks/impact";
 import {
   EFFORT_LABEL,
@@ -14,6 +14,7 @@ import {
   type TaskCategory,
   type TaskStatus,
 } from "@/shared/seo-tasks/types";
+import { AddTaskForm } from "./AddTaskForm";
 import { TaskCard } from "./TaskCard";
 import type { useRankTasks } from "./useRankTasks";
 
@@ -75,6 +76,7 @@ type Props = {
 export function TasksTab({ rank, rows, range, hasGsc }: Props) {
   const [category, setCategory] = useState<TaskCategory>("links");
   const [filter, setFilter] = useState<Filter>("live");
+  const [adding, setAdding] = useState(false);
   const tasks = useMemo(
     () => rank.stored.data?.tasks ?? [],
     [rank.stored.data],
@@ -205,6 +207,14 @@ export function TasksTab({ rank, rows, range, hasGsc }: Props) {
           <button
             type="button"
             className="o-btn o-sm o-btn-secondary"
+            onClick={() => setAdding(true)}
+          >
+            <PlusIcon size={14} />
+            Add task
+          </button>
+          <button
+            type="button"
+            className="o-btn o-sm o-btn-secondary"
             disabled={rank.sync.isPending || !rank.generated}
             onClick={() => rank.sync.mutate()}
           >
@@ -213,6 +223,16 @@ export function TasksTab({ rank, rows, range, hasGsc }: Props) {
           </button>
         </div>
       </div>
+
+      {adding ? (
+        <AddTaskForm
+          busy={rank.addTask.isPending}
+          failed={rank.addTask.isError}
+          defaultCategory={category}
+          onAdd={(input) => rank.addTask.mutateAsync(input)}
+          onClose={() => setAdding(false)}
+        />
+      ) : null}
 
       <p className="o-hint">{CATEGORY_HELP[category]}</p>
 
@@ -241,6 +261,11 @@ export function TasksTab({ rank, rows, range, hasGsc }: Props) {
               task={task}
               busy={rank.setStatus.isPending}
               onStatus={(status) => setStatus(task, status)}
+              onDelete={
+                task.source === "manual"
+                  ? () => rank.removeTask.mutate(task.id)
+                  : undefined
+              }
               impact={
                 task.status === "done" &&
                 task.category !== "local" &&

@@ -105,7 +105,7 @@ const REPORT_DEFINITIONS = {
 
 // GA4 reports the assistant's site as the session source. Matched as a regex
 // so chatgpt.com, chat.openai.com and the like all count.
-const AI_REFERRAL_SOURCE_PATTERN =
+export const AI_REFERRAL_SOURCE_PATTERN =
   "chatgpt|openai|perplexity|copilot\\.microsoft|gemini\\.google|claude\\.ai|you\\.com|bard\\.google";
 
 export const OVERVIEW_METRICS = [
@@ -118,7 +118,7 @@ export const OVERVIEW_METRICS = [
   "purchaseRevenue",
 ] as const;
 
-function organicFilter() {
+export function organicFilter() {
   return {
     filter: {
       fieldName: "sessionDefaultChannelGroup",

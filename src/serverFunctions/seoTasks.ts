@@ -2,6 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { SeoTaskService } from "@/server/features/seo-lab/services/SeoTaskService";
 import { requireProjectContext } from "@/serverFunctions/middleware";
 import {
+  addSeoTaskSchema,
+  removeSeoTaskSchema,
   seoTasksSchema,
   syncSeoTasksSchema,
   updateSeoTaskSchema,
@@ -41,3 +43,26 @@ export const updateSeoTask = createServerFn({ method: "POST" })
       baseline: data.baseline,
     }),
   );
+
+export const addSeoTask = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(addSeoTaskSchema)
+  .handler(async ({ context, data }) =>
+    SeoTaskService.addManual({
+      projectId: context.projectId,
+      title: data.title.trim(),
+      detail: data.detail.trim(),
+      steps: data.steps.map((s) => s.trim()).filter(Boolean),
+      category: data.category,
+      url: data.url?.trim() || null,
+      priority: data.priority,
+    }),
+  );
+
+export const removeSeoTask = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(removeSeoTaskSchema)
+  .handler(async ({ context, data }) => {
+    await SeoTaskService.removeManual(context.projectId, data.id);
+    return { ok: true as const };
+  });

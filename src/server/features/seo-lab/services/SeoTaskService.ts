@@ -162,4 +162,30 @@ async function setStatus(input: {
   return task;
 }
 
-export const SeoTaskService = { getInputs, list, sync, setStatus };
+async function addManual(input: {
+  projectId: string;
+  title: string;
+  detail: string;
+  steps: string[];
+  category: TaskCategory;
+  url: string | null;
+  priority: number;
+}) {
+  return SeoTaskRepository.insertManual({
+    ...input,
+    nowIso: new Date().toISOString(),
+  });
+}
+
+async function removeManual(projectId: string, id: string) {
+  await SeoTaskRepository.removeManual(projectId, id);
+}
+
+export const SeoTaskService = {
+  getInputs,
+  list,
+  sync,
+  setStatus,
+  addManual,
+  removeManual,
+};
