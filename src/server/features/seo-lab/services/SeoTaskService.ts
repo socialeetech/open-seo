@@ -4,6 +4,7 @@ import { SeoLabRepository } from "@/server/features/seo-lab/repositories/SeoLabR
 import { SeoTaskRepository } from "@/server/features/seo-lab/repositories/SeoTaskRepository";
 import { settle } from "@/server/features/seo-lab/services/PageInsightsService";
 import { SiteScanService } from "@/server/features/seo-lab/services/SiteScanService";
+import { getPlaybookInputs } from "@/server/features/seo-lab/services/playbookInputs";
 import { planSync, type ExistingTask } from "@/shared/seo-tasks/sync";
 import { totalsOf } from "@/shared/seo-tasks/summary";
 import type {
@@ -23,10 +24,15 @@ async function getInputs(projectId: string) {
     settle(() => SiteScanService.getSiteInputs(projectId)),
     settle(() => latestAuditForTasks(projectId)),
   ]);
+  const playbook = await getPlaybookInputs(
+    projectId,
+    site.value?.siteUrl ?? null,
+  );
   return {
     site: site.value,
     siteStatus: site.status,
     audit: audit.value,
+    ...playbook,
   };
 }
 

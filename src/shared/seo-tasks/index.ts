@@ -2,6 +2,7 @@ import { buildContext, type TaskContext } from "./context";
 import { contentTasks } from "./content";
 import { linkTasks } from "./links";
 import { onpageTasks } from "./onpage";
+import { playbookTasks } from "./playbook";
 import { technicalTasks } from "./technical";
 import type { TaskDraft, TaskSource } from "./types";
 
@@ -19,6 +20,7 @@ export function generateTasks(ctx: TaskContext): {
     ...contentTasks(ctx),
     ...onpageTasks(ctx),
     ...technicalTasks(ctx),
+    ...playbookTasks(ctx),
   ];
   // The audit also lists what the page read lists. Keep one of each key.
   const byKey = new Map<string, TaskDraft>();
@@ -27,7 +29,13 @@ export function generateTasks(ctx: TaskContext): {
     if (!seen || draft.priority > seen.priority) byKey.set(draft.key, draft);
   }
   const kept: TaskDraft[] = [];
-  for (const category of ["links", "content", "onpage", "technical"] as const) {
+  for (const category of [
+    "links",
+    "content",
+    "onpage",
+    "technical",
+    "local",
+  ] as const) {
     const mine = [...byKey.values()].filter((d) => d.category === category);
     mine.sort((a, b) => b.priority - a.priority);
     kept.push(...mine.slice(0, MAX_PER_CATEGORY));
