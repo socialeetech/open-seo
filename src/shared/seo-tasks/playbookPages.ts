@@ -7,7 +7,7 @@ import {
   viewsOf,
   type TaskContext,
 } from "./context";
-import { judge, kindOf, type Verdict } from "./quality";
+import { existingPageFor, judge, kindOf, type Verdict } from "./quality";
 import type { SitePage, TaskDraft } from "./types";
 import {
   QUESTION,
@@ -36,10 +36,7 @@ export function supportPageTasks(ctx: TaskContext): TaskDraft[] {
   ];
   const verdicts = judge(ctx, searches);
   for (const pillar of pillarsOf(ctx)) {
-    const words = distinctiveWords(
-      pillar.title,
-      topicWords(pillar.title).slice(0, 4),
-    );
+    const words = distinctiveWords(ctx, topicWords(pillar.title).slice(0, 4));
     // A pillar with nothing distinctive in its name ("Marketing services")
     // can't tell a supporting search from any other marketing search.
     if (words.length === 0) continue;
@@ -51,7 +48,8 @@ export function supportPageTasks(ctx: TaskContext): TaskDraft[] {
         INFO_QUERY.test(q) &&
         words.some((w) => q.includes(w)) &&
         !used.has(q) &&
-        !pages.some((p) => covers(p, topicWords(q)))
+        !pages.some((p) => covers(p, topicWords(q))) &&
+        !existingPageFor(ctx, q)
       );
     });
     const candidates = sort(matching, (a, b) => b.size - a.size);
@@ -252,5 +250,46 @@ export function schemaTasks(ctx: TaskContext): TaskDraft[] {
       });
     }
   }
-  return out;
+  return groupSchema(out);
+}
+
+const MAX_SCHEMA_SOLO = 5;
+
+/** The best few pages keep their own task. The rest of each kind become one
+ *  list, so a long site doesn't open thirty near-identical jobs. */
+function groupSchema(tasks: TaskDraft[]): TaskDraft[] {
+  if (tasks.length <= MAX_SCHEMA_SOLO) return tasks;
+  const ordered = sort(tasks, (a, b) => b.priority - a.priority);
+  const solo = ordered.slice(0, MAX_SCHEMA_SOLO);
+  const byKind = new Map<string, TaskDraft[]>();
+  for (const t of ordered.slice(MAX_SCHEMA_SOLO)) {
+    const kind = /^Add (.+?) schema/.exec(t.title)?.[1] ?? "structured data";
+    byKind.set(kind, [...(byKind.get(kind) ?? []), t]);
+  }
+  const groups = [...byKind].map(([kind, items]): TaskDraft => {
+    const slug = kind.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    return {
+      key: `onpage:schema:rest:${slug}`,
+      category: "onpage",
+      type: "page_schema",
+      source: "site",
+      title: `Add ${kind} schema to ${items.length} more ${items.length === 1 ? "page" : "pages"}`,
+      detail: items[0].detail,
+      steps: [
+        `Add ${kind} JSON-LD to each page below, filled with the real details. An SEO plugin's schema box works, or one template for the whole group.`,
+        "Only mark up what is visible on the page.",
+        ...items.slice(0, 15).map((t) => (t.url ? pathOf(t.url) : t.title)),
+        ...(items.length > 15 ? [`And ${items.length - 15} more.`] : []),
+        "Check one page of each kind in Google's Rich Results Test.",
+      ],
+      evidence: [`${items.length} pages are missing it.`],
+      expect:
+        "The pages should validate cleanly. Watch their views over the next month.",
+      url: null,
+      query: null,
+      priority: Math.max(...items.map((t) => t.priority)) - 4,
+      estClicks: null,
+    };
+  });
+  return [...solo, ...groups];
 }

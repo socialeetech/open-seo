@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { Opportunity } from "@/shared/seo-plan/types";
 import { buildContext, generateTasks } from "./index";
-import { clusterQueries, kindOf } from "./quality";
+import {
+  clusterQueries,
+  existingPageFor,
+  fitsBusiness,
+  kindOf,
+} from "./quality";
 import type { SiteInputs, SitePage } from "./types";
 
 const settings = { priorityTerms: [], ignoreTerms: [] };
@@ -168,6 +173,87 @@ describe("task quality", () => {
     expect(byUrl.get("https://x.com/glossary/roas/")).toContain("DefinedTerm");
     expect(byUrl.get("https://x.com/d2c-marketing-agency/")).toContain(
       "Service",
+    );
+  });
+
+  it("needs the search to match what the service pages sell, not one shared word", () => {
+    const ctx = buildContext({
+      rows: [],
+      opportunities: [],
+      conflicts: [],
+      decay: [],
+      demand: [],
+      settings,
+      site: {
+        siteUrl: "https://x.com/",
+        capped: false,
+        pages: SITE,
+        edges: [],
+        site: {
+          robotsFound: true,
+          crawlers: [],
+          sitemaps: [],
+          sitemapReachable: true,
+          indexnow: "found",
+        },
+      } satisfies SiteInputs,
+      audit: null,
+      hasGsc: true,
+    });
+    expect(fitsBusiness(ctx, "d2c marketing agency pricing")).toBe(true);
+    expect(fitsBusiness(ctx, "performance marketing for ecommerce")).toBe(true);
+    expect(fitsBusiness(ctx, "azure pricing calculator")).toBe(false);
+    expect(fitsBusiness(ctx, "ppf calculator")).toBe(false);
+    expect(fitsBusiness(ctx, "amazon customer care number")).toBe(false);
+    expect(existingPageFor(ctx, "what is meant by roas")).toBe(
+      "https://x.com/glossary/roas/",
+    );
+    expect(existingPageFor(ctx, "d2c packaging design")).toBeNull();
+  });
+
+  it("does not give a calculator a 'section' task for a service search", () => {
+    const drafts = run([]);
+    expect(
+      drafts.some((d) => d.type === "new_section" && d.url?.includes("calc")),
+    ).toBe(false);
+  });
+
+  it("groups missing-schema pages instead of one task each", () => {
+    const pages = Array.from({ length: 14 }, (_, i) =>
+      page(`https://x.com/service-${i}/`, {
+        title: `Service ${i} marketing`,
+        text: "marketing",
+        role: "standalone",
+      }),
+    );
+    const drafts = generateTasks(
+      buildContext({
+        rows: [],
+        opportunities: [],
+        conflicts: [],
+        decay: [],
+        demand: [],
+        settings,
+        site: {
+          siteUrl: "https://x.com/",
+          capped: false,
+          pages,
+          edges: [],
+          site: {
+            robotsFound: true,
+            crawlers: [],
+            sitemaps: [],
+            sitemapReachable: true,
+            indexnow: "found",
+          },
+        } satisfies SiteInputs,
+        audit: null,
+        hasGsc: false,
+      }),
+    ).drafts.filter((d) => d.type === "page_schema");
+    expect(drafts.length).toBeLessThanOrEqual(7);
+    expect(drafts.some((d) => d.key.startsWith("onpage:schema:rest:"))).toBe(
+      true,
     );
   });
 });

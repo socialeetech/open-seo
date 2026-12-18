@@ -2,7 +2,14 @@ import { findGaps, type GapFunnel } from "@/shared/content-gaps/contentGaps";
 import { pageKey } from "@/shared/page-key";
 import { expectedCtr } from "@/shared/seo-plan/ctr";
 import { pathOf, scoreFor, topicWords, type TaskContext } from "./context";
-import { clusterQueries, judge, worthWriting } from "./quality";
+import {
+  clusterQueries,
+  existingPageFor,
+  fitsBusiness,
+  judge,
+  kindOf,
+  worthWriting,
+} from "./quality";
 import type { TaskDraft } from "./types";
 
 const QUESTION =
@@ -71,6 +78,11 @@ const FUNNEL_NOTE: Record<GapFunnel, string> = {
   top: "Learning intent: people searching this are still finding out what it is.",
 };
 
+function sectionHome(ctx: TaskContext, url: string | undefined): boolean {
+  const page = ctx.site?.pages.find((p) => p.url === url);
+  return !!page && ["service", "article"].includes(kindOf(page));
+}
+
 function newPageTasks(ctx: TaskContext): TaskDraft[] {
   const pool: Candidate[] = [];
   const taken = new Set<string>();
@@ -84,6 +96,8 @@ function newPageTasks(ctx: TaskContext): TaskDraft[] {
     const verdict = verdicts.get(opp.query.toLowerCase());
     // Searches that have nothing to do with the business are not work.
     if (!worthWriting(verdict) || verdict?.coveredBy) continue;
+    if (!fitsBusiness(ctx, opp.query) || existingPageFor(ctx, opp.query))
+      continue;
     const funnel = verdict?.funnel ?? "top";
     pool.push({
       query: opp.query,
@@ -130,7 +144,9 @@ function newPageTasks(ctx: TaskContext): TaskDraft[] {
         gap.relevance !== "on_topic" ||
         gap.status === "covered" ||
         taken.has(gap.keyword.toLowerCase()) ||
-        !worthWriting(placeChecks.get(gap.keyword.toLowerCase()))
+        !worthWriting(placeChecks.get(gap.keyword.toLowerCase())) ||
+        !fitsBusiness(ctx, gap.keyword) ||
+        existingPageFor(ctx, gap.keyword)
       )
         continue;
       // Pages for people ready to hire come first, then people comparing.
@@ -143,7 +159,12 @@ function newPageTasks(ctx: TaskContext): TaskDraft[] {
         query: gap.keyword,
         size: gap.volume,
         source: "site",
-        type: gap.status === "gap" ? "new_page" : "new_section",
+        // A section only makes sense on a page that sells or explains the
+        // offer, not on a glossary entry or a calculator.
+        type:
+          gap.status === "gap" || !sectionHome(ctx, gap.page?.url)
+            ? "new_page"
+            : "new_section",
         priority: Math.round(base * 0.8),
         estClicks: Math.round(gap.volume * expectedCtr(8)),
         detail: gap.advice,
@@ -154,7 +175,10 @@ function newPageTasks(ctx: TaskContext): TaskDraft[] {
             ? "No page's title, address or headings mention it."
             : `Only mentioned in passing on ${gap.page ? pathOf(gap.page.url) : "one page"}.`,
         ],
-        url: gap.status === "weak" && gap.page ? gap.page.url : null,
+        url:
+          gap.status === "weak" && sectionHome(ctx, gap.page?.url)
+            ? (gap.page?.url ?? null)
+            : null,
         nearest: gap.page ? pathOf(gap.page.url) : null,
         funnel: gap.funnel,
       });

@@ -1,5 +1,6 @@
 import { sort } from "remeda";
 import {
+  decodeEntities,
   findGaps,
   tokens,
   type GapFunnel,
@@ -104,6 +105,117 @@ function settingsTerms(ctx: TaskContext): string[] {
  *  place the business never mentions. */
 export const worthWriting = (v: Verdict | undefined): boolean =>
   !!v && v.relevance === "on_topic" && !v.foreignPlace;
+
+/** Words that don't say what a search is about. */
+const FILLER = new Set([
+  "best",
+  "top",
+  "online",
+  "free",
+  "app",
+  "india",
+  "price",
+  "prices",
+  "pricing",
+  "cost",
+  "near",
+  "new",
+  "buy",
+  "get",
+  "login",
+]);
+
+type Vocabulary = { named: Set<string>; offer: Set<string> };
+
+const vocabularies = new WeakMap<TaskContext, Vocabulary>();
+
+/**
+ * What the business sells, read from the titles and headings of its service
+ * pages: every word they use, and the words (marketing, agency, SEO...) that
+ * name the offer itself. Tools and articles don't count, since a site full of
+ * calculators is not about every calculator.
+ */
+function vocabularyOf(ctx: TaskContext): Vocabulary {
+  const cached = vocabularies.get(ctx);
+  if (cached) return cached;
+  const named = new Set<string>();
+  const titleCounts = new Map<string, number>();
+  const services = (ctx.site?.pages ?? []).filter(
+    (p) => kindOf(p) === "service" && p.words >= 300,
+  );
+  for (const page of services) {
+    for (const w of tokens(
+      decodeEntities(`${page.title} ${page.headings.join(" ")}`),
+    ))
+      named.add(w);
+    for (const w of new Set(tokens(decodeEntities(page.title))))
+      titleCounts.set(w, (titleCounts.get(w) ?? 0) + 1);
+  }
+  for (const term of ctx.settings.priorityTerms)
+    for (const w of tokens(term)) named.add(w);
+  const offer = new Set(
+    [...titleCounts].flatMap(([w, n]) => (n >= 2 ? [w] : [])),
+  );
+  const result = { named, offer };
+  vocabularies.set(ctx, result);
+  return result;
+}
+
+/**
+ * Whether a search is one this business could be hired for. At least two of
+ * its meaningful words must come from what the service pages talk about, most
+ * of them, and one must name the offer. Without that a shared everyday word
+ * ("amazon", "calculator") is enough to look related, and it isn't.
+ */
+export function fitsBusiness(ctx: TaskContext, query: string): boolean {
+  const { named, offer } = vocabularyOf(ctx);
+  if (named.size === 0) return true;
+  const core = [...new Set(tokens(query))].filter(
+    (w) => !FILLER.has(w) && !/^\d+$/.test(w),
+  );
+  if (core.length === 0) return false;
+  const matched = core.filter((w) => named.has(w));
+  return (
+    matched.length >= Math.min(2, core.length) &&
+    matched.length / core.length >= 0.67 &&
+    core.some((w) => offer.has(w))
+  );
+}
+
+const DEFINITION_WORDS = new Set([
+  "meant",
+  "mean",
+  "meaning",
+  "definition",
+  "explained",
+  "explain",
+  "full",
+  "form",
+]);
+
+/**
+ * An article, glossary entry or page the site already has for a search: all
+ * its real words appear in the page's title or address. Such a search needs
+ * that page improved, not a new one.
+ */
+export function existingPageFor(
+  ctx: TaskContext,
+  query: string,
+): string | null {
+  const words = [...new Set(tokens(query))].filter(
+    (w) => !DEFINITION_WORDS.has(w),
+  );
+  if (words.length === 0 || !ctx.site) return null;
+  for (const page of ctx.site.pages) {
+    const head = new Set(
+      tokens(
+        `${decodeEntities(page.title)} ${new URL(page.url).pathname.replace(/[-_/]+/g, " ")}`,
+      ),
+    );
+    if (words.every((w) => head.has(w))) return page.url;
+  }
+  return null;
+}
 
 type Sized = { query: string; size: number };
 export type Cluster<T extends Sized> = { lead: T; variants: T[] };

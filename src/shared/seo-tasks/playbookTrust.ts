@@ -29,7 +29,7 @@ function clusterLinkTasks(ctx: TaskContext): TaskDraft[] {
     edges.has(`${pageKey(from)}>${pageKey(to)}`);
   const out: TaskDraft[] = [];
   for (const pillar of pillarsOf(ctx)) {
-    const words = distinctiveWords(pillar.title, topicWords(pillar.title));
+    const words = distinctiveWords(ctx, topicWords(pillar.title));
     if (words.length === 0) continue;
     const related = ctx.site.pages.filter((p) => {
       if (
@@ -43,6 +43,8 @@ function clusterLinkTasks(ctx: TaskContext): TaskDraft[] {
     const toPillar = related.filter((p) => !links(p.url, pillar.url));
     const fromPillar = related.filter((p) => !links(pillar.url, p.url));
     if (toPillar.length < 2 && fromPillar.length < 3) continue;
+    // A word nearly every page carries doesn't describe a cluster.
+    if (related.length > Math.max(40, ctx.site.pages.length * 0.4)) continue;
     const list = (pages: SitePage[]) =>
       pages
         .slice(0, LIST)

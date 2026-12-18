@@ -46,12 +46,10 @@ export function generateTasks(ctx: TaskContext): {
   }
   return {
     drafts: kept,
-    detectedKeys: [
-      ...new Set([
-        ...byKey.keys(),
-        ...[...byKey.values()].flatMap((d) => d.covers ?? []),
-      ]),
-    ],
+    // A group task lists the pages it covers, so a page's own older task is
+    // retired when the group takes it over. That keeps one page from piling
+    // up a new task each time its views nudge it in and out of the top five.
+    detectedKeys: [...byKey.keys()],
   };
 }
 
