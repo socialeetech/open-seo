@@ -240,7 +240,9 @@ function queryAlignment(ctx: TaskContext, pages: SitePage[]): TaskDraft[] {
   const out: TaskDraft[] = [];
   for (const p of pages) {
     const top = ctx.topQuery.get(pageKey(p.url) ?? "");
-    if (!top || top.impressions < 30) continue;
+    // A search the page barely ranks for isn't what it is about, so a title
+    // change toward it would be chasing noise.
+    if (!top || top.impressions < 30 || top.position > 40) continue;
     const words = topicWords(top.query);
     if (words.length === 0) continue;
     const head = `${titleOf(p)} ${p.headings.join(" ")}`.toLowerCase();

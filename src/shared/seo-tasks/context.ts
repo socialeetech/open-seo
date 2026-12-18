@@ -8,6 +8,7 @@ import type {
   PlanSettings,
   Row,
 } from "@/shared/seo-plan/types";
+import { decodeEntities } from "@/shared/content-gaps/contentGaps";
 import { pageKey } from "@/shared/page-key";
 import type { AuditInputs, SiteInputs } from "./types";
 
@@ -151,7 +152,9 @@ const STOP = new Set([
 ]);
 
 export function topicWords(text: string): string[] {
-  return wordsOf(text).filter((w) => w.length > 2 && !STOP.has(w));
+  return wordsOf(decodeEntities(text)).filter(
+    (w) => w.length > 2 && !STOP.has(w) && !/^\d+$/.test(w),
+  );
 }
 
 export { pathOf };
