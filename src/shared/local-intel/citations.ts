@@ -213,6 +213,52 @@ export function directoriesFor(businessType: string | null): Directory[] {
 
 const MAX_MISSING_TASKS = 6;
 
+/** How to get on Bing Places. It has no API, so this is done and marked by hand. */
+export const BING_PLACES_STEPS = [
+  "Open Bing Places for Business and sign in with a Microsoft, Google or Facebook account.",
+  "Choose to import from Google Business Profile, sign in with the Google account that manages the profile, and pick the location. Name, address, phone, hours, category and photos come across.",
+  "Check the imported name, address and phone against the Google profile, letter for letter. Add the website link.",
+  "Verify it. If the Google profile is already verified, Bing often accepts that. If not, it offers a phone call, text, email or postcard.",
+  "Come back to the Citations tab, mark Bing Places as claimed, and paste the listing link.",
+] as const;
+
+const BING = "bing";
+
+/** One job for Bing Places, kept apart from the general directory checks. */
+function bingTask(
+  scope: LocalScope,
+  truth: Nap,
+  saved: Citation | undefined,
+): TaskDraft | null {
+  if (saved?.status === "claimed") return null;
+  const listed = saved?.status === "listed";
+  return draftOf(scope, {
+    id: "citation:bing-places",
+    type: "local-citation",
+    source: "setup",
+    title: listed
+      ? "Claim and verify the Bing Places listing"
+      : "Put the business on Bing Places",
+    detail: listed
+      ? "A listing exists but isn't marked as claimed. An unclaimed listing can't be edited, and its details drift."
+      : "Bing Places feeds Bing, Copilot and other apps that use Bing's data. Importing from the Google profile takes about ten minutes.",
+    priority: saved?.status === "missing" ? 62 : 58,
+    steps: [
+      ...BING_PLACES_STEPS,
+      `Every detail should read exactly: ${truth.name}${truth.address ? `, ${truth.address}` : ""}${truth.phone ? `, ${truth.phone}` : ""}.`,
+    ],
+    evidence: [
+      saved?.status === "missing"
+        ? "Marked missing on Bing Places."
+        : listed
+          ? "Marked listed, not claimed."
+          : "Not checked yet.",
+    ],
+    expect:
+      "The listing is claimed and matches the Google profile, so Bing and Copilot show the right address and phone.",
+  });
+}
+
 export function citationTasks(input: {
   scope: LocalScope;
   truth: Nap;
@@ -229,11 +275,17 @@ export function citationTasks(input: {
   // Only directories someone has marked missing are certain. The rest are
   // "unknown": ask the team to check them rather than say they're absent.
   const confirmedMissing = missing.filter(
-    (d) => byDir.get(d.id)?.status === "missing",
+    (d) => d.id !== BING && byDir.get(d.id)?.status === "missing",
   );
   const unchecked = missing.filter(
-    (d) => !byDir.has(d.id) || byDir.get(d.id)?.status === "unknown",
+    (d) =>
+      d.id !== BING &&
+      (!byDir.has(d.id) || byDir.get(d.id)?.status === "unknown"),
   );
+  if (directoriesFor(input.businessType).some((d) => d.id === BING)) {
+    const bing = bingTask(scope, truth, byDir.get(BING));
+    if (bing) out.push(bing);
+  }
   for (const d of confirmedMissing.slice(0, MAX_MISSING_TASKS)) {
     out.push(
       draftOf(scope, {

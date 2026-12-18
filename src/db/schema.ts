@@ -146,6 +146,8 @@ export const {
   chatgptHubEntries,
   seoTaskSnapshots,
   seoTargets,
+  channelProfiles,
+  channelMetrics,
   reports,
   reportTemplates,
   audits,

@@ -110,9 +110,43 @@ describe("citationTasks", () => {
       truth,
       businessType: null,
       citations: directoriesFor(null).map((d) =>
-        citation(d.id, { phoneShown: "+91 98250 12345" }),
+        citation(d.id, { status: "claimed", phoneShown: "+91 98250 12345" }),
       ),
     });
     expect(clean).toEqual([]);
+  });
+
+  it("gives Bing Places its own task, import steps included, until it is claimed", () => {
+    const none = citationTasks({
+      scope,
+      truth,
+      businessType: null,
+      citations: [],
+    });
+    const task = none.find((t) => t.key === "local:t1:citation:bing-places");
+    expect(task?.title).toBe("Put the business on Bing Places");
+    expect(task?.steps.join(" ")).toContain(
+      "import from Google Business Profile",
+    );
+    // It isn't repeated in the general "check these directories" list.
+    expect(
+      none.find((t) => t.key === "local:t1:citation:check")?.evidence,
+    ).not.toContain("Bing Places");
+    const listed = citationTasks({
+      scope,
+      truth,
+      businessType: null,
+      citations: [citation("bing", { status: "listed" })],
+    });
+    expect(
+      listed.find((t) => t.key === "local:t1:citation:bing-places")?.title,
+    ).toBe("Claim and verify the Bing Places listing");
+    const done = citationTasks({
+      scope,
+      truth,
+      businessType: null,
+      citations: [citation("bing", { status: "claimed" })],
+    });
+    expect(done.some((t) => t.key.endsWith("bing-places"))).toBe(false);
   });
 });
