@@ -6,6 +6,9 @@ import {
   getSeoPlan,
   getLinkMap,
   getExperimentReadout,
+  getExperimentSegments,
+  getConversionOpportunities,
+  getHistoryStatus,
   getWordpressStatus,
   getKeyEventActivity,
   getPageInsights,
@@ -34,9 +37,32 @@ export const readoutQuery = (projectId: string, experimentId: string) =>
   queryOptions({
     queryKey: ["seoLab", "readout", projectId, experimentId],
     queryFn: () => getExperimentReadout({ data: { projectId, experimentId } }),
-    // Hits Search Console twice; fetched only when the person opens it.
+    // Reads stored history; fetched when the person opens it.
     staleTime: 5 * 60 * 1000,
     retry: false,
+  });
+
+export const segmentsQuery = (projectId: string, experimentId: string) =>
+  queryOptions({
+    queryKey: ["seoLab", "segments", projectId, experimentId],
+    queryFn: () => getExperimentSegments({ data: { projectId, experimentId } }),
+    staleTime: 10 * 60 * 1000,
+    retry: false,
+  });
+
+export const opportunitiesQuery = (projectId: string) =>
+  queryOptions({
+    queryKey: ["seoLab", "opportunities", projectId],
+    queryFn: () => getConversionOpportunities({ data: { projectId } }),
+    staleTime: 10 * 60 * 1000,
+    retry: false,
+  });
+
+export const historyStatusQuery = (projectId: string) =>
+  queryOptions({
+    queryKey: ["seoLab", "history", projectId],
+    queryFn: () => getHistoryStatus({ data: { projectId } }),
+    staleTime: 60 * 1000,
   });
 
 export const keyEventActivityQuery = (projectId: string) =>

@@ -16,6 +16,8 @@ export const EXPERIMENT_METRICS = [
   "clicks",
   "impressions",
   "position",
+  "conversion_rate",
+  "engagement_rate",
 ] as const;
 export type ExperimentMetric = (typeof EXPERIMENT_METRICS)[number];
 
@@ -59,9 +61,26 @@ export const createExperimentSchema = projectScoped.extend({
   metric: z.enum(EXPERIMENT_METRICS),
   windowDays: z.number().int().min(14).max(180),
   decisionRule: z.string().trim().min(3).max(1000),
+  // The smallest change worth acting on, set before the change ships: percent
+  // for clicks, impressions and rates, positions for position.
+  targetEffect: z.number().min(0.1).max(500).optional(),
+  // What one key event is worth, so a lift can be read in money.
+  valuePerConversion: z.number().min(0).max(1_000_000_000).optional(),
   testUrls: pageUrlsSchema.min(1),
   controlUrls: pageUrlsSchema,
 });
+
+export const suggestControlsSchema = projectScoped.extend({
+  testUrls: pageUrlsSchema.min(1),
+});
+
+export const opportunitiesSchema = projectScoped;
+
+export const experimentSegmentsSchema = projectScoped.extend({
+  experimentId: z.string().min(1),
+});
+
+export const historyStatusSchema = projectScoped;
 
 export const listExperimentsSchema = projectScoped;
 

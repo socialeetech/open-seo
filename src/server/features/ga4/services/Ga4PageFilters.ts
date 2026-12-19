@@ -39,3 +39,27 @@ export function isoFromGaDate(value: string | number | null): string | null {
     ? `${text.slice(0, 4)}-${text.slice(4, 6)}-${text.slice(6)}`
     : null;
 }
+
+/** Several pages at once, for a group of test pages. Every spelling of each
+ *  path and both hosts are accepted. */
+export function pagesFilter(pathField: string, urls: string[]) {
+  const paths = new Set<string>();
+  const hosts = new Set<string>();
+  for (const url of urls) {
+    const parsed = new URL(url);
+    const bare =
+      parsed.pathname.length > 1
+        ? parsed.pathname.replace(/\/+$/, "")
+        : parsed.pathname;
+    paths.add(parsed.pathname);
+    paths.add(bare);
+    paths.add(`${bare}/`);
+    const host = parsed.hostname.replace(/^www\./, "");
+    hosts.add(host);
+    hosts.add(`www.${host}`);
+  }
+  return allOf(
+    stringIn(pathField, [...paths]),
+    stringIn("hostName", [...hosts]),
+  );
+}

@@ -97,6 +97,8 @@ async function insertExperiment(input: {
   metric: ExperimentMetric;
   windowDays: number;
   decisionRule: string;
+  targetEffect?: number | null;
+  valuePerConversion?: number | null;
   testUrls: string[];
   controlUrls: string[];
   createdBy: Author;
@@ -124,6 +126,9 @@ async function updateExperiment(
     status?: ExperimentStatus;
     startDate?: string;
     result?: string;
+    baselineJson?: string;
+    readoutJson?: string;
+    readoutAt?: string;
   },
 ) {
   await db
@@ -137,7 +142,19 @@ async function updateExperiment(
     );
 }
 
+/** Running experiments across projects, oldest reading first, for the daily
+ *  refresh. */
+async function listRunning(limit: number) {
+  return db
+    .select()
+    .from(projectExperiments)
+    .where(eq(projectExperiments.status, "running"))
+    .orderBy(asc(projectExperiments.readoutAt))
+    .limit(limit);
+}
+
 export const SeoLabRepository = {
+  listRunning,
   listChanges,
   insertChange,
   deleteChange,

@@ -355,6 +355,17 @@ export default {
       } catch (err) {
         console.error("[cron] WordPress change sync failed:", err);
       }
+      // Daily: refresh the reading of running experiments so a finished
+      // window is waiting with a recommendation. Own installs only.
+      if (!isHostedAuthMode(authMode)) {
+        try {
+          const { SeoLabService } =
+            await import("@/server/features/seo-lab/services/SeoLabService");
+          await SeoLabService.refreshRunning();
+        } catch (err) {
+          console.error("[cron] Experiment refresh failed:", err);
+        }
+      }
       return;
     }
 
@@ -388,6 +399,17 @@ export default {
         await enqueueWeeklyReportWorkflow(env);
       }),
     ]);
+    // One stretch of Search Console / Analytics history per tick, on own
+    // installs. Its failures are logged inside and never fail the tick.
+    if (!isHostedAuthMode(getAuthMode(env.AUTH_MODE))) {
+      try {
+        const { HistoryService } =
+          await import("@/server/features/seo-lab/services/HistoryService");
+        await HistoryService.syncNext();
+      } catch (err) {
+        console.error("[cron] History sync failed:", err);
+      }
+    }
     for (const result of checks)
       if (result.status === "rejected") throw result.reason;
     if (watchdogError) throw watchdogError;

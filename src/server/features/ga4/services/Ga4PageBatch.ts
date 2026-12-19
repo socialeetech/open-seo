@@ -24,9 +24,11 @@ export type PageReportResult =
   | { ok: true; rows: Ga4Row[] }
   | { ok: false; message: string };
 
+/** `period` is a number of days ending today (in the property's time zone),
+ *  or an explicit start and end day. */
 export async function runPageReports(
   projectId: string,
-  days: number,
+  period: number | { start: string; end: string },
   specs: PageReportSpec[],
 ): Promise<{
   range: { start: string; end: string };
@@ -40,8 +42,14 @@ export async function runPageReports(
     );
   }
   const resolved = resolveGa4DateRange({}, connection.propertyTimeZone);
-  const end = resolved.resolvedDateRange.endDate;
-  const start = shiftGa4Date(end, -(days - 1));
+  const end =
+    typeof period === "number"
+      ? resolved.resolvedDateRange.endDate
+      : period.end;
+  const start =
+    typeof period === "number"
+      ? shiftGa4Date(end, -(period - 1))
+      : period.start;
   const client = createGa4DataClient({
     userId: connection.connectedByUserId,
     ga4AccountId: connection.ga4AccountId,

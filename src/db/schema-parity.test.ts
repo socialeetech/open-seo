@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import * as sqliteApp from "./app.schema";
 import * as sqliteProjectContext from "./project-context.schema";
 import * as sqliteSeoLab from "./seo-lab.schema";
+import * as sqliteSeoHistory from "./seo-history.schema";
 import * as sqliteReports from "./reports.schema";
 import * as sqliteReportTemplates from "./report-templates.schema";
 import * as sqliteAudit from "./audit.schema";
@@ -22,6 +23,7 @@ import * as sqliteLocalSeo from "./local-seo.schema";
 import * as pgApp from "./pg/app.schema";
 import * as pgProjectContext from "./pg/project-context.schema";
 import * as pgSeoLab from "./pg/seo-lab.schema";
+import * as pgSeoHistory from "./pg/seo-history.schema";
 import * as pgReports from "./pg/reports.schema";
 import * as pgReportTemplates from "./pg/report-templates.schema";
 import * as pgAudit from "./pg/audit.schema";
@@ -158,6 +160,7 @@ const sqliteAppTables = tablesFrom(
   sqliteApp,
   sqliteProjectContext,
   sqliteSeoLab,
+  sqliteSeoHistory,
   sqliteReports,
   sqliteReportTemplates,
   sqliteAudit,
@@ -173,6 +176,7 @@ const pgAppTables = tablesFrom(
   pgApp,
   pgProjectContext,
   pgSeoLab,
+  pgSeoHistory,
   pgReports,
   pgReportTemplates,
   pgAudit,

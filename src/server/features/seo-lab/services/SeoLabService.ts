@@ -1,14 +1,13 @@
 import { isUniqueViolation } from "@/db/isUniqueViolation";
-import { GSC_DATA_LAG_DAYS } from "@/server/features/gsc/searchAnalytics";
-import { GscService } from "@/server/features/gsc/services/GscService";
+import { Ga4ConnectionRepository } from "@/server/features/ga4/repositories/Ga4ConnectionRepository";
+import { GscConnectionRepository } from "@/server/features/gsc/repositories/GscConnectionRepository";
 import { SeoLabRepository } from "@/server/features/seo-lab/repositories/SeoLabRepository";
+import { freezeBaseline } from "@/server/features/seo-lab/services/ExperimentData";
 import {
-  groupChange,
-  resolveWindows,
-  shiftDay,
-  testMinusControl,
-  totalsForUrls,
-} from "@/server/features/seo-lab/services/experimentReadout";
+  runReadout,
+  summariseStored,
+} from "@/server/features/seo-lab/services/ExperimentReadoutService";
+import { baselineRange } from "@/shared/experiments/windows";
 import { AppError } from "@/server/lib/errors";
 import type { ChangeCategory, ExperimentMetric } from "@/types/schemas/seoLab";
 
@@ -43,10 +42,25 @@ async function createExperiment(input: {
   metric: ExperimentMetric;
   windowDays: number;
   decisionRule: string;
+  targetEffect?: number | null;
+  valuePerConversion?: number | null;
   testUrls: string[];
   controlUrls: string[];
   createdBy: Author;
 }) {
+  const needsAnalytics =
+    input.metric === "conversion_rate" || input.metric === "engagement_rate";
+  const connected = needsAnalytics
+    ? await Ga4ConnectionRepository.getByProjectId(input.projectId)
+    : await GscConnectionRepository.getByProjectId(input.projectId);
+  if (!connected) {
+    throw new AppError(
+      "VALIDATION_ERROR",
+      needsAnalytics
+        ? "Connect Google Analytics first: conversion and engagement need it."
+        : "Connect Search Console first: this metric needs it.",
+    );
+  }
   try {
     return { id: await SeoLabRepository.insertExperiment(input) };
   } catch (error) {
@@ -87,10 +101,23 @@ async function startExperiment(
       "Start the clock on the day the change actually went live, not in the future.",
     );
   }
+  // Freeze the starting line now: the numbers and page state before the
+  // change, so later restatements by Google can't move it.
+  const baseline = await freezeBaseline({
+    projectId,
+    before: baselineRange(startDate, experiment.windowDays),
+    windowDays: experiment.windowDays,
+    testUrls: experiment.testUrls,
+    controlUrls: experiment.controlUrls,
+  });
   await SeoLabRepository.updateExperiment(projectId, experimentId, {
     status: "running",
     startDate,
+    baselineJson: JSON.stringify(baseline),
   });
+  return {
+    frozen: { gsc: baseline.covered.gsc, ga4: baseline.covered.ga4 },
+  };
 }
 
 async function concludeExperiment(
@@ -108,74 +135,59 @@ async function concludeExperiment(
   });
 }
 
-/** Test vs control numbers for the same-length windows before and after the
- *  start date, plus any logged changes that landed inside the span (the usual
- *  reason a result can't be trusted). */
+/** Read an experiment now and keep the reading, so the list shows where each
+ *  one stands without recomputing. */
 async function getReadout(projectId: string, experimentId: string) {
   const experiment = await requireExperiment(projectId, experimentId);
-  if (!experiment.startDate) {
-    throw new AppError(
-      "VALIDATION_ERROR",
-      "Start the experiment first: the readout needs the day the change went live.",
-    );
+  const payload = await runReadout(experiment);
+  if (payload.ready) {
+    await SeoLabRepository.updateExperiment(projectId, experimentId, {
+      readoutJson: JSON.stringify(payload),
+      readoutAt: payload.takenAt,
+    });
   }
-  const lastDataDay = shiftDay(today(), -GSC_DATA_LAG_DAYS);
-  const windows = resolveWindows({
-    startDate: experiment.startDate,
-    windowDays: experiment.windowDays,
-    lastDataDay,
-  });
-  if (!windows) {
-    return { experiment, ready: false as const, windows: null };
+  return payload;
+}
+
+async function listExperiments(projectId: string) {
+  const all = await SeoLabRepository.listExperiments(projectId);
+  return all.map(({ baselineJson, readoutJson, ...experiment }) => ({
+    ...experiment,
+    frozenOn: baselineJson ? experiment.startDate : null,
+    reading: summariseStored(readoutJson),
+  }));
+}
+
+/** From the daily scheduler: refresh the reading of running experiments so a
+ *  finished window is waiting with a recommendation. A few per run. */
+async function refreshRunning(limit = 3) {
+  const running = await SeoLabRepository.listRunning(limit);
+  for (const row of running) {
+    try {
+      const experiment = await SeoLabRepository.getExperiment(
+        row.projectId,
+        row.id,
+      );
+      if (!experiment) continue;
+      const payload = await runReadout(experiment);
+      if (payload.ready) {
+        await SeoLabRepository.updateExperiment(row.projectId, row.id, {
+          readoutJson: JSON.stringify(payload),
+          readoutAt: payload.takenAt,
+        });
+      }
+    } catch (error) {
+      console.error("[cron] Experiment refresh failed:", row.id, error);
+    }
   }
-  const [pre, post] = await Promise.all(
-    [windows.pre, windows.post].map((range) =>
-      GscService.getPerformance({
-        projectId,
-        dimensions: ["page"],
-        startDate: range.startDate,
-        endDate: range.endDate,
-        rowLimit: 25_000,
-        dataState: "final",
-      }),
-    ),
-  );
-  const test = groupChange(
-    totalsForUrls(pre.rows, experiment.testUrls),
-    totalsForUrls(post.rows, experiment.testUrls),
-  );
-  const control =
-    experiment.controlUrls.length > 0
-      ? groupChange(
-          totalsForUrls(pre.rows, experiment.controlUrls),
-          totalsForUrls(post.rows, experiment.controlUrls),
-        )
-      : null;
-  const changes = await SeoLabRepository.listChanges(projectId);
-  const touched = new Set([...experiment.testUrls, ...experiment.controlUrls]);
-  const overlappingChanges = changes.filter(
-    (change) =>
-      change.changeDate >= windows.pre.startDate &&
-      change.changeDate <= windows.post.endDate &&
-      (change.url === null || touched.has(change.url)),
-  );
-  return {
-    experiment,
-    ready: true as const,
-    complete: windows.complete,
-    windows,
-    test,
-    control,
-    testMinusControl: testMinusControl(experiment.metric, test, control),
-    overlappingChanges,
-  };
 }
 
 export const SeoLabService = {
   listChanges: SeoLabRepository.listChanges,
   addChange,
   deleteChange: SeoLabRepository.deleteChange,
-  listExperiments: SeoLabRepository.listExperiments,
+  listExperiments,
+  refreshRunning,
   createExperiment,
   startExperiment,
   concludeExperiment,
