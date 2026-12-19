@@ -11,7 +11,8 @@ import {
 } from "@/client/components/optic";
 import { getStandardErrorMessage } from "@/client/lib/error-messages";
 import type { getPageInsights } from "@/serverFunctions/seoLab";
-import { FLAG_LABELS, formatSeconds, isFlagKey } from "./pageLabels";
+import { FLAG_LABELS, isFlagKey } from "./pageLabels";
+import { PageDeepDive } from "./PageDeepDive";
 import { pageDetailQuery } from "./seoLabQueries";
 
 type Detail = Awaited<ReturnType<typeof getPageInsights>>;
@@ -72,9 +73,10 @@ export function PageDetail({
                 </SectionMessage>
               </Panel>
             ) : null}
-            <TagsPanel page={page} />
+            <PageDeepDive projectId={projectId} url={url} page={page} />
             <KeywordsPanel page={page} />
-            <AnalyticsPanel page={page} />
+            <TagsPanel page={page} />
+            <AiPanel page={page} />
             <ChangesPanel page={page} />
             <OutlinePanel page={page} />
           </>
@@ -229,31 +231,11 @@ function KeywordsPanel({ page }: { page: Detail }) {
   );
 }
 
-function AnalyticsPanel({ page }: { page: Detail }) {
-  const { status, totals } = page.ga;
+function AiPanel({ page }: { page: Detail }) {
+  if (page.aiReferrals.status.state !== "ok") return null;
   return (
-    <Panel labelledBy="page-ga">
-      <PanelHead id="page-ga" title="Visits and time on page" />
-      <SourceGap
-        status={status}
-        name="Google Analytics"
-        what="Views and time on page"
-      />
-      {status.state === "ok" && totals === null ? (
-        <p className="o-hint">
-          GA4 has no visits to this page in its default window.
-        </p>
-      ) : null}
-      {totals ? (
-        <dl className="divide-y divide-[var(--o-line)]">
-          <Row label="Views">{fmtInt(totals.views)}</Row>
-          <Row label="Active users">{fmtInt(totals.activeUsers)}</Row>
-          <Row label="Average time on page">
-            {formatSeconds(totals.avgEngagementSeconds)}
-          </Row>
-          <Row label="Key events">{fmtInt(totals.keyEvents)}</Row>
-        </dl>
-      ) : null}
+    <Panel labelledBy="page-ai">
+      <PanelHead id="page-ai" title="Visits from AI assistants" />
       <AiReferralRows page={page} />
     </Panel>
   );

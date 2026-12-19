@@ -1,9 +1,13 @@
 import { createPortal } from "react-dom";
 import { cssVars } from "@/client/components/optic";
 import { formatDay } from "./chartMath";
-import type { Metric, MetricKey } from "./metrics";
+import type { ChartKey, Metric } from "./metrics";
 
-export type Day = { date: string } & Record<MetricKey, number | null>;
+export type Day = { date: string } & Partial<Record<ChartKey, number | null>>;
+
+/** Something that happened on a day, drawn as a marker on the chart: a page
+ *  edit, a site-wide change. */
+export type ChartNote = { date: string; label: string; scope: "page" | "site" };
 
 /**
  * The chart's glass tooltip: the day, and each shown metric for it, with the
@@ -15,12 +19,14 @@ export function ChartTip({
   prevDay,
   metrics,
   compare,
+  notes = [],
 }: {
   at: { x: number; y: number } | null;
   day: Day | undefined;
   prevDay: Day | undefined;
-  metrics: Metric[];
+  metrics: Metric<ChartKey>[];
   compare: boolean;
+  notes?: ChartNote[];
 }) {
   if (typeof document === "undefined") return null;
   return createPortal(
@@ -63,6 +69,12 @@ export function ChartTip({
               </div>
             );
           })}
+          {notes.map((note, index) => (
+            <div key={`${note.date}-${index}`} className="sp-tip-note">
+              <i className="sp-note-mark" data-scope={note.scope} />
+              <span>{note.label}</span>
+            </div>
+          ))}
         </>
       ) : null}
     </div>,

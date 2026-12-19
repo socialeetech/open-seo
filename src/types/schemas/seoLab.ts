@@ -96,6 +96,10 @@ export const pageInsightsSchema = projectScoped.extend({
   url: z.string().trim().url().max(2000),
 });
 
+export const pageDeepDiveSchema = pageInsightsSchema.extend({
+  days: z.union([z.literal(28), z.literal(90)]),
+});
+
 const planTerm = z.string().trim().toLowerCase().min(1).max(60);
 
 export const seoPlanSettingsSchema = projectScoped.extend({

@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { Ga4KeyEventActivityService } from "@/server/features/seo-lab/services/Ga4KeyEventActivityService";
+import { PageDeepDiveService } from "@/server/features/seo-lab/services/PageDeepDiveService";
 import { PageInsightsService } from "@/server/features/seo-lab/services/PageInsightsService";
 import { SiteScanService } from "@/server/features/seo-lab/services/SiteScanService";
 import { EditImpactService } from "@/server/features/seo-lab/services/EditImpactService";
@@ -20,6 +21,7 @@ import {
   listChangesSchema,
   listPageInsightsSchema,
   listExperimentsSchema,
+  pageDeepDiveSchema,
   pageInsightsSchema,
   seoPlanSettingsSchema,
   startExperimentSchema,
@@ -156,6 +158,20 @@ export const getPageInsights = createServerFn({ method: "POST" })
   .validator(pageInsightsSchema)
   .handler(async ({ data, context }) =>
     PageInsightsService.getPage(context.projectId, data.url),
+  );
+
+export const getPageTraffic = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(pageDeepDiveSchema)
+  .handler(async ({ data, context }) =>
+    PageDeepDiveService.getTraffic(context.projectId, data.url, data.days),
+  );
+
+export const getPageJourney = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(pageDeepDiveSchema)
+  .handler(async ({ data, context }) =>
+    PageDeepDiveService.getJourney(context.projectId, data.url, data.days),
   );
 
 export const getEditImpact = createServerFn({ method: "POST" })

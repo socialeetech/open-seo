@@ -10,8 +10,12 @@ export type MetricKey = "clicks" | "impressions" | "ctr" | "position";
 
 export type Totals = Record<MetricKey, number>;
 
-export type Metric = {
-  key: MetricKey;
+/** Lines the chart can draw: Search Console's four, plus the page view's
+ *  Analytics series. */
+export type ChartKey = MetricKey | "views" | "landings";
+
+export type Metric<K extends ChartKey = MetricKey> = {
+  key: K;
   label: string;
   /** For tight places: the chart's tooltip. */
   short: string;
