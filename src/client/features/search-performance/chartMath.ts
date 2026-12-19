@@ -1,4 +1,4 @@
-import type { MetricKey } from "./metrics";
+import type { ChartKey } from "./metrics";
 
 /* Dates, scales and paths for the performance chart. */
 
@@ -33,7 +33,7 @@ export type Scale = {
 };
 
 /** Counts and CTR start at 0; position runs from its best rank down. */
-export function scaleFor(key: MetricKey, values: number[]): Scale {
+export function scaleFor(key: ChartKey, values: number[]): Scale {
   if (key === "position") {
     const best = Math.max(1, Math.floor(Math.min(...values, 99)));
     const worst = Math.max(best + 3, Math.ceil(Math.max(...values)));

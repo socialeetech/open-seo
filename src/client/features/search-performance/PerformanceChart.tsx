@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { cssVars } from "@/client/components/optic";
-import { ChartTip, type Day } from "./ChartTip";
+import { groupNotes, NoteMarkers } from "./ChartNotes";
+import { ChartTip, type ChartNote, type Day } from "./ChartTip";
 import {
   areaPath,
   formatDay,
@@ -9,7 +10,7 @@ import {
   scaleFor,
   type Scale,
 } from "./chartMath";
-import { METRICS, type MetricKey } from "./metrics";
+import { METRICS, type ChartKey, type Metric } from "./metrics";
 
 const PAD_TOP = 10;
 /** A 1px line centred on a pixel, so it draws sharp. */
@@ -30,13 +31,19 @@ export function PerformanceChart({
   compare,
   label,
   height = 220,
+  catalog = METRICS,
+  notes = [],
 }: {
   trend: Day[];
   prevTrend: Day[];
-  metrics: MetricKey[];
+  metrics: ChartKey[];
   compare: boolean;
   label: string;
   height?: number;
+  /** The lines that may be drawn. Search Console's four by default. */
+  catalog?: Metric<ChartKey>[];
+  /** Dated events drawn as markers, such as page edits. */
+  notes?: ChartNote[];
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -54,7 +61,7 @@ export function PerformanceChart({
     return () => resize.disconnect();
   }, []);
 
-  const shown = METRICS.filter((metric) => metrics.includes(metric.key));
+  const shown = catalog.filter((metric) => metrics.includes(metric.key));
   const single = shown.length === 1 ? shown[0] : null;
   const left = single ? AXIS_W : 0;
   const plotW = Math.max(1, width - left);
@@ -65,7 +72,7 @@ export function PerformanceChart({
 
   // SVG url() references need a plain id.
   const gradientId = `sp-area-${useId().replace(/[^\w-]/g, "")}`;
-  const scales = new Map<MetricKey, Scale>();
+  const scales = new Map<ChartKey, Scale>();
   for (const metric of shown) {
     const values = [
       ...trend.map((day) => day[metric.key]),
@@ -74,13 +81,13 @@ export function PerformanceChart({
     scales.set(metric.key, scaleFor(metric.key, values.length ? values : [0]));
   }
 
-  const y = (key: MetricKey, value: number) => {
+  const y = (key: ChartKey, value: number) => {
     const scale = scales.get(key);
     if (!scale) return PAD_TOP + plotH;
     const t = (value - scale.lo) / (scale.hi - scale.lo || 1);
     return PAD_TOP + (scale.invert ? t : 1 - t) * plotH;
   };
-  const points = (days: Day[], key: MetricKey) =>
+  const points = (days: Day[], key: ChartKey) =>
     days.slice(0, n).map((day, index) => {
       const value = day[key];
       return value == null ? null : { x: x(index), y: y(key, value) };
@@ -127,14 +134,16 @@ export function PerformanceChart({
     setTipAt(null);
   };
 
+  const marked = groupNotes(trend, notes);
   const day = active >= 0 ? trend[active] : undefined;
+  const activeNotes = active >= 0 ? (marked.get(active) ?? []) : [];
   const prevDay = active >= 0 ? prevTrend[active] : undefined;
   const first = trend[0]?.date;
   const last = trend.at(-1)?.date;
 
   // What the tooltip shows, for screen readers stepping with the arrow keys.
   const spoken = day
-    ? `${formatDay(day.date, true)}: ${shown
+    ? `${formatDay(day.date, true)}${activeNotes.length > 0 ? `, ${activeNotes.map((note) => note.label).join("; ")}` : ""}: ${shown
         .map((metric) => {
           const value = day[metric.key];
           const prevValue = prevDay?.[metric.key];
@@ -248,6 +257,7 @@ export function PerformanceChart({
                 fill={`url(#${gradientId})`}
               />
             ) : null}
+            <NoteMarkers marked={marked} x={x} top={PAD_TOP} bottom={bottom} />
             {compare
               ? shown.map((metric) => (
                   <path
@@ -329,6 +339,7 @@ export function PerformanceChart({
           prevDay={prevDay}
           metrics={shown}
           compare={compare}
+          notes={activeNotes}
         />
       </div>
       <span className="o-sr" aria-live="polite">

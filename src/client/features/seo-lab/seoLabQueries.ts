@@ -9,6 +9,8 @@ import {
   getWordpressStatus,
   getKeyEventActivity,
   getPageInsights,
+  getPageJourney,
+  getPageTraffic,
   listPageInsights,
   listChanges,
   listExperiments,
@@ -64,6 +66,30 @@ export const pageDetailQuery = (projectId: string, url: string) =>
   queryOptions({
     queryKey: ["seoLab", "page", projectId, url],
     queryFn: () => getPageInsights({ data: { projectId, url } }),
+    staleTime: 10 * 60 * 1000,
+    retry: false,
+  });
+
+export const pageTrafficQuery = (
+  projectId: string,
+  url: string,
+  days: 28 | 90,
+) =>
+  queryOptions({
+    queryKey: ["seoLab", "pageTraffic", projectId, url, days],
+    queryFn: () => getPageTraffic({ data: { projectId, url, days } }),
+    staleTime: 10 * 60 * 1000,
+    retry: false,
+  });
+
+export const pageJourneyQuery = (
+  projectId: string,
+  url: string,
+  days: 28 | 90,
+) =>
+  queryOptions({
+    queryKey: ["seoLab", "pageJourney", projectId, url, days],
+    queryFn: () => getPageJourney({ data: { projectId, url, days } }),
     staleTime: 10 * 60 * 1000,
     retry: false,
   });
