@@ -4,6 +4,7 @@ export type Ga4Channel = "organic_search" | "all";
 export type Ga4ReportKind =
   | "landing_pages"
   | "page_performance"
+  | "page_scroll"
   | "key_events"
   | "traffic_acquisition"
   | "ecommerce_performance"
@@ -50,6 +51,13 @@ const REPORT_DEFINITIONS = {
       "keyEvents",
     ],
     orderMetric: "screenPageViews",
+  },
+  // How many times visitors scrolled 90% of each page (GA4's own "scroll"
+  // event). Divide by page views for the share who reach the bottom.
+  page_scroll: {
+    dimensions: ["hostName", "pagePath"],
+    metrics: ["eventCount"],
+    orderMetric: "eventCount",
   },
   key_events: {
     dimensions: ["eventName"],
@@ -189,6 +197,14 @@ function reportFilter(input: Ga4ReportRequestInput): unknown {
       },
     };
   }
+  if (input.kind === "page_scroll") {
+    return {
+      filter: {
+        fieldName: "eventName",
+        stringFilter: { matchType: "EXACT", value: "scroll" },
+      },
+    };
+  }
   if (input.kind === "site_search") {
     return {
       andGroup: {
@@ -252,6 +268,7 @@ function effectiveBreakdown(input: Ga4ReportRequestInput): string {
   if (input.kind === "page_performance") {
     return input.includeDate ? "page_and_date" : "page";
   }
+  if (input.kind === "page_scroll") return "page";
   if (input.kind === "key_events") return input.breakdown ?? "event";
   if (input.kind === "traffic_acquisition") {
     return input.acquisitionBreakdown ?? "channel_group";

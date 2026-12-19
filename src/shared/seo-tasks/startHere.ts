@@ -25,6 +25,7 @@ const BIG = new Set([
   "author_byline",
   "about_page",
   "conversion_leak",
+  "page_revamp",
   "page_speed_fix",
 ]);
 

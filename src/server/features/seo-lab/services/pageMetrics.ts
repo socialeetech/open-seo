@@ -53,6 +53,55 @@ export function groupGaPages(rows: GaRow[]): Map<string, GaPageTotals> {
   );
 }
 
+export type LandingEngagement = { sessions: number; engagementRate: number };
+
+/** Share of search visits that stayed or did something, per landing page. */
+export function groupLandingEngagement(
+  rows: GaRow[],
+): Map<string, LandingEngagement> {
+  const sums = new Map<string, { sessions: number; engaged: number }>();
+  for (const row of rows) {
+    const key =
+      typeof row.landingPage === "string" && typeof row.hostName === "string"
+        ? pageKey(row.landingPage, row.hostName)
+        : null;
+    if (key === null) continue;
+    const sum = sums.get(key) ?? { sessions: 0, engaged: 0 };
+    sum.sessions += Number(row.sessions ?? 0);
+    sum.engaged += Number(row.engagedSessions ?? 0);
+    sums.set(key, sum);
+  }
+  return new Map(
+    [...sums].flatMap(([key, sum]) =>
+      sum.sessions > 0
+        ? [
+            [
+              key,
+              {
+                sessions: sum.sessions,
+                engagementRate: sum.engaged / sum.sessions,
+              },
+            ] as const,
+          ]
+        : [],
+    ),
+  );
+}
+
+/** How many times each page was scrolled to 90%. */
+export function groupScrolls(rows: GaRow[]): Map<string, number> {
+  const sums = new Map<string, number>();
+  for (const row of rows) {
+    const key =
+      typeof row.pagePath === "string" && typeof row.hostName === "string"
+        ? pageKey(row.pagePath, row.hostName)
+        : null;
+    if (key === null) continue;
+    sums.set(key, (sums.get(key) ?? 0) + Number(row.eventCount ?? 0));
+  }
+  return sums;
+}
+
 const AI_SOURCE_NAMES: [RegExp, string][] = [
   [/chatgpt|openai/i, "ChatGPT"],
   [/perplexity/i, "Perplexity"],

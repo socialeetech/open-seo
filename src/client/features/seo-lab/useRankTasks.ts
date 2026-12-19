@@ -82,7 +82,14 @@ export function useRankTasks(projectId: string, analysis: Analysis) {
       engagement: new Map(
         inputs.data.engagement.map((e) => [
           e.key,
-          { views: e.views, avgSeconds: e.avgSeconds, keyEvents: e.keyEvents },
+          {
+            views: e.views,
+            avgSeconds: e.avgSeconds,
+            keyEvents: e.keyEvents,
+            sessions: e.sessions,
+            engagementRate: e.engagementRate,
+            scrollRate: e.scrollRate,
+          },
         ]),
       ),
       competitorTitles: inputs.data.competitorTitles,
