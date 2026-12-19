@@ -9,24 +9,14 @@ import {
   SectionMessage,
 } from "@/client/components/optic";
 import { getStandardErrorMessage } from "@/client/lib/error-messages";
-import {
-  concludeExperiment,
-  createExperiment,
-  startExperiment,
-} from "@/serverFunctions/seoLab";
-import {
-  EXPERIMENT_METRICS,
-  type ExperimentMetric,
-} from "@/types/schemas/seoLab";
-import { experimentsQuery } from "./seoLabQueries";
+import { concludeExperiment, startExperiment } from "@/serverFunctions/seoLab";
+import { METRIC_LABELS } from "@/shared/experiments/verdict";
+import { ExperimentOpportunities } from "./ExperimentOpportunities";
 import { Readout } from "./ExperimentReadout";
+import { NewExperimentForm } from "./NewExperimentForm";
+import { experimentsQuery, historyStatusQuery } from "./seoLabQueries";
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
-const urlLines = (text: string) =>
-  text
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean);
 
 type Experiment = NonNullable<
   ReturnType<typeof useExperimentList>["data"]
@@ -36,10 +26,49 @@ function useExperimentList(projectId: string) {
   return useQuery(experimentsQuery(projectId));
 }
 
+const TONE: Record<string, string> = {
+  good: "var(--o-good)",
+  bad: "var(--o-bad)",
+  neutral: "var(--o-ink-2)",
+};
+
+function nextCodeFor(list: Experiment[] | undefined): string {
+  const used = new Set((list ?? []).map((e) => e.code.toUpperCase()));
+  for (let n = 1; n < 1000; n += 1) {
+    if (!used.has(`E${n}`)) return `E${n}`;
+  }
+  return "E";
+}
+
+function describe(
+  name: string,
+  s: { oldestDay: string | null; newestDay: string | null },
+) {
+  return s.oldestDay && s.newestDay
+    ? `${name} ${s.oldestDay} to ${s.newestDay}`
+    : `${name} not stored yet`;
+}
+
+function HistoryLine({ projectId }: { projectId: string }) {
+  const history = useQuery(historyStatusQuery(projectId));
+  if (!history.data) return null;
+  const error = history.data.gsc.lastError ?? history.data.ga4.lastError;
+  return (
+    <p className="text-[12px] text-[var(--o-ink-3)]">
+      Stored history: {describe("Search Console", history.data.gsc)};{" "}
+      {describe("Analytics", history.data.ga4)}. It fills a stretch every few
+      minutes and keeps growing each day.
+      {error ? ` Last problem: ${error}` : ""}
+    </p>
+  );
+}
+
 export function ExperimentsPanel({ projectId }: { projectId: string }) {
   const queryClient = useQueryClient();
   const experiments = useExperimentList(projectId);
   const [open, setOpen] = useState(false);
+  const [showIdeas, setShowIdeas] = useState(false);
+  const [prefill, setPrefill] = useState("");
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["seoLab"] });
   const onError = (error: unknown) =>
     toast.error(getStandardErrorMessage(error));
@@ -51,19 +80,46 @@ export function ExperimentsPanel({ projectId }: { projectId: string }) {
         title="Experiments"
         count={experiments.data?.length}
         actions={
-          <Btn variant="secondary" onClick={() => setOpen((v) => !v)}>
-            {open ? "Close" : "New experiment"}
-          </Btn>
+          <>
+            <Btn variant="secondary" onClick={() => setShowIdeas((v) => !v)}>
+              {showIdeas ? "Hide ideas" : "Find pages worth testing"}
+            </Btn>
+            <Btn
+              variant="secondary"
+              onClick={() => {
+                setPrefill("");
+                setOpen((v) => !v);
+              }}
+            >
+              {open ? "Close" : "New experiment"}
+            </Btn>
+          </>
         }
       />
       <p className="o-hint">
-        Decide the pages, the control pages, the metric and the rule before the
-        change ships. The readout shows test against control; you apply the
-        rule.
+        Decide the pages, the control pages, the metric, the smallest change
+        worth acting on and the rule before the change ships. The tool freezes
+        the starting numbers, reads test against control, checks the result
+        against the normal swing, and tells you what to do.
       </p>
+      <HistoryLine projectId={projectId} />
+      {showIdeas ? (
+        <div className="mt-3">
+          <ExperimentOpportunities
+            projectId={projectId}
+            onTest={(url) => {
+              setPrefill(url);
+              setOpen(true);
+            }}
+          />
+        </div>
+      ) : null}
       {open ? (
         <NewExperimentForm
+          key={prefill}
           projectId={projectId}
+          nextCode={nextCodeFor(experiments.data)}
+          initialTest={prefill}
           onDone={async () => {
             setOpen(false);
             await refresh();
@@ -73,8 +129,8 @@ export function ExperimentsPanel({ projectId }: { projectId: string }) {
       ) : null}
       {experiments.data && experiments.data.length === 0 && !open ? (
         <SectionMessage icon={FlaskIcon} title="No experiments yet" divider>
-          Pick two similar pages, change one, leave the other alone, and wait at
-          least 28 days.
+          Pick the page you want to improve, let the tool suggest similar pages
+          to leave alone as a control, change one thing, and give it four weeks.
         </SectionMessage>
       ) : null}
       <div className="mt-4 grid gap-4">
@@ -89,149 +145,6 @@ export function ExperimentsPanel({ projectId }: { projectId: string }) {
         ))}
       </div>
     </Panel>
-  );
-}
-
-function NewExperimentForm({
-  projectId,
-  onDone,
-  onError,
-}: {
-  projectId: string;
-  onDone: () => Promise<void>;
-  onError: (error: unknown) => void;
-}) {
-  const [code, setCode] = useState("");
-  const [hypothesis, setHypothesis] = useState("");
-  const [change, setChange] = useState("");
-  const [metric, setMetric] = useState<ExperimentMetric>("clicks");
-  const [windowDays, setWindowDays] = useState(56);
-  const [decisionRule, setDecisionRule] = useState("");
-  const [testUrls, setTestUrls] = useState("");
-  const [controlUrls, setControlUrls] = useState("");
-  const create = useMutation({
-    mutationFn: () =>
-      createExperiment({
-        data: {
-          projectId,
-          code,
-          hypothesis,
-          change,
-          metric,
-          windowDays,
-          decisionRule,
-          testUrls: urlLines(testUrls),
-          controlUrls: urlLines(controlUrls),
-        },
-      }),
-    onSuccess: onDone,
-    onError,
-  });
-  return (
-    <form
-      className="mt-3 grid gap-3 sm:grid-cols-2"
-      onSubmit={(event) => {
-        event.preventDefault();
-        create.mutate();
-      }}
-    >
-      <label className="grid gap-1 text-[12px]">
-        Code
-        <input
-          className="o-input"
-          value={code}
-          maxLength={20}
-          placeholder="E1"
-          onChange={(e) => setCode(e.target.value)}
-          required
-        />
-      </label>
-      <label className="grid gap-1 text-[12px]">
-        Metric
-        <select
-          className="o-input"
-          value={metric}
-          onChange={(e) =>
-            setMetric(
-              EXPERIMENT_METRICS.find((m) => m === e.target.value) ?? "clicks",
-            )
-          }
-        >
-          {EXPERIMENT_METRICS.map((m) => (
-            <option key={m} value={m}>
-              {m}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="grid gap-1 text-[12px] sm:col-span-2">
-        Hypothesis
-        <input
-          className="o-input"
-          value={hypothesis}
-          maxLength={1000}
-          onChange={(e) => setHypothesis(e.target.value)}
-          required
-        />
-      </label>
-      <label className="grid gap-1 text-[12px] sm:col-span-2">
-        The change
-        <input
-          className="o-input"
-          value={change}
-          maxLength={2000}
-          onChange={(e) => setChange(e.target.value)}
-          required
-        />
-      </label>
-      <label className="grid gap-1 text-[12px]">
-        Test pages (one per line)
-        <textarea
-          className="o-input"
-          rows={3}
-          value={testUrls}
-          onChange={(e) => setTestUrls(e.target.value)}
-          required
-        />
-      </label>
-      <label className="grid gap-1 text-[12px]">
-        Control pages (one per line, left alone)
-        <textarea
-          className="o-input"
-          rows={3}
-          value={controlUrls}
-          onChange={(e) => setControlUrls(e.target.value)}
-        />
-      </label>
-      <label className="grid gap-1 text-[12px]">
-        Days to run (14 to 180)
-        <input
-          className="o-input"
-          type="number"
-          min={14}
-          max={180}
-          value={windowDays}
-          onChange={(e) => setWindowDays(Number(e.target.value))}
-          required
-        />
-      </label>
-      <label className="grid gap-1 text-[12px]">
-        Decision rule
-        <input
-          className="o-input"
-          value={decisionRule}
-          maxLength={1000}
-          placeholder="Test beats control by 10+ points"
-          onChange={(e) => setDecisionRule(e.target.value)}
-          required
-        />
-      </label>
-      <div className="sm:col-span-2">
-        <Btn type="submit" variant="primary" pending={create.isPending}>
-          Save experiment
-        </Btn>
-      </div>
-    </form>
   );
 }
 
@@ -277,8 +190,11 @@ function ExperimentCard({
       </h3>
       <p>{experiment.hypothesis}</p>
       <p className="text-[var(--o-ink-2)]">
-        Change: {experiment.change}. Metric: {experiment.metric},{" "}
-        {experiment.windowDays} days. Rule: {experiment.decisionRule}
+        Change: {experiment.change}. Decides on{" "}
+        {METRIC_LABELS[experiment.metric]}, {experiment.windowDays} days, target{" "}
+        {experiment.targetEffect ?? "default"}
+        {experiment.metric === "position" ? " positions" : "%"}. Rule:{" "}
+        {experiment.decisionRule}
       </p>
       <p className="break-all text-[12px] text-[var(--o-ink-3)]">
         Test: {experiment.testUrls.join(", ")}
@@ -286,6 +202,14 @@ function ExperimentCard({
           ? ` | Control: ${experiment.controlUrls.join(", ")}`
           : " | No control pages"}
       </p>
+      {experiment.status === "running" && experiment.reading ? (
+        <p style={{ color: TONE[experiment.reading.tone] }}>
+          <strong>{experiment.reading.headline}</strong>{" "}
+          <span className="text-[12px] text-[var(--o-ink-3)]">
+            (read {experiment.reading.takenAt.slice(0, 10)})
+          </span>
+        </p>
+      ) : null}
       {experiment.status === "proposed" ? (
         <div className="flex flex-wrap items-end gap-2">
           <label className="grid gap-1 text-[12px]">
@@ -305,6 +229,9 @@ function ExperimentCard({
           >
             Start the clock
           </Btn>
+          <span className="text-[12px] text-[var(--o-ink-3)]">
+            Freezes the numbers from the {experiment.windowDays} days before.
+          </span>
         </div>
       ) : null}
       {experiment.status === "running" ? (
@@ -319,6 +246,7 @@ function ExperimentCard({
               projectId={projectId}
               experimentId={experiment.id}
               metric={experiment.metric}
+              onLedger={setResult}
             />
           ) : null}
           <label className="grid gap-1 text-[12px]">

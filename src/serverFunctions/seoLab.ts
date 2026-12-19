@@ -7,6 +7,8 @@ import { EditImpactService } from "@/server/features/seo-lab/services/EditImpact
 import { WordpressSyncService } from "@/server/features/seo-lab/services/WordpressSyncService";
 import { SeoPlanService } from "@/server/features/seo-lab/services/SeoPlanService";
 import { SeoLabService } from "@/server/features/seo-lab/services/SeoLabService";
+import { ExperimentInsightsService } from "@/server/features/seo-lab/services/ExperimentInsightsService";
+import { HistoryService } from "@/server/features/seo-lab/services/HistoryService";
 import { requireProjectContext } from "@/serverFunctions/middleware";
 import {
   addChangeSchema,
@@ -17,6 +19,10 @@ import {
   editImpactSchema,
   siteScanSchema,
   experimentReadoutSchema,
+  experimentSegmentsSchema,
+  historyStatusSchema,
+  opportunitiesSchema,
+  suggestControlsSchema,
   keyEventActivitySchema,
   listChangesSchema,
   listPageInsightsSchema,
@@ -75,6 +81,8 @@ export const createExperiment = createServerFn({ method: "POST" })
       metric: data.metric,
       windowDays: data.windowDays,
       decisionRule: data.decisionRule,
+      targetEffect: data.targetEffect ?? null,
+      valuePerConversion: data.valuePerConversion ?? null,
       testUrls: data.testUrls,
       controlUrls: data.controlUrls,
       createdBy: "user",
@@ -216,3 +224,29 @@ export const saveSeoPlanSettings = createServerFn({ method: "POST" })
       ignoreTerms: data.ignoreTerms,
     }),
   );
+
+export const suggestExperimentControls = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(suggestControlsSchema)
+  .handler(async ({ data, context }) =>
+    ExperimentInsightsService.controlsFor(context.projectId, data.testUrls),
+  );
+
+export const getConversionOpportunities = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(opportunitiesSchema)
+  .handler(async ({ context }) =>
+    ExperimentInsightsService.opportunitiesFor(context.projectId),
+  );
+
+export const getExperimentSegments = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(experimentSegmentsSchema)
+  .handler(async ({ data, context }) =>
+    ExperimentInsightsService.segmentsFor(context.projectId, data.experimentId),
+  );
+
+export const getHistoryStatus = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(historyStatusSchema)
+  .handler(async ({ context }) => HistoryService.status(context.projectId));

@@ -1,6 +1,7 @@
 import {
   index,
   integer,
+  real,
   sqliteTable,
   text,
   uniqueIndex,
@@ -67,7 +68,13 @@ export const projectExperiments = sqliteTable(
     hypothesis: text("hypothesis").notNull(),
     change: text("change").notNull(),
     metric: text("metric", {
-      enum: ["clicks", "impressions", "position"],
+      enum: [
+        "clicks",
+        "impressions",
+        "position",
+        "conversion_rate",
+        "engagement_rate",
+      ],
     }).notNull(),
     windowDays: integer("window_days").notNull(),
     // Decided before the change ships, e.g. "test improves 3+ positions with
@@ -80,6 +87,17 @@ export const projectExperiments = sqliteTable(
     }).notNull(),
     // Written when concluded, including failures.
     result: text("result"),
+    // Pre-registered smallest change worth acting on: percent for clicks,
+    // impressions and rates, positions for position. null = the tool's default.
+    targetEffect: real("target_effect"),
+    // What one key event (lead, sale) is worth, so a lift can be read in money.
+    valuePerConversion: real("value_per_conversion"),
+    // Numbers frozen the day the clock started (JSON), so later restatements
+    // of the data can't move the starting line.
+    baselineJson: text("baseline_json"),
+    // The latest automatic reading (JSON) and when it was taken.
+    readoutJson: text("readout_json"),
+    readoutAt: text("readout_at"),
     createdBy: text("created_by", { enum: ["user", "sam", "mcp"] }).notNull(),
     createdAt: text("created_at")
       .notNull()

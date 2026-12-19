@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { CHANNEL_IDS, CHANNEL_STATUSES } from "@/shared/channels/channels";
 import { TASK_CATEGORIES, TASK_SOURCES } from "@/shared/seo-tasks/types";
 import {
+  doublePrecision,
   index,
   integer,
   pgTable,
@@ -60,7 +61,13 @@ export const projectExperiments = pgTable(
     hypothesis: text("hypothesis").notNull(),
     change: text("change").notNull(),
     metric: text("metric", {
-      enum: ["clicks", "impressions", "position"],
+      enum: [
+        "clicks",
+        "impressions",
+        "position",
+        "conversion_rate",
+        "engagement_rate",
+      ],
     }).notNull(),
     windowDays: integer("window_days").notNull(),
     decisionRule: text("decision_rule").notNull(),
@@ -69,6 +76,11 @@ export const projectExperiments = pgTable(
       enum: ["proposed", "running", "concluded"],
     }).notNull(),
     result: text("result"),
+    targetEffect: doublePrecision("target_effect"),
+    valuePerConversion: doublePrecision("value_per_conversion"),
+    baselineJson: text("baseline_json"),
+    readoutJson: text("readout_json"),
+    readoutAt: text("readout_at"),
     createdBy: text("created_by", { enum: ["user", "sam", "mcp"] }).notNull(),
     createdAt: text("created_at").notNull().default(isoNow),
     updatedAt: text("updated_at").notNull().default(isoNow),
