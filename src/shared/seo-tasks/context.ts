@@ -34,6 +34,19 @@ export type SpeedPoint = {
   opportunities: Array<{ title: string; savingsMs: number }>;
 };
 
+/** What Analytics says about one page over the last 28 days. */
+export type PageEngagement = {
+  views: number;
+  avgSeconds: number | null;
+  keyEvents: number;
+  /** Search visits that landed here. */
+  sessions?: number;
+  /** Share of those visits that stayed or did something (1 minus bounce). */
+  engagementRate?: number | null;
+  /** Share of page views that reached the bottom. null if not recorded. */
+  scrollRate?: number | null;
+};
+
 /** Everything the generators read, with the lookups they all need. */
 export type TaskContext = {
   rows: Row[];
@@ -49,10 +62,7 @@ export type TaskContext = {
   views: Map<string, number>;
   maxViews: number;
   /** Average engaged seconds per page (Analytics), by page key. */
-  engagement: Map<
-    string,
-    { views: number; avgSeconds: number | null; keyEvents: number }
-  >;
+  engagement: Map<string, PageEngagement>;
   /** Tracked searches where Google shows an AI answer, with where we rank. */
   aiKeywords: AiKeyword[];
   /** Pages whose latest mobile speed check was poor or needs work. */
@@ -104,12 +114,7 @@ export function buildContext(input: {
   }
   return {
     ...input,
-    engagement:
-      input.engagement ??
-      new Map<
-        string,
-        { views: number; avgSeconds: number | null; keyEvents: number }
-      >(),
+    engagement: input.engagement ?? new Map<string, PageEngagement>(),
     competitorTitles: input.competitorTitles ?? [],
     aiKeywords: input.aiKeywords ?? [],
     speed: input.speed ?? [],

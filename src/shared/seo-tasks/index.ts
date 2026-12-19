@@ -3,6 +3,7 @@ import { contentTasks } from "./content";
 import { linkTasks } from "./links";
 import { onpageTasks } from "./onpage";
 import { playbookTasks } from "./playbook";
+import { revampTasks } from "./playbookRevamp";
 import { signalTasks } from "./playbookSignals";
 import { trustTasks } from "./playbookTrust";
 import { technicalTasks } from "./technical";
@@ -24,6 +25,7 @@ export function generateTasks(ctx: TaskContext): {
     ...technicalTasks(ctx),
     ...playbookTasks(ctx),
     ...signalTasks(ctx),
+    ...revampTasks(ctx),
     ...trustTasks(ctx),
   ];
   // The audit also lists what the page read lists. Keep one of each key.

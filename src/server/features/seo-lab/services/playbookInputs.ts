@@ -5,7 +5,11 @@ import { GBP_OAUTH_PROVIDER_ID } from "@/shared/gbp";
 import { GbpRepository } from "@/server/features/local-seo/repositories/GbpRepository";
 import { Ga4ReportingService } from "@/server/features/ga4/services/Ga4ReportingService";
 import { RankTrackingRepository } from "@/server/features/rank-tracking/repositories/RankTrackingRepository";
-import { groupGaPages } from "@/server/features/seo-lab/services/pageMetrics";
+import {
+  groupGaPages,
+  groupLandingEngagement,
+  groupScrolls,
+} from "@/server/features/seo-lab/services/pageMetrics";
 import { PageSpeedRepository } from "@/server/features/pagespeed/repositories/PageSpeedRepository";
 import { hasAiOverview } from "@/shared/ai-numbers/aiNumbers";
 import { overallRating } from "@/shared/pagespeed/rate";
@@ -20,17 +24,47 @@ const MAX_PROFILES = 12;
 const MAX_TITLES = 400;
 
 async function engagement(projectId: string) {
-  const report = await Ga4ReportingService.runReport({
-    projectId,
-    kind: "page_performance",
-    channel: "all",
-    limit: 1000,
-  });
+  const [report, landing, scroll] = await Promise.all([
+    Ga4ReportingService.runReport({
+      projectId,
+      kind: "page_performance",
+      channel: "all",
+      limit: 1000,
+    }),
+    // These two are extras: a property without them still gets the rest.
+    settle(() =>
+      Ga4ReportingService.runReport({
+        projectId,
+        kind: "landing_pages",
+        channel: "organic_search",
+        limit: 1000,
+      }),
+    ),
+    settle(() =>
+      Ga4ReportingService.runReport({
+        projectId,
+        kind: "page_scroll",
+        channel: "all",
+        limit: 1000,
+      }),
+    ),
+  ]);
+  const landings = groupLandingEngagement(landing.value?.rows ?? []);
+  const scrolls = groupScrolls(scroll.value?.rows ?? []);
+  // No scroll events at all means GA4 isn't recording them, not that nobody
+  // scrolls, so scroll depth stays unknown.
+  const scrollTracked = [...scrolls.values()].some((n) => n > 0);
   return [...groupGaPages(report.rows)].map(([key, g]) => ({
     key,
     views: g.views,
     avgSeconds: g.avgEngagementSeconds,
     keyEvents: g.keyEvents,
+    sessions: landings.get(key)?.sessions ?? 0,
+    engagementRate: landings.get(key)?.engagementRate ?? null,
+    scrollRate:
+      scrollTracked && g.views > 0
+        ? Math.min(1, (scrolls.get(key) ?? 0) / g.views)
+        : null,
   }));
 }
 

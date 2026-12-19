@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { groupAiReferrals, groupGaPages, pageFlags } from "./pageMetrics";
+import {
+  groupAiReferrals,
+  groupGaPages,
+  groupLandingEngagement,
+  groupScrolls,
+  pageFlags,
+} from "./pageMetrics";
 import { pageKey } from "@/shared/page-key";
 
 describe("pageKey", () => {
@@ -110,5 +116,40 @@ describe("groupAiReferrals", () => {
         { source: "Perplexity", sessions: 4 },
       ],
     });
+  });
+});
+
+describe("landing engagement and scroll grouping", () => {
+  it("works out the share of engaged search visits per page", () => {
+    const landing = groupLandingEngagement([
+      {
+        hostName: "x.com",
+        landingPage: "/a/",
+        sessions: 60,
+        engagedSessions: 15,
+      },
+      {
+        hostName: "www.x.com",
+        landingPage: "/a",
+        sessions: 40,
+        engagedSessions: 25,
+      },
+      {
+        hostName: "x.com",
+        landingPage: "/b/",
+        sessions: 0,
+        engagedSessions: 0,
+      },
+    ]);
+    expect(landing.get("x.com/a")).toEqual({
+      sessions: 100,
+      engagementRate: 0.4,
+    });
+    expect(landing.has("x.com/b")).toBe(false);
+    const scrolls = groupScrolls([
+      { hostName: "x.com", pagePath: "/a/", eventCount: 30 },
+      { hostName: "x.com", pagePath: "/a", eventCount: 10 },
+    ]);
+    expect(scrolls.get("x.com/a")).toBe(40);
   });
 });
