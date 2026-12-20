@@ -12,6 +12,16 @@ const addSchema = projectScopedSchema.extend({
   accountId: z.string().min(1),
   siteUrl: z.string().min(1),
 });
+const syncSchema = projectScopedSchema.extend({
+  extras: z
+    .array(
+      z.object({
+        accountId: z.string().min(1),
+        siteUrl: z.string().min(1),
+      }),
+    )
+    .max(8),
+});
 const removeSchema = projectScopedSchema.extend({ id: z.string().min(1) });
 
 export const getCombinedGscPerformance = createServerFn({ method: "POST" })
@@ -49,4 +59,17 @@ export const removeGscProperty = createServerFn({ method: "POST" })
       id: data.id,
     });
     return { ok: true as const };
+  });
+
+export const setGscExtraProperties = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(syncSchema)
+  .handler(async ({ data, context }) => {
+    requireOrgPermission(context, { integration: ["manage"] });
+    return GscPropertiesService.syncExtras({
+      projectId: context.projectId,
+      organizationId: context.organizationId,
+      userId: context.userId,
+      extras: data.extras,
+    });
   });

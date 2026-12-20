@@ -228,6 +228,32 @@ export const gbpLinks = sqliteTable(
   ],
 );
 
+// More Business Profile locations on a project than the trackers cover. They
+// only feed the combined profile totals and the month-on-month numbers.
+export const gbpExtraLocations = sqliteTable(
+  "gbp_extra_locations",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    connectedByUserId: text("connected_by_user_id").notNull(),
+    googleAccountId: text("google_account_id").notNull(),
+    accountName: text("account_name").notNull(),
+    locationName: text("location_name").notNull(),
+    title: text("title").notNull(),
+    createdAt: text("created_at")
+      .notNull()
+      .default(sql`(current_timestamp)`),
+  },
+  (t) => [
+    uniqueIndex("gbp_extra_locations_project_location_idx").on(
+      t.projectId,
+      t.locationName,
+    ),
+  ],
+);
+
 // What we know about a location that Google doesn't tell us: the phone and
 // website the business really uses, the places it serves, and what it is.
 // These feed the keyword ideas, the AI prompts and the citation check.

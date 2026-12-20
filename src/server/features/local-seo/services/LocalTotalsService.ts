@@ -1,5 +1,6 @@
 import { GbpClient } from "@/server/lib/gbpClient";
 import { getGoogleAccessToken } from "@/server/features/google/googleOAuth";
+import { GbpExtraLocationRepository } from "@/server/features/local-seo/repositories/GbpExtraLocationRepository";
 import { GbpRepository } from "@/server/features/local-seo/repositories/GbpRepository";
 import { GBP_OAUTH_PROVIDER_ID } from "@/shared/gbp";
 import {
@@ -27,11 +28,36 @@ export type ProfileRow = {
   error: string | null;
 };
 
+type ProfileSource = {
+  trackerId: string;
+  title: string;
+  locationName: string;
+  connectedByUserId: string;
+  googleAccountId: string;
+};
+
+/** Every profile on the project: those linked to a tracker, then the extra
+ *  locations added beside them, each location once. */
+async function profileSources(projectId: string): Promise<ProfileSource[]> {
+  const [links, extras] = await Promise.all([
+    GbpRepository.listLinks(projectId),
+    GbpExtraLocationRepository.listByProjectId(projectId),
+  ]);
+  const seen = new Set<string>();
+  const out: ProfileSource[] = [];
+  for (const item of [
+    ...links,
+    ...extras.map((x) => ({ ...x, trackerId: `extra-${x.id}` })),
+  ]) {
+    if (seen.has(item.locationName)) continue;
+    seen.add(item.locationName);
+    out.push(item);
+  }
+  return out;
+}
+
 async function getTotals(projectId: string) {
-  const links = (await GbpRepository.listLinks(projectId)).slice(
-    0,
-    MAX_PROFILES,
-  );
+  const links = (await profileSources(projectId)).slice(0, MAX_PROFILES);
   if (links.length === 0)
     return { profiles: [] as ProfileRow[], combined: null };
 
@@ -105,7 +131,7 @@ async function getDaily(
   start: string,
   end: string,
 ): Promise<Record<keyof ProfileTotals, DaySeries> | null> {
-  const links = (await GbpRepository.listLinks(projectId)).slice(0, 8);
+  const links = (await profileSources(projectId)).slice(0, 8);
   if (links.length === 0) return null;
   const fields = ["views", "calls", "websiteClicks", "directions"] as const;
   const sums: Record<keyof ProfileTotals, Map<string, number>> = {

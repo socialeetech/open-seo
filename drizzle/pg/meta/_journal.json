@@ -526,6 +526,13 @@
       "when": 1797709902245,
       "tag": "0074_skinny_psylocke",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1797771208585,
+      "tag": "0075_last_eternals",
+      "breakpoints": true
     }
   ]
 }

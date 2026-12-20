@@ -1,9 +1,11 @@
 import { ChannelRepository } from "@/server/features/channels/repositories/ChannelRepository";
 import { BingService } from "@/server/features/bing/BingService";
 import { GscPropertiesService } from "@/server/features/gsc/services/GscPropertiesService";
+import { Ga4ExtraPropertyRepository } from "@/server/features/ga4/repositories/Ga4ExtraPropertyRepository";
 import {
   readDailySeries,
   readKeyEvents,
+  readPropertySeries,
 } from "@/server/features/growth/services/dailySeries";
 import { LocalTotalsService } from "@/server/features/local-seo/services/LocalTotalsService";
 import {
@@ -170,7 +172,11 @@ async function everythingElse(projectId: string, months: number) {
     ),
     channelRows(projectId, day, months).catch(() => [] as MonthlyRow[]),
   ]);
-  const ga4 = { group: "site" as const, source: "Google Analytics" };
+  const ga4 = {
+    group: "site" as const,
+    source: "Google Analytics",
+    scope: "Main property",
+  };
   const build = (
     meta: Pick<
       MonthlyRow,
@@ -205,6 +211,7 @@ async function everythingElse(projectId: string, months: number) {
       {
         group: "ai",
         source: "Google Analytics",
+        scope: "Main property",
         id: "ai-visits",
         label: "Visits from AI assistants",
         family: "ai-visits",
@@ -278,4 +285,54 @@ async function everythingElse(projectId: string, months: number) {
   return { today: day, months, rows };
 }
 
-export const DashboardMonthlyService = { search, everythingElse };
+/** The further Analytics properties on the project, each read on its own. They
+ *  have a half to themselves so the other half stays inside the Worker's
+ *  outbound-call budget. */
+async function ga4Extras(projectId: string, months: number) {
+  const day = today();
+  const start = monthsBack(day, months);
+  const extras = await Ga4ExtraPropertyRepository.listByProjectId(projectId);
+  const reads = await Promise.all(
+    extras.map(async (extra) => ({
+      extra,
+      series: await readPropertySeries(extra, start, addDays(day, -1)),
+    })),
+  );
+  const rows: MonthlyRow[] = [];
+  for (const { extra, series } of reads) {
+    const meta = {
+      group: "site" as const,
+      source: "Google Analytics",
+      scope: extra.propertyDisplayName,
+    };
+    const add = (
+      id: string,
+      label: string,
+      family: string,
+      points: DayPoint[] | null,
+      group: MonthlyRow["group"] = "site",
+    ) =>
+      rows.push(
+        ...keep(
+          countRow(
+            { ...meta, group, id: `ga4x-${extra.id}-${id}`, label, family },
+            points,
+            day,
+            months,
+          ),
+        ),
+      );
+    add(
+      "visits",
+      "Website visits (all sources)",
+      "visits",
+      series.website_visits,
+    );
+    add("organic", "Organic visitors", "organic", series.organic_visitors);
+    add("keyevents", "Key events", "keyevents", series.key_events);
+    add("ai", "Visits from AI assistants", "ai-visits", series.ai_visits, "ai");
+  }
+  return { today: day, months, rows };
+}
+
+export const DashboardMonthlyService = { search, everythingElse, ga4Extras };

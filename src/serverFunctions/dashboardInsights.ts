@@ -24,6 +24,13 @@ export const getDashboardMonthlyOther = createServerFn({ method: "POST" })
     DashboardMonthlyService.everythingElse(context.projectId, data.months),
   );
 
+export const getDashboardMonthlyGa4Extras = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(monthly)
+  .handler(async ({ data, context }) =>
+    DashboardMonthlyService.ga4Extras(context.projectId, data.months),
+  );
+
 export const getDashboardTrends = createServerFn({ method: "POST" })
   .middleware(requireProjectContext)
   .validator(projectScoped)

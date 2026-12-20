@@ -1,3 +1,5 @@
+import { formatGscPlatformLabel } from "@/shared/gsc";
+import { GscExtraPropertyRepository } from "@/server/features/gsc/repositories/GscExtraPropertyRepository";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { waitUntil } from "cloudflare:workers";
@@ -43,14 +45,22 @@ export const getGscConnection = createServerFn({ method: "POST" })
   .middleware(requireProjectContext)
   .validator(projectScopedSchema)
   .handler(async ({ context }) => {
-    const [connection, currentUserHasGrant, googleOAuthConfigured] =
+    const [connection, currentUserHasGrant, googleOAuthConfigured, extras] =
       await Promise.all([
         GscService.getConnection(context.projectId),
         GscService.userHasGrant(context.userId),
         hasGoogleOAuthConfig(),
+        GscExtraPropertyRepository.listByProjectId(context.projectId),
       ]);
     return {
       connected: Boolean(connection),
+      extraProperties: extras.map(
+        (x) =>
+          formatGscPlatformLabel({
+            platform: x.platform,
+            handle: x.platformHandle,
+          }) ?? x.siteUrl,
+      ),
       canManage: hasOrgPermission(context.role, { integration: ["manage"] }),
       currentUserHasGrant,
       googleOAuthConfigured,
@@ -66,9 +76,10 @@ export const listGscSites = createServerFn({ method: "POST" })
   .middleware(requireProjectContext)
   .validator(projectScopedSchema)
   .handler(async ({ context }) => {
-    const [siteList, connection] = await Promise.all([
+    const [siteList, connection, extras] = await Promise.all([
       GscService.listSitesForUserWithGrantStatus(context.userId),
       GscService.getConnection(context.projectId),
+      GscExtraPropertyRepository.listByProjectId(context.projectId),
     ]);
     const legacyAccounts = !connection?.gscAccountId
       ? siteList.accounts.filter((grant) =>
@@ -96,6 +107,7 @@ export const listGscSites = createServerFn({ method: "POST" })
             platformProperty: site.platformProperty ?? null,
             selectable: site.permissionLevel !== "siteUnverifiedUser",
             isSelected,
+            isExtra: extras.some((x) => x.siteUrl === site.siteUrl),
           };
         }),
       })),

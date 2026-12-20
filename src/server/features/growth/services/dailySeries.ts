@@ -71,11 +71,22 @@ async function gsc(
   }
 }
 
+type Ga4Source = {
+  connectedByUserId: string;
+  ga4AccountId: string;
+  propertyId: string;
+};
+
 async function ga4(projectId: string, start: string, end: string) {
+  const connection = await Ga4ConnectionRepository.getByProjectId(projectId);
+  return connection
+    ? ga4For(connection, start, end)
+    : { all: null, organic: null, ai: null };
+}
+
+async function ga4For(connection: Ga4Source, start: string, end: string) {
   const empty = { all: null, organic: null, ai: null } as const;
   try {
-    const connection = await Ga4ConnectionRepository.getByProjectId(projectId);
-    if (!connection) return empty;
     const client = createGa4DataClient({
       userId: connection.connectedByUserId,
       ga4AccountId: connection.ga4AccountId,
@@ -135,9 +146,16 @@ export async function readKeyEvents(
   start: string,
   end: string,
 ): Promise<DayPoint[] | null> {
+  const connection = await Ga4ConnectionRepository.getByProjectId(projectId);
+  return connection ? readKeyEventsFor(connection, start, end) : null;
+}
+
+export async function readKeyEventsFor(
+  connection: Ga4Source,
+  start: string,
+  end: string,
+): Promise<DayPoint[] | null> {
   try {
-    const connection = await Ga4ConnectionRepository.getByProjectId(projectId);
-    if (!connection) return null;
     const client = createGa4DataClient({
       userId: connection.connectedByUserId,
       ga4AccountId: connection.ga4AccountId,
@@ -155,4 +173,22 @@ export async function readKeyEvents(
   } catch {
     return null;
   }
+}
+
+/** The same four daily series for one further Analytics property. */
+export async function readPropertySeries(
+  connection: Ga4Source,
+  start: string,
+  end: string,
+) {
+  const [analytics, keyEvents] = await Promise.all([
+    ga4For(connection, start, end),
+    readKeyEventsFor(connection, start, end),
+  ]);
+  return {
+    website_visits: analytics.all,
+    organic_visitors: analytics.organic,
+    ai_visits: analytics.ai,
+    key_events: keyEvents,
+  };
 }

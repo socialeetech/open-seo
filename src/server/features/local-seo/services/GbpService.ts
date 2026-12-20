@@ -2,6 +2,7 @@ import { AppError } from "@/server/lib/errors";
 import { GbpClient } from "@/server/lib/gbpClient";
 import { getGoogleAccessToken } from "@/server/features/google/googleOAuth";
 import { hasGoogleOAuthConfig } from "@/server/features/google/oauth-config";
+import { GbpExtraLocationRepository } from "@/server/features/local-seo/repositories/GbpExtraLocationRepository";
 import { GbpRepository } from "@/server/features/local-seo/repositories/GbpRepository";
 import { LocalSeoRepository } from "@/server/features/local-seo/repositories/LocalSeoRepository";
 import {
@@ -62,14 +63,25 @@ function isoDay(date: Date): string {
 
 async function getStatus(projectId: string, trackerId: string, userId: string) {
   await requireTracker(projectId, trackerId);
-  const [configured, grant, link] = await Promise.all([
+  const [configured, grant, link, extras, links] = await Promise.all([
     hasGoogleOAuthConfig(),
     GbpRepository.getGrant(userId),
     GbpRepository.getLink(projectId, trackerId),
+    GbpExtraLocationRepository.listByProjectId(projectId),
+    GbpRepository.listLinks(projectId),
   ]);
   return {
     configured,
     connected: grant !== null,
+    extras: extras.map((x) => ({
+      locationName: x.locationName,
+      accountName: x.accountName,
+      title: x.title,
+    })),
+    // Locations other trackers already use, so the picker leaves them out.
+    takenElsewhere: links
+      .filter((l) => l.trackerId !== trackerId)
+      .map((l) => l.locationName),
     link: link
       ? {
           title: link.title,
@@ -147,6 +159,64 @@ async function linkLocation(input: {
     locationName: input.locationName,
     title: location.title,
   });
+}
+
+export const MAX_EXTRA_GBP_LOCATIONS = 10;
+
+/** Sets the further Business Profile locations this member adds beside the
+ *  location linked to the tracker. They feed the combined totals. */
+async function setExtraLocations(input: {
+  projectId: string;
+  userId: string;
+  locations: { accountName: string; locationName: string }[];
+}) {
+  const grant = await GbpRepository.getGrant(input.userId);
+  if (!grant)
+    throw new AppError(
+      "VALIDATION_ERROR",
+      "Connect Google Business Profile first.",
+    );
+  const linked = new Set(
+    (await GbpRepository.listLinks(input.projectId)).map((l) => l.locationName),
+  );
+  const wanted = new Map<
+    string,
+    { accountName: string; locationName: string }
+  >();
+  for (const location of input.locations) {
+    if (!linked.has(location.locationName))
+      wanted.set(location.locationName, location);
+  }
+  if (wanted.size > MAX_EXTRA_GBP_LOCATIONS)
+    throw new AppError(
+      "VALIDATION_ERROR",
+      `Add up to ${MAX_EXTRA_GBP_LOCATIONS} more profiles beside the linked ones.`,
+    );
+  const token = await getGoogleAccessToken({
+    userId: input.userId,
+    providerId: GBP_OAUTH_PROVIDER_ID,
+    accountId: grant.accountId,
+  });
+  const rows = [];
+  for (const location of wanted.values()) {
+    // Reading it proves this Google user really manages the location.
+    const read = await GbpClient.getLocation(token, location.locationName);
+    rows.push({
+      id: crypto.randomUUID(),
+      projectId: input.projectId,
+      connectedByUserId: input.userId,
+      googleAccountId: grant.accountId,
+      accountName: location.accountName,
+      locationName: location.locationName,
+      title: read.title,
+    });
+  }
+  await GbpExtraLocationRepository.replaceForUser(
+    input.projectId,
+    input.userId,
+    rows,
+  );
+  return { saved: rows.length };
 }
 
 async function unlink(projectId: string, trackerId: string) {
@@ -291,6 +361,7 @@ async function createPost(input: {
 }
 
 export const GbpService = {
+  setExtraLocations,
   getStatus,
   listLocations,
   link: linkLocation,

@@ -35,3 +35,29 @@ export const ga4Connections = pgTable(
     ),
   ],
 );
+
+// Keep this definition structurally identical to ../ga4.schema.ts.
+export const ga4ExtraProperties = pgTable(
+  "ga4_extra_properties",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    propertyId: text("property_id").notNull(),
+    propertyDisplayName: text("property_display_name").notNull(),
+    connectedByUserId: text("connected_by_user_id").notNull(),
+    ga4AccountId: text("ga4_account_id").notNull(),
+    createdAt: text("created_at").notNull().default(isoNow),
+  },
+  (table) => [
+    uniqueIndex("ga4_extra_properties_project_property_idx").on(
+      table.projectId,
+      table.propertyId,
+    ),
+    index("ga4_extra_properties_organization_idx").on(table.organizationId),
+  ],
+);

@@ -23,6 +23,9 @@ import {
   auditLighthouseResults,
   audits,
   ga4Connections,
+  ga4ExtraProperties,
+  gbpExtraLocations,
+  gscExtraProperties,
   gscConnections,
   invitation,
   localRankChecks,
@@ -348,6 +351,15 @@ async function eraseUser(input: {
     tx
       .delete(ga4Connections)
       .where(eq(ga4Connections.connectedByUserId, userId)),
+    tx
+      .delete(ga4ExtraProperties)
+      .where(eq(ga4ExtraProperties.connectedByUserId, userId)),
+    tx
+      .delete(gscExtraProperties)
+      .where(eq(gscExtraProperties.connectedByUserId, userId)),
+    tx
+      .delete(gbpExtraLocations)
+      .where(eq(gbpExtraLocations.connectedByUserId, userId)),
     tx.delete(apikey).where(eq(apikey.referenceId, userId)),
     tx
       .update(audits)

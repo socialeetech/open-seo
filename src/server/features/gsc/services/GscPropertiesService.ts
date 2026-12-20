@@ -47,10 +47,14 @@ async function addProperty(input: {
   userId: string;
   accountId: string;
   siteUrl: string;
+  /** The member's account list, when the caller already has it. */
+  accounts?: Awaited<
+    ReturnType<typeof GscService.listSitesForUserWithGrantStatus>
+  >["accounts"];
 }) {
-  const { accounts } = await GscService.listSitesForUserWithGrantStatus(
-    input.userId,
-  );
+  const accounts =
+    input.accounts ??
+    (await GscService.listSitesForUserWithGrantStatus(input.userId)).accounts;
   const account = accounts.find((item) => item.accountId === input.accountId);
   const site = account?.sites.find((item) => item.siteUrl === input.siteUrl);
   if (!account || !site) {
@@ -75,6 +79,58 @@ async function addProperty(input: {
     gscAccountId: input.accountId,
     connectedAccountEmail: account.email,
   });
+}
+
+export const MAX_EXTRA_GSC_PROPERTIES = 8;
+
+/**
+ * Makes the project's extra properties match a chosen set. Only properties the
+ * member can see are removed, so another member's extras are left alone.
+ */
+async function syncExtras(input: {
+  projectId: string;
+  organizationId: string;
+  userId: string;
+  extras: { accountId: string; siteUrl: string }[];
+}): Promise<{ added: number; removed: number }> {
+  const primary = await GscConnectionRepository.getByProjectId(input.projectId);
+  const wanted = new Map<string, { accountId: string; siteUrl: string }>();
+  for (const extra of input.extras) {
+    if (primary?.siteUrl === extra.siteUrl) continue;
+    wanted.set(extra.siteUrl, extra);
+  }
+  if (wanted.size > MAX_EXTRA_GSC_PROPERTIES) {
+    throw new AppError(
+      "VALIDATION_ERROR",
+      `Add up to ${MAX_EXTRA_GSC_PROPERTIES} more Search Console properties beside the main one.`,
+    );
+  }
+  const { accounts } = await GscService.listSitesForUserWithGrantStatus(
+    input.userId,
+  );
+  const visible = new Set(
+    accounts.flatMap((account) => account.sites.map((site) => site.siteUrl)),
+  );
+  const current = await GscExtraPropertyRepository.listByProjectId(
+    input.projectId,
+  );
+  let removed = 0;
+  for (const row of current) {
+    if (wanted.has(row.siteUrl) || !visible.has(row.siteUrl)) continue;
+    await GscExtraPropertyRepository.remove({
+      projectId: input.projectId,
+      id: row.id,
+    });
+    removed += 1;
+  }
+  const have = new Set(current.map((row) => row.siteUrl));
+  let added = 0;
+  for (const extra of wanted.values()) {
+    if (have.has(extra.siteUrl)) continue;
+    await addProperty({ ...input, ...extra, accounts });
+    added += 1;
+  }
+  return { added, removed };
 }
 
 async function removeProperty(input: { projectId: string; id: string }) {
@@ -266,6 +322,7 @@ export const GscPropertiesService = {
   queryAcross,
   listProperties,
   addProperty,
+  syncExtras,
   removeProperty,
   getCombined,
   dailyAcross,

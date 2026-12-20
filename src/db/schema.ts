@@ -174,6 +174,8 @@ export const {
   invitation,
   billingCustomerStatus,
   ga4Connections,
+  ga4ExtraProperties,
+  gbpExtraLocations,
   gscConnections,
   gscExtraProperties,
   telemetryState,
