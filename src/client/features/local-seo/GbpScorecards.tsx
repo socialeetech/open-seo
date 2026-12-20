@@ -3,7 +3,11 @@ import { sort } from "remeda";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Panel, PanelHead, Spinner } from "@/client/components/optic";
 import { getStandardErrorMessage } from "@/client/lib/error-messages";
-import { getGbpScorecard, listGbpScoreProfiles } from "@/serverFunctions/gbp";
+import {
+  getGbpSavedScorecard,
+  getGbpScorecard,
+  listGbpScoreProfiles,
+} from "@/serverFunctions/gbp";
 import { averageChange, summarizeScores } from "@/shared/gbp/scoreSummary";
 import { scoreTrend } from "@/shared/gbp/scoreTrend";
 import { GbpScoreSchedule } from "./GbpScoreSchedule";
@@ -155,14 +159,23 @@ function ProfileRow({
 }) {
   const client = useQueryClient();
   const [open, setOpen] = useState(startOpen);
+  // Open the saved scorecard first (no Google calls); read fresh only when
+  // none is saved yet or the person asks to score again.
+  const [fresh, setFresh] = useState(false);
   const card = useQuery({
-    queryKey: ["gbpScorecard", projectId, profile.locationName],
+    queryKey: ["gbpScorecard", projectId, profile.locationName, fresh],
     queryFn: async () => {
+      if (!fresh) {
+        const saved = await getGbpSavedScorecard({
+          data: { projectId, locationName: profile.locationName },
+        });
+        if (saved) return { ...saved, scoredOn: saved.scoredOn };
+      }
       const result = await getGbpScorecard({
         data: { projectId, locationName: profile.locationName },
       });
       void client.invalidateQueries({ queryKey: scoreProfilesKey(projectId) });
-      return result;
+      return { ...result, scoredOn: result.checkedAt.slice(0, 10) };
     },
     enabled: open,
     retry: false,
@@ -188,8 +201,21 @@ function ProfileRow({
           aria-expanded={open}
           onClick={() => setOpen(!open)}
         >
-          {open ? "Hide" : trend.latest ? "Check again" : "Score this profile"}
+          {open ? "Hide" : trend.latest ? "View details" : "Score this profile"}
         </button>
+        {open && trend.latest ? (
+          <button
+            type="button"
+            className="o-btn o-btn-quiet o-sm"
+            disabled={card.isFetching}
+            onClick={() => {
+              setFresh(true);
+              void card.refetch();
+            }}
+          >
+            Score again
+          </button>
+        ) : null}
       </div>
       {open && card.isFetching && !card.data ? (
         <p className="o-hint">
@@ -199,6 +225,9 @@ function ProfileRow({
       ) : null}
       {open && card.isError ? (
         <p className="o-hint">{getStandardErrorMessage(card.error)}</p>
+      ) : null}
+      {open && card.data ? (
+        <p className="o-hint">Scored on {card.data.scoredOn}.</p>
       ) : null}
       {open && card.data ? (
         <GbpScoreView

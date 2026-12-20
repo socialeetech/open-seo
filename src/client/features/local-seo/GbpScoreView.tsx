@@ -63,8 +63,8 @@ export function GbpScoreView({
             return (
               <tr key={check.id}>
                 <td>{check.label}</td>
-                <td>{check.weight}%</td>
-                <td>
+                <td data-label="Weight">{check.weight}%</td>
+                <td data-label="Score">
                   {pct === null ? (
                     "-"
                   ) : (
@@ -77,7 +77,7 @@ export function GbpScoreView({
                     </span>
                   )}
                 </td>
-                <td>{check.summary}</td>
+                <td data-label="Found">{check.summary}</td>
               </tr>
             );
           })}

@@ -547,6 +547,13 @@
       "when": 1797783853184,
       "tag": "0077_purple_wither",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1797784424678,
+      "tag": "0078_overconfident_vermin",
+      "breakpoints": true
     }
   ]
 }

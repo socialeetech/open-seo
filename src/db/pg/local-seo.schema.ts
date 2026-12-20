@@ -269,6 +269,9 @@ export const gbpScoreSnapshots = pgTable(
     score: integer("score").notNull(),
     // The 0-100 result of each check, as JSON, to see which one moved.
     checks: text("checks").notNull(),
+    // The whole scorecard as JSON, kept for each profile's latest score so it
+    // can be reopened without reading Google again.
+    detail: text("detail"),
   },
   (t) => [
     uniqueIndex("gbp_score_snapshots_location_day_idx").on(

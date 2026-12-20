@@ -1381,8 +1381,31 @@
   font-size: 13px;
 }
 @media (max-width: 640px) {
-  .o-gbs-checks {
+  /* Each check becomes a small card, so nothing is cut off on a phone. */
+  .o-gbs-checks,
+  .o-gbs-checks tbody,
+  .o-gbs-checks tr,
+  .o-gbs-checks td {
     display: block;
-    overflow-x: auto;
+    width: 100%;
+  }
+  .o-gbs-checks thead {
+    display: none;
+  }
+  .o-gbs-checks tr {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--o-line);
+  }
+  .o-gbs-checks td {
+    border-bottom: 0;
+    padding: 2px 0;
+    overflow-wrap: anywhere;
+  }
+  .o-gbs-checks td:first-child {
+    font-weight: 600;
+  }
+  .o-gbs-checks td[data-label]::before {
+    content: attr(data-label) ": ";
+    opacity: 0.65;
   }
 }

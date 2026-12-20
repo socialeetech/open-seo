@@ -110,6 +110,13 @@ export const getGbpScorecard = createServerFn({ method: "POST" })
     GbpScorecardService.getScorecard(context.projectId, data.locationName),
   );
 
+export const getGbpSavedScorecard = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(gbpScorecardSchema)
+  .handler(({ data, context }) =>
+    GbpScorecardService.getSavedScorecard(context.projectId, data.locationName),
+  );
+
 export const listGbpScoreProfiles = createServerFn({ method: "POST" })
   .middleware(requireProjectContext)
   .validator(localProjectSchema)
