@@ -26,17 +26,8 @@ import {
   DashboardAgentPromptCard,
 } from "./DashboardAgentCard";
 import { WorkspaceMergeBanner } from "./WorkspaceMergeBanner";
-import { SearchPanel } from "./SearchPanel";
-import { LocalTotalsPanel } from "./LocalTotalsPanel";
-import { AiNumbersPanel } from "./AiNumbersPanel";
-import { GrowthPanel } from "./GrowthPanel";
-import { TargetsPanel } from "./TargetsPanel";
-import { BingPanel } from "./BingPanel";
-import { AllSearchPropertiesPanel } from "./AllSearchPropertiesPanel";
-import { Ga4Card } from "./Ga4Card";
-import { RankingsPanel, rankSummariesQueryOptions } from "./RankingsPanel";
-import { SiteHealthPanel } from "./SiteHealthPanel";
-import { DashboardLinkActivity } from "./DashboardLinkActivity";
+import { rankSummariesQueryOptions } from "./RankingsPanel";
+import { OverviewSections } from "./OverviewSections";
 import { DashboardKeywords } from "./DashboardKeywords";
 import { DashboardBacklinks } from "./DashboardBacklinks";
 import { Ghost } from "./parts";
@@ -128,7 +119,6 @@ export function DashboardPage({
   }
 
   const gscConnected = activation.gsc.connected;
-  const ga4Connected = activation.ga4.connected;
   const agentConnected = isAgentConnected(activation);
   // An agent is connected, but no one in the organization has used OpenSEO
   // from one yet.
@@ -189,42 +179,12 @@ export function DashboardPage({
             projectId={projectId}
             activation={activation}
           />
-          {/* One fixed order for every project, so connecting or scanning
-              fills a panel in place. Only the open view mounts, so the paid
-              backlink lists load only when their view opens. */}
-          <div className="o-dash-grid" role="tabpanel" aria-label="Overview">
-            <SearchPanel
-              projectId={projectId}
-              connected={gscConnected}
-              siteUrl={activation.gsc.siteUrl}
-            />
-            {gscConnected ? (
-              <AllSearchPropertiesPanel projectId={projectId} />
-            ) : null}
-            <TargetsPanel projectId={projectId} />
-            <GrowthPanel projectId={projectId} />
-            <LocalTotalsPanel projectId={projectId} />
-            <AiNumbersPanel projectId={projectId} />
-            <BingPanel projectId={projectId} />
-            {ga4Connected || !activation.ga4.cardDismissedAt ? (
-              <Ga4Card projectId={projectId} connected={ga4Connected} />
-            ) : null}
-            <RankingsPanel projectId={projectId} domain={activation.domain} />
-            <SiteHealthPanel
-              projectId={projectId}
-              domain={activation.domain}
-              audit={overview?.audit ?? null}
-              error={overviewQuery.isError ? overviewQuery.error : null}
-              retrying={overviewQuery.isFetching}
-              onRetry={() => void overviewQuery.refetch()}
-            />
-            {activation.domain ? (
-              <DashboardLinkActivity
-                projectId={projectId}
-                domain={activation.domain}
-              />
-            ) : null}
-          </div>
+          <OverviewSections
+            projectId={projectId}
+            activation={activation}
+            overview={overview}
+            overviewQuery={overviewQuery}
+          />
         </>
       ) : tab === "keywords" ? (
         <div role="tabpanel" aria-label="Keywords" className="o-dash-view">

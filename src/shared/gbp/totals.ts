@@ -60,3 +60,25 @@ export function addTotals(a: ProfileTotals, b: ProfileTotals): ProfileTotals {
     directions: a.directions + b.directions,
   };
 }
+
+/** One number per day for a field of ProfileTotals, so months can be built. */
+export function dailyField(
+  insights: GbpInsights,
+  field: keyof ProfileTotals,
+): Array<{ date: string; value: number }> {
+  const metrics: GbpMetric[] =
+    field === "views"
+      ? VIEW_METRICS
+      : field === "calls"
+        ? ["CALL_CLICKS"]
+        : field === "websiteClicks"
+          ? ["WEBSITE_CLICKS"]
+          : ["BUSINESS_DIRECTION_REQUESTS"];
+  const byDate = new Map<string, number>();
+  for (const metric of metrics) {
+    for (const day of insights.daily[metric] ?? []) {
+      byDate.set(day.date, (byDate.get(day.date) ?? 0) + day.value);
+    }
+  }
+  return [...byDate].map(([date, value]) => ({ date, value }));
+}

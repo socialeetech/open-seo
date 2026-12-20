@@ -4,6 +4,7 @@ import { GbpRepository } from "@/server/features/local-seo/repositories/GbpRepos
 import { GBP_OAUTH_PROVIDER_ID } from "@/shared/gbp";
 import {
   addTotals,
+  dailyField,
   EMPTY_TOTALS,
   totalsBetween,
   type ProfileTotals,
@@ -92,4 +93,58 @@ async function getTotals(projectId: string) {
   };
 }
 
-export const LocalTotalsService = { getTotals };
+type DaySeries = Array<{ date: string; value: number }>;
+
+const toSeries = (map: Map<string, number>): DaySeries =>
+  [...map].map(([date, value]) => ({ date, value }));
+
+/** Daily views, calls, website clicks and directions, added up across every
+ *  linked profile, for building months. null when no profile is linked. */
+async function getDaily(
+  projectId: string,
+  start: string,
+  end: string,
+): Promise<Record<keyof ProfileTotals, DaySeries> | null> {
+  const links = (await GbpRepository.listLinks(projectId)).slice(0, 8);
+  if (links.length === 0) return null;
+  const fields = ["views", "calls", "websiteClicks", "directions"] as const;
+  const sums: Record<keyof ProfileTotals, Map<string, number>> = {
+    views: new Map(),
+    calls: new Map(),
+    websiteClicks: new Map(),
+    directions: new Map(),
+  };
+  await Promise.all(
+    links.map(async (link) => {
+      try {
+        const token = await getGoogleAccessToken({
+          userId: link.connectedByUserId,
+          providerId: GBP_OAUTH_PROVIDER_ID,
+          accountId: link.googleAccountId,
+        });
+        const insights = await GbpClient.getInsights(
+          token,
+          link.locationName,
+          start,
+          end,
+        );
+        for (const field of fields) {
+          for (const day of dailyField(insights, field)) {
+            const map = sums[field];
+            map.set(day.date, (map.get(day.date) ?? 0) + day.value);
+          }
+        }
+      } catch (error) {
+        console.error("Monthly GBP read failed", link.locationName, error);
+      }
+    }),
+  );
+  return {
+    views: toSeries(sums.views),
+    calls: toSeries(sums.calls),
+    websiteClicks: toSeries(sums.websiteClicks),
+    directions: toSeries(sums.directions),
+  };
+}
+
+export const LocalTotalsService = { getTotals, getDaily };

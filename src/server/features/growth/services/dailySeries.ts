@@ -22,7 +22,7 @@ import {
 function request(
   start: string,
   end: string,
-  metric: "sessions" | "activeUsers",
+  metric: "sessions" | "activeUsers" | "keyEvents",
   filter: unknown,
 ): Ga4RunReportRequest {
   return {
@@ -127,4 +127,32 @@ export async function readDailySeries(
     website_visits: analytics.all,
     ai_visits: analytics.ai,
   };
+}
+
+/** Key events (leads, sales) per day, for the month-on-month table. */
+export async function readKeyEvents(
+  projectId: string,
+  start: string,
+  end: string,
+): Promise<DayPoint[] | null> {
+  try {
+    const connection = await Ga4ConnectionRepository.getByProjectId(projectId);
+    if (!connection) return null;
+    const client = createGa4DataClient({
+      userId: connection.connectedByUserId,
+      ga4AccountId: connection.ga4AccountId,
+      propertyId: connection.propertyId,
+    });
+    const ask = request(start, end, "keyEvents", undefined);
+    const normalized = normalizeGa4Response(await client.runReport(ask), ask);
+    return normalized.rows.flatMap((row) => {
+      const date = row.date;
+      const value = row.keyEvents;
+      return typeof date === "string" && typeof value === "number"
+        ? [{ date: normaliseDate(date), value }]
+        : [];
+    });
+  } catch {
+    return null;
+  }
 }
