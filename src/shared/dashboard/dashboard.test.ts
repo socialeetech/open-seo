@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildAttention } from "./attention";
+import { consolidate, sharesOf } from "./consolidate";
 import {
   countRow,
   positionRow,
@@ -83,6 +84,7 @@ const meta = {
   label: "Clicks",
   group: "search" as const,
   source: "t",
+  family: "search-clicks",
 };
 
 describe("monthly rows", () => {
@@ -186,5 +188,60 @@ describe("buildAttention", () => {
         missing: [],
       }),
     ).toEqual([]);
+  });
+});
+
+describe("consolidate", () => {
+  const rowOf = (id: string, per: number, family = "search-clicks") =>
+    countRow(
+      { ...meta, id, family, source: id },
+      [...days("2026-11", per, 30), ...days("2026-12", per, 10)],
+      "2026-12-11",
+    );
+
+  it("adds rows of one family and keeps the parts", () => {
+    const a = rowOf("site", 10);
+    const b = rowOf("bing", 2);
+    const c = rowOf("visits", 50, "visits");
+    if (!a || !b || !c) throw new Error("rows missing");
+    const out = consolidate([a, b, c]);
+    const clicks = out.find((r) => r.family === "search-clicks");
+    expect(clicks?.members).toHaveLength(2);
+    expect(clicks?.months[2]?.value).toBe(360);
+    expect(clicks?.label).toBe("Search clicks");
+    const shares = clicks ? sharesOf(clicks) : [];
+    expect(shares.map((s) => s.share)).toEqual([83.3, 16.7]);
+    expect(out.map((r) => r.family)).toEqual(["search-clicks", "visits"]);
+  });
+
+  it("adds up pace for the month in progress", () => {
+    const a = rowOf("site", 10);
+    const b = rowOf("bing", 2);
+    if (!a || !b) throw new Error("rows missing");
+    const [clicks] = consolidate([a, b]);
+    const last = clicks?.months[clicks.months.length - 1];
+    expect(last?.pace).toBe(372);
+  });
+
+  it("shows the first member of an average instead of adding", () => {
+    const daily = (per: number) =>
+      days("2026-12", 0, 10).map((d) => ({
+        date: d.date,
+        impressions: 100,
+        position: per,
+      }));
+    const a = positionRow(
+      { ...meta, id: "a", family: "position", label: "Average position" },
+      daily(4),
+      "2026-12-11",
+    );
+    const b = positionRow(
+      { ...meta, id: "b", family: "position", label: "Average position" },
+      daily(30),
+      "2026-12-11",
+    );
+    if (!a || !b) throw new Error("rows missing");
+    const [first] = consolidate([a, b]);
+    expect(first?.months[first.months.length - 1]?.value).toBe(4);
   });
 });

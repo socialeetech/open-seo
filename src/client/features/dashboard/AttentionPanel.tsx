@@ -16,12 +16,8 @@ import {
 import { scoreOf, type MonthlyRow } from "@/shared/dashboard/monthly";
 import { formatCount } from "@/client/features/search-performance/SearchPerformanceColumns";
 import { DashPanel } from "./parts";
-import {
-  monthlyOtherQuery,
-  monthlySearchQuery,
-  trendsQuery,
-  workQuery,
-} from "./insightsQueries";
+import { trendsQuery, workQuery } from "./insightsQueries";
+import { useMonthly } from "./useMonthly";
 import { ChangeChip, Spark, figure } from "./insightsParts";
 
 const ICON = {
@@ -91,29 +87,22 @@ function AreaLink({
 }
 
 /** The headline numbers: this month on pace, each against last month. */
-const HEADLINE: { match: RegExp; label: string }[] = [
-  { match: /^gsc-all-clicks$|^gsc-[^-]+-clicks$/, label: "Search clicks" },
-  {
-    match: /^gsc-all-impressions$|^gsc-[^-]+-impressions$/,
-    label: "Search impressions",
-  },
-  { match: /^ga4-visits$/, label: "Website visits" },
-  { match: /^ga4-keyevents$/, label: "Key events" },
-  { match: /^ai-visits$/, label: "AI assistant visits" },
-  { match: /^gbp-calls$/, label: "Calls from profiles" },
+const HEADLINE: { family: string; label: string }[] = [
+  { family: "search-clicks", label: "Search clicks" },
+  { family: "search-impressions", label: "Search impressions" },
+  { family: "visits", label: "Website visits" },
+  { family: "keyevents", label: "Key events" },
+  { family: "ai-visits", label: "AI assistant visits" },
+  { family: "gbp-calls", label: "Calls from profiles" },
 ];
 
 function headlineRows(
   rows: MonthlyRow[],
 ): { label: string; row: MonthlyRow }[] {
-  const out: { label: string; row: MonthlyRow }[] = [];
-  for (const spec of HEADLINE) {
-    const row =
-      rows.find((r) => r.id.includes("-all-") && spec.match.test(r.id)) ??
-      rows.find((r) => spec.match.test(r.id));
-    if (row) out.push({ label: spec.label, row });
-  }
-  return out;
+  return HEADLINE.flatMap((spec) => {
+    const row = rows.find((r) => r.family === spec.family);
+    return row ? [{ label: spec.label, row }] : [];
+  });
 }
 
 export function AttentionPanel({
@@ -123,11 +112,10 @@ export function AttentionPanel({
   projectId: string;
   missing: string[];
 }) {
-  const search = useQuery(monthlySearchQuery(projectId));
-  const other = useQuery(monthlyOtherQuery(projectId));
+  const monthly = useMonthly(projectId);
   const trends = useQuery(trendsQuery(projectId));
   const work = useQuery(workQuery(projectId));
-  const rows = [...(search.data?.rows ?? []), ...(other.data?.rows ?? [])];
+  const rows = monthly.rows;
   const headline = headlineRows(rows);
   const queryTrends =
     trends.data && trends.data.connected ? trends.data.queries : null;
@@ -148,7 +136,7 @@ export function AttentionPanel({
       : null,
     missing,
   });
-  const settled = !search.isPending && !other.isPending && !trends.isPending;
+  const settled = !monthly.loading && !trends.isPending;
 
   return (
     <DashPanel

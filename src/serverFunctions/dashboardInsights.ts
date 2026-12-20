@@ -6,19 +6,22 @@ import { DashboardWorkService } from "@/server/features/dashboard/services/Dashb
 import { requireProjectContext } from "@/serverFunctions/middleware";
 
 const projectScoped = z.object({ projectId: z.string().min(1) });
+const monthly = projectScoped.extend({
+  months: z.union([z.literal(4), z.literal(6), z.literal(12)]).default(4),
+});
 
 export const getDashboardMonthlySearch = createServerFn({ method: "POST" })
   .middleware(requireProjectContext)
-  .validator(projectScoped)
-  .handler(async ({ context }) =>
-    DashboardMonthlyService.search(context.projectId),
+  .validator(monthly)
+  .handler(async ({ data, context }) =>
+    DashboardMonthlyService.search(context.projectId, data.months),
   );
 
 export const getDashboardMonthlyOther = createServerFn({ method: "POST" })
   .middleware(requireProjectContext)
-  .validator(projectScoped)
-  .handler(async ({ context }) =>
-    DashboardMonthlyService.everythingElse(context.projectId),
+  .validator(monthly)
+  .handler(async ({ data, context }) =>
+    DashboardMonthlyService.everythingElse(context.projectId, data.months),
   );
 
 export const getDashboardTrends = createServerFn({ method: "POST" })
