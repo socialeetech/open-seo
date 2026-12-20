@@ -3,6 +3,7 @@ import { Btn } from "@/client/components/optic";
 export function GoogleConnectedState({
   property,
   detail,
+  extraProperties = [],
   email,
   onChange,
   onDisconnect,
@@ -13,6 +14,7 @@ export function GoogleConnectedState({
 }: {
   property: string;
   detail?: string | null;
+  extraProperties?: string[];
   email?: string | null;
   onChange: () => void;
   onDisconnect: () => void;
@@ -29,6 +31,11 @@ export function GoogleConnectedState({
           <p className="o-ws-gcard-prop-meta">
             {detail ? <span>{detail}</span> : null}
             {email ? <span>{email}</span> : null}
+          </p>
+        ) : null}
+        {extraProperties.length > 0 ? (
+          <p className="o-ws-gcard-prop-meta">
+            <span>Also included: {extraProperties.join(", ")}</span>
           </p>
         ) : null}
       </div>
@@ -50,7 +57,7 @@ export function GoogleConnectedState({
           ) : null}
           <Btn size="sm" onClick={onChange}>
             {canManage
-              ? "Change property or account"
+              ? "Change properties or account"
               : "Manage Google accounts"}
           </Btn>
         </fieldset>

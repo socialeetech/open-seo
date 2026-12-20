@@ -39,3 +39,33 @@ export const ga4Connections = sqliteTable(
     ),
   ],
 );
+
+// Further Analytics properties on a project (a second site, an app) beside the
+// main one in ga4_connections. They only feed the combined month-on-month
+// numbers, so every page-level feature keeps reading the main property.
+export const ga4ExtraProperties = sqliteTable(
+  "ga4_extra_properties",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    propertyId: text("property_id").notNull(),
+    propertyDisplayName: text("property_display_name").notNull(),
+    connectedByUserId: text("connected_by_user_id").notNull(),
+    ga4AccountId: text("ga4_account_id").notNull(),
+    createdAt: text("created_at")
+      .notNull()
+      .default(sql`(current_timestamp)`),
+  },
+  (table) => [
+    uniqueIndex("ga4_extra_properties_project_property_idx").on(
+      table.projectId,
+      table.propertyId,
+    ),
+    index("ga4_extra_properties_organization_idx").on(table.organizationId),
+  ],
+);

@@ -225,6 +225,33 @@ export const gbpLinks = pgTable(
   ],
 );
 
+// Keep this definition structurally identical to ../local-seo.schema.ts.
+export const gbpExtraLocations = pgTable(
+  "gbp_extra_locations",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    connectedByUserId: text("connected_by_user_id").notNull(),
+    googleAccountId: text("google_account_id").notNull(),
+    accountName: text("account_name").notNull(),
+    locationName: text("location_name").notNull(),
+    title: text("title").notNull(),
+    createdAt: text("created_at")
+      .notNull()
+      .default(
+        sql`to_char(now() AT TIME ZONE 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`,
+      ),
+  },
+  (t) => [
+    uniqueIndex("gbp_extra_locations_project_location_idx").on(
+      t.projectId,
+      t.locationName,
+    ),
+  ],
+);
+
 // What we know about a location that Google doesn't tell us: the phone and
 // website the business really uses, the places it serves, and what it is.
 // These feed the keyword ideas, the AI prompts and the citation check.

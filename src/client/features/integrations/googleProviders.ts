@@ -16,6 +16,7 @@ import {
   disconnectGa4,
   getGa4Connection,
   listGa4Properties,
+  setGa4ExtraProperties,
   setGa4Property,
 } from "@/serverFunctions/ga4";
 import {
@@ -24,6 +25,7 @@ import {
   listGscSites,
   setGscSite,
 } from "@/serverFunctions/gsc";
+import { setGscExtraProperties } from "@/serverFunctions/gscProperties";
 import { GA4_SELF_HOSTED_SETUP_DOCS_URL } from "@/shared/ga4";
 import {
   formatGscPlatformLabel,
@@ -41,11 +43,15 @@ export type GoogleConnection = {
   connectedByEmail: string | null;
   property: string | null;
   propertyDetail: string | null;
+  /** Names of the further properties added beside the main one. */
+  extraProperties?: string[];
 };
 
 type PickerOptions = {
   accounts: GooglePickerAccount[];
   selected: GooglePickerSelection | null;
+  /** The further properties already added beside the main one. */
+  extras: GooglePickerSelection[];
 };
 
 type ProviderConfig = {
@@ -62,6 +68,13 @@ type ProviderConfig = {
     projectId: string,
     selection: GooglePickerSelection,
   ) => Promise<Partial<GoogleConnection>>;
+  /** Makes the extra properties match the chosen set. */
+  saveExtras: (
+    projectId: string,
+    extras: GooglePickerSelection[],
+  ) => Promise<unknown>;
+  /** How many more can be added beside the main one. */
+  maxExtras: number;
   disconnect: (projectId: string) => Promise<unknown>;
   /** Queries that show this connection's data, refreshed after a change. */
   dependentKeys: (projectId: string) => QueryKey[];
@@ -72,15 +85,21 @@ type Ga4Accounts = Awaited<ReturnType<typeof listGa4Properties>>["accounts"];
 
 /** The saved property is preselected when the user reopens the picker. */
 function pickerOptions(accounts: GooglePickerAccount[]): PickerOptions {
+  const extras = accounts.flatMap((account) =>
+    account.properties
+      .filter((p) => p.isExtra)
+      .map((p) => ({ accountId: account.accountId, propertyId: p.id })),
+  );
   for (const account of accounts) {
     const property = account.properties.find((p) => p.isSelected);
     if (property)
       return {
         accounts,
+        extras,
         selected: { accountId: account.accountId, propertyId: property.id },
       };
   }
-  return { accounts, selected: null };
+  return { accounts, extras, selected: null };
 }
 
 function gscPropertyDisplay(
@@ -114,6 +133,7 @@ function gscPickerOptions(accounts: GscAccounts): PickerOptions {
           detail: label ? site.siteUrl : undefined,
           selectable: site.selectable,
           isSelected: site.isSelected,
+          isExtra: site.isExtra,
         };
       }),
     })),
@@ -131,6 +151,7 @@ function ga4PickerOptions(accounts: Ga4Accounts): PickerOptions {
         detail: `${property.accountDisplayName} · ${property.propertyId.replace(/^properties\//, "")}`,
         selectable: true,
         isSelected: property.isSelected,
+        isExtra: property.isExtra,
       })),
     })),
   );
@@ -176,9 +197,22 @@ export const googleProviders: Record<GoogleProvider, ProviderConfig> = {
         }),
       };
     },
+    maxExtras: 8,
+    saveExtras: (projectId, extras) =>
+      setGscExtraProperties({
+        data: {
+          projectId,
+          extras: extras.map((e) => ({
+            accountId: e.accountId,
+            siteUrl: e.propertyId,
+          })),
+        },
+      }),
     disconnect: (projectId) => disconnectGsc({ data: { projectId } }),
     dependentKeys: (projectId) => [
       ["gscGrantStatus"],
+      ["combinedGsc", projectId],
+      ["dashMonthlySearch", projectId],
       ["searchPerformance", projectId],
       ["searchPerformanceTable", projectId],
       ["dashboardActivation", projectId],
@@ -217,8 +251,21 @@ export const googleProviders: Record<GoogleProvider, ProviderConfig> = {
         propertyDetail: ga4PropertyDetail(saved.propertyId),
       };
     },
+    maxExtras: 4,
+    saveExtras: (projectId, extras) =>
+      setGa4ExtraProperties({
+        data: {
+          projectId,
+          extras: extras.map((e) => ({
+            accountId: e.accountId,
+            propertyId: e.propertyId,
+          })),
+        },
+      }),
     disconnect: (projectId) => disconnectGa4({ data: { projectId } }),
     dependentKeys: (projectId) => [
+      ["dashMonthlyOther", projectId],
+      ["dashMonthlyGa4Extras", projectId],
       ["dashboardActivation", projectId],
       ["dashboardGa4Report", projectId],
     ],

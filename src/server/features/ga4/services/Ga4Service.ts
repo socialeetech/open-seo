@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { account } from "@/db/schema";
+import { account, type ga4ExtraProperties } from "@/db/schema";
 import { AppError } from "@/server/lib/errors";
 import { createGa4AdminClient } from "@/server/lib/ga4Client";
 import { Ga4AdminApiError, Ga4TokenError } from "@/server/lib/ga4Errors";
@@ -14,6 +14,11 @@ import {
   Ga4ConnectionRepository,
   type Ga4Connection,
 } from "@/server/features/ga4/repositories/Ga4ConnectionRepository";
+import { Ga4ExtraPropertyRepository } from "@/server/features/ga4/repositories/Ga4ExtraPropertyRepository";
+
+// Each extra property is read on its own for the month-on-month numbers, so
+// the number is capped to keep a request inside the Worker's outbound budget.
+export const MAX_EXTRA_GA4_PROPERTIES = 4;
 
 async function getConnection(projectId: string): Promise<Ga4Connection | null> {
   return Ga4ConnectionRepository.getByProjectId(projectId);
@@ -149,8 +154,75 @@ async function setProperty(input: {
   });
 }
 
+/** Sets the further Analytics properties this member adds beside the main one. */
+async function setExtras(input: {
+  projectId: string;
+  organizationId: string;
+  userId: string;
+  extras: { accountId: string; propertyId: string }[];
+}): Promise<{ saved: number }> {
+  const main = await Ga4ConnectionRepository.getByProjectId(input.projectId);
+  const wanted = new Map<string, { accountId: string; propertyId: string }>();
+  for (const extra of input.extras) {
+    if (main && main.propertyId === extra.propertyId) continue;
+    wanted.set(extra.propertyId, extra);
+  }
+  if (wanted.size > MAX_EXTRA_GA4_PROPERTIES) {
+    throw new AppError(
+      "VALIDATION_ERROR",
+      `Add up to ${MAX_EXTRA_GA4_PROPERTIES} more Analytics properties beside the main one.`,
+    );
+  }
+  const grants = await listGrantsForUser(input.userId);
+  const rows: (typeof ga4ExtraProperties.$inferInsert)[] = [];
+  const byAccount = new Map<string, string[]>();
+  for (const extra of wanted.values()) {
+    byAccount.set(extra.accountId, [
+      ...(byAccount.get(extra.accountId) ?? []),
+      extra.propertyId,
+    ]);
+  }
+  for (const [accountId, ids] of byAccount) {
+    if (!grants.some((grant) => grant.accountId === accountId)) {
+      throw new AppError(
+        "NOT_FOUND",
+        "That Google account isn't connected to your OpenSEO account.",
+      );
+    }
+    const available = await createGa4AdminClient({
+      userId: input.userId,
+      ga4AccountId: accountId,
+    }).listProperties();
+    for (const id of ids) {
+      const found = available.find((property) => property.propertyId === id);
+      if (!found) {
+        throw new AppError(
+          "NOT_FOUND",
+          "That Google Analytics property isn't available on your connected Google account.",
+        );
+      }
+      rows.push({
+        id: crypto.randomUUID(),
+        projectId: input.projectId,
+        organizationId: input.organizationId,
+        propertyId: found.propertyId,
+        propertyDisplayName: found.displayName,
+        connectedByUserId: input.userId,
+        ga4AccountId: accountId,
+      });
+    }
+  }
+  await Ga4ExtraPropertyRepository.replaceForUser(
+    input.projectId,
+    input.userId,
+    rows,
+  );
+  return { saved: rows.length };
+}
+
 async function disconnect(input: { projectId: string }): Promise<void> {
   await Ga4ConnectionRepository.deleteByProjectId(input.projectId);
+  await Ga4ExtraPropertyRepository.deleteByProjectId(input.projectId);
 }
 
 export const Ga4Service = {
@@ -158,5 +230,6 @@ export const Ga4Service = {
   userHasGrant,
   listPropertiesForUserWithGrantStatus,
   setProperty,
+  setExtras,
   disconnect,
 };

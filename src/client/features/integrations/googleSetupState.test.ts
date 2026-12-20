@@ -16,7 +16,11 @@ vi.mock("@/serverFunctions/ga4", () => ({
   getGa4Connection: vi.fn(),
   listGa4Properties: vi.fn(),
   setGa4Property: vi.fn(),
+  setGa4ExtraProperties: vi.fn(),
   disconnectGa4: vi.fn(),
+}));
+vi.mock("@/serverFunctions/gscProperties", () => ({
+  setGscExtraProperties: vi.fn(),
 }));
 vi.mock("@/serverFunctions/projects", () => ({ getProjects: vi.fn() }));
 vi.mock("@/serverFunctions/everyApp", () => ({ getEveryAppAccount: vi.fn() }));

@@ -4,6 +4,7 @@ import { waitUntil } from "cloudflare:workers";
 import { z } from "zod";
 import { shiftGa4Date } from "@/server/features/ga4/services/Ga4Dates";
 import { Ga4OrganicOverviewService } from "@/server/features/ga4/services/Ga4OrganicOverviewService";
+import { Ga4ExtraPropertyRepository } from "@/server/features/ga4/repositories/Ga4ExtraPropertyRepository";
 import { Ga4Service } from "@/server/features/ga4/services/Ga4Service";
 import { AppError } from "@/server/lib/errors";
 import { Ga4ReportError } from "@/server/lib/ga4Errors";
@@ -36,14 +37,16 @@ export const getGa4Connection = createServerFn({ method: "POST" })
   .middleware(requireProjectContext)
   .validator(projectScopedSchema)
   .handler(async ({ context }) => {
-    const [connection, currentUserHasGrant, googleOAuthConfigured] =
+    const [connection, currentUserHasGrant, googleOAuthConfigured, extras] =
       await Promise.all([
         Ga4Service.getConnection(context.projectId),
         Ga4Service.userHasGrant(context.userId),
         hasGoogleOAuthConfig(),
+        Ga4ExtraPropertyRepository.listByProjectId(context.projectId),
       ]);
     return {
       connected: Boolean(connection),
+      extraProperties: extras.map((x) => x.propertyDisplayName),
       canManage: hasOrgPermission(context.role, { integration: ["manage"] }),
       currentUserHasGrant,
       googleOAuthConfigured,
@@ -144,9 +147,10 @@ export const listGa4Properties = createServerFn({ method: "POST" })
   .middleware(requireProjectContext)
   .validator(projectScopedSchema)
   .handler(async ({ context }) => {
-    const [propertyList, connection] = await Promise.all([
+    const [propertyList, connection, extras] = await Promise.all([
       Ga4Service.listPropertiesForUserWithGrantStatus(context.userId),
       Ga4Service.getConnection(context.projectId),
+      Ga4ExtraPropertyRepository.listByProjectId(context.projectId),
     ]);
     return {
       accounts: propertyList.accounts.map((grant) => ({
@@ -156,9 +160,34 @@ export const listGa4Properties = createServerFn({ method: "POST" })
           isSelected:
             connection?.ga4AccountId === grant.accountId &&
             connection.propertyId === property.propertyId,
+          isExtra: extras.some((x) => x.propertyId === property.propertyId),
         })),
       })),
     };
+  });
+
+export const setGa4ExtraProperties = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(
+    projectScopedSchema.extend({
+      extras: z
+        .array(
+          z.object({
+            accountId: z.string().min(1),
+            propertyId: z.string().min(1),
+          }),
+        )
+        .max(4),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    requireOrgPermission(context, { integration: ["manage"] });
+    return Ga4Service.setExtras({
+      projectId: context.projectId,
+      organizationId: context.organizationId,
+      userId: context.userId,
+      extras: data.extras,
+    });
   });
 
 export const setGa4Property = createServerFn({ method: "POST" })

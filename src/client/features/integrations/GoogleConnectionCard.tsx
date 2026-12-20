@@ -60,6 +60,11 @@ export function GoogleConnectionCard({
   );
   const [selection, setSelection] =
     React.useState<GooglePickerSelection | null>(null);
+  // The extra properties being chosen; null until the member touches the list,
+  // so the saved ones show ticked when the picker opens.
+  const [extrasDraft, setExtrasDraft] = React.useState<
+    GooglePickerSelection[] | null
+  >(null);
   const [confirmingDisconnect, setConfirmingDisconnect] = React.useState(false);
   const titleId = React.useId();
 
@@ -84,18 +89,16 @@ export function GoogleConnectionCard({
   });
   const accounts = accountsQuery.data?.accounts ?? [];
   const savedSelection = accountsQuery.data?.selected ?? null;
+  const { extras, hadExtras } = extrasFor(
+    accountsQuery.data?.extras,
+    extrasDraft,
+    selection,
+  );
   const requiresReconnect = accounts.some(
     (account) => account.requiresReconnect,
   );
 
-  React.useEffect(() => {
-    if (!requiresReconnect) return;
-    void queryClient.invalidateQueries({
-      queryKey: googleConnectionOptions(provider, projectId).queryKey,
-    });
-    if (provider === "gsc")
-      void queryClient.invalidateQueries({ queryKey: ["gscGrantStatus"] });
-  }, [requiresReconnect, queryClient, provider, projectId]);
+  useRefreshOnReconnect(requiresReconnect, provider, projectId);
 
   React.useEffect(() => {
     if (picking && connected && !selection && savedSelection)
@@ -111,14 +114,19 @@ export function GoogleConnectionCard({
   };
   const setPropertyMutation = useMutation({
     meta: { errorToast: false },
-    mutationFn: (selected: GooglePickerSelection) =>
-      config.save(projectId, selected),
+    mutationFn: async (selected: GooglePickerSelection) => {
+      const saved = await config.save(projectId, selected);
+      if (extras.length > 0 || hadExtras)
+        await config.saveExtras(projectId, extras);
+      return saved;
+    },
     onSuccess: (saved) => {
       queryClient.setQueryData(
         connectionKey,
         (current: GoogleConnection | undefined) =>
           current ? { ...current, ...saved } : current,
       );
+      void queryClient.invalidateQueries({ queryKey: connectionKey });
       toast.success(`${config.name} connected`);
       afterChange();
     },
@@ -134,6 +142,7 @@ export function GoogleConnectionCard({
           current ? { ...current, connected: false } : current,
       );
       setSelection(null);
+      setExtrasDraft(null);
       setConfirmingDisconnect(false);
       afterChange();
     },
@@ -156,6 +165,7 @@ export function GoogleConnectionCard({
     setPropertyMutation.reset();
     disconnectMutation.reset();
     setSelection(null);
+    setExtrasDraft(null);
     setPicking(true);
   };
   const changeError = setPropertyMutation.error ?? disconnectMutation.error;
@@ -226,6 +236,7 @@ export function GoogleConnectionCard({
             detail={connection?.propertyDetail}
             canManageAccounts={hasGrant}
             email={connection?.connectedByEmail}
+            extraProperties={connection?.extraProperties}
             onChange={startPicking}
             onDisconnect={() => {
               setPropertyMutation.reset();
@@ -246,6 +257,9 @@ export function GoogleConnectionCard({
               accounts={accounts}
               selection={selection}
               onSelect={setSelection}
+              extras={extras}
+              onExtrasChange={setExtrasDraft}
+              maxExtras={config.maxExtras}
               onSave={() => selection && setPropertyMutation.mutate(selection)}
               saving={setPropertyMutation.isPending}
               actions={
@@ -257,6 +271,7 @@ export function GoogleConnectionCard({
                     onClick={() => {
                       setPicking(false);
                       setSelection(null);
+                      setExtrasDraft(null);
                       setPropertyMutation.reset();
                     }}
                   >
@@ -308,6 +323,22 @@ export function GoogleConnectionCard({
   );
 }
 
+const sameProperty = (a: GooglePickerSelection, b: GooglePickerSelection) =>
+  a.accountId === b.accountId && a.propertyId === b.propertyId;
+
+/** The extras to show and save: the member's draft, else the saved ones. The
+ *  main property is never also an extra. */
+function extrasFor(
+  saved: GooglePickerSelection[] | undefined,
+  draft: GooglePickerSelection[] | null,
+  main: GooglePickerSelection | null,
+) {
+  const list = (draft ?? saved ?? []).filter(
+    (extra) => !main || !sameProperty(extra, main),
+  );
+  return { extras: list, hadExtras: (saved?.length ?? 0) > 0 };
+}
+
 /** What the project's connection query says about the connection. */
 function connectionState(connectionQuery: UseQueryResult<GoogleConnection>) {
   const connection = connectionQuery.data;
@@ -320,6 +351,23 @@ function connectionState(connectionQuery: UseQueryResult<GoogleConnection>) {
     needsGoogleOAuthSetup:
       connectionQuery.isSuccess && !connection?.googleOAuthConfigured,
   };
+}
+
+/** An account that needs reconnecting changes what the connection shows. */
+function useRefreshOnReconnect(
+  requiresReconnect: boolean,
+  provider: GoogleProvider,
+  projectId: string,
+) {
+  const queryClient = useQueryClient();
+  React.useEffect(() => {
+    if (!requiresReconnect) return;
+    void queryClient.invalidateQueries({
+      queryKey: googleConnectionOptions(provider, projectId).queryKey,
+    });
+    if (provider === "gsc")
+      void queryClient.invalidateQueries({ queryKey: ["gscGrantStatus"] });
+  }, [requiresReconnect, queryClient, provider, projectId]);
 }
 
 /** The card's action row, when there is something to put in it. */

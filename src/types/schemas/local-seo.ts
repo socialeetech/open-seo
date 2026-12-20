@@ -73,3 +73,15 @@ export const createGbpPostSchema = localTrackerIdSchema.extend({
   url: z.url().max(2000).nullable(),
 });
 export const startGbpLinkSchema = z.object({ callbackURL: z.string().min(1) });
+
+export const setGbpExtrasSchema = z.object({
+  projectId: z.string().min(1),
+  locations: z
+    .array(
+      z.object({
+        accountName: z.string().min(1),
+        locationName: z.string().min(1),
+      }),
+    )
+    .max(10),
+});

@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { consolidate } from "@/shared/dashboard/consolidate";
 import {
+  monthlyGa4ExtrasQuery,
   monthlyOtherQuery,
   monthlySearchQuery,
   type MonthsBack,
@@ -15,10 +16,15 @@ import {
 export function useMonthly(projectId: string, months: MonthsBack = 4) {
   const search = useQuery(monthlySearchQuery(projectId, months));
   const other = useQuery(monthlyOtherQuery(projectId, months));
+  const extras = useQuery(monthlyGa4ExtrasQuery(projectId, months));
   const rows = useMemo(
     () =>
-      consolidate([...(search.data?.rows ?? []), ...(other.data?.rows ?? [])]),
-    [search.data, other.data],
+      consolidate([
+        ...(search.data?.rows ?? []),
+        ...(other.data?.rows ?? []),
+        ...(extras.data?.rows ?? []),
+      ]),
+    [search.data, other.data, extras.data],
   );
   return {
     rows,

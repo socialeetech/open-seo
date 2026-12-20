@@ -14,6 +14,7 @@ import {
 import {
   createGbpPostSchema,
   linkGbpSchema,
+  setGbpExtrasSchema,
   localTrackerIdSchema,
   startGbpLinkSchema,
 } from "@/types/schemas/local-seo";
@@ -55,6 +56,18 @@ export const linkGbpLocation = createServerFn({ method: "POST" })
       locationName: data.locationName,
     });
     return { linked: true as const };
+  });
+
+export const setGbpExtraLocations = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(setGbpExtrasSchema)
+  .handler(async ({ data, context }) => {
+    requireOrgPermission(context, { integration: ["manage"] });
+    return GbpService.setExtraLocations({
+      projectId: context.projectId,
+      userId: context.userId,
+      locations: data.locations,
+    });
   });
 
 export const unlinkGbpLocation = createServerFn({ method: "POST" })

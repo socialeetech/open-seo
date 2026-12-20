@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Panel, PanelHead, Spinner } from "@/client/components/optic";
@@ -11,10 +11,17 @@ import { getStandardErrorMessage } from "@/client/lib/error-messages";
 import {
   getGbpStatus,
   linkGbpLocation,
-  listGbpLocations,
+  setGbpExtraLocations,
   unlinkGbpLocation,
 } from "@/serverFunctions/gbp";
+import { GoogleExtraPicker } from "@/client/features/integrations/GoogleExtraPicker";
 import { GbpOverview } from "./GbpOverview";
+import {
+  GbpExtras,
+  MAX_EXTRA_PROFILES,
+  toExtraLocations,
+  useProfileOptions,
+} from "./GbpExtras";
 
 type Status = Awaited<ReturnType<typeof getGbpStatus>>;
 
@@ -97,6 +104,13 @@ function Body({
             Unlink
           </button>
         </div>
+        <GbpExtras
+          projectId={projectId}
+          trackerId={trackerId}
+          extras={status.extras}
+          takenElsewhere={status.takenElsewhere}
+          linkedLocation={status.link.locationName}
+        />
         <GbpOverview projectId={projectId} trackerId={trackerId} />
       </>
     );
@@ -109,6 +123,8 @@ function Body({
       projectId={projectId}
       trackerId={trackerId}
       title={title}
+      takenElsewhere={status.takenElsewhere}
+      extras={status.extras}
       onLinked={() => void refresh()}
     />
   );
@@ -158,20 +174,24 @@ function Picker({
   projectId,
   trackerId,
   title,
+  takenElsewhere,
+  extras,
   onLinked,
 }: {
   projectId: string;
   trackerId: string;
   title: string;
+  takenElsewhere: string[];
+  extras: { accountName: string; locationName: string; title: string }[];
   onLinked: () => void;
 }) {
-  const locations = useQuery({
-    queryKey: ["localSeo", projectId, "gbp", trackerId, "locations"],
-    queryFn: () => listGbpLocations({ data: { projectId, trackerId } }),
-    retry: false,
-  });
+  const { locations, rows } = useProfileOptions(
+    projectId,
+    trackerId,
+    takenElsewhere,
+  );
   const [choice, setChoice] = useState("");
-  const rows = useMemo(() => locations.data ?? [], [locations.data]);
+  const [extraDraft, setExtraDraft] = useState<string[] | null>(null);
   useEffect(() => {
     if (choice || rows.length === 0) return;
     const wanted = title.toLowerCase();
@@ -179,12 +199,19 @@ function Picker({
       rows.find((r) => r.location.title.toLowerCase() === wanted) ?? rows[0];
     setChoice(`${match.accountName}|${match.location.name}`);
   }, [rows, choice, title]);
+  const chosenExtras = (
+    extraDraft ?? extras.map((x) => `${x.accountName}|${x.locationName}`)
+  ).filter((key) => key !== choice);
   const link = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       const [accountName, locationName] = choice.split("|");
-      return linkGbpLocation({
+      await linkGbpLocation({
         data: { projectId, trackerId, accountName, locationName },
       });
+      if (chosenExtras.length > 0 || extras.length > 0)
+        await setGbpExtraLocations({
+          data: { projectId, locations: toExtraLocations(chosenExtras) },
+        });
     },
     onSuccess: onLinked,
     onError: (error) => toast.error(getStandardErrorMessage(error)),
@@ -203,17 +230,30 @@ function Picker({
         This Google account doesn't manage any Business Profile locations.
       </p>
     );
+  const extraOptions = rows
+    .filter(
+      (r) =>
+        !takenElsewhere.includes(r.location.name) &&
+        `${r.accountName}|${r.location.name}` !== choice,
+    )
+    .map((r) => ({
+      key: `${r.accountName}|${r.location.name}`,
+      group: r.accountLabel,
+      name: r.location.title,
+      detail: r.location.address ?? undefined,
+    }));
   return (
-    <div className="grid gap-2 text-[13px]">
+    <div className="grid gap-3 text-[13px]">
       <p>Pick the Google location that is this business.</p>
-      <div className="flex flex-wrap items-center gap-2">
-        <select
-          className="o-input min-w-[260px]"
-          value={choice}
-          onChange={(event) => setChoice(event.target.value)}
-          aria-label="Google Business Profile location"
-        >
-          {rows.map((r) => (
+      <select
+        className="o-input min-w-[260px]"
+        value={choice}
+        onChange={(event) => setChoice(event.target.value)}
+        aria-label="Google Business Profile location"
+      >
+        {rows
+          .filter((r) => !takenElsewhere.includes(r.location.name))
+          .map((r) => (
             <option
               key={`${r.accountName}|${r.location.name}`}
               value={`${r.accountName}|${r.location.name}`}
@@ -222,7 +262,16 @@ function Picker({
               {r.location.address ? ` - ${r.location.address}` : ""}
             </option>
           ))}
-        </select>
+      </select>
+      <GoogleExtraPicker
+        title="Count other profiles too"
+        hint="Added to the combined profile numbers and the dashboard's month on month. Insights and posting stay with the one above."
+        options={extraOptions}
+        chosen={chosenExtras}
+        onChange={setExtraDraft}
+        max={MAX_EXTRA_PROFILES}
+      />
+      <div>
         <button
           type="button"
           className="o-btn o-btn-primary"

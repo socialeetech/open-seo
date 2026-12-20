@@ -1,5 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import {
+  getDashboardMonthlyGa4Extras,
   getDashboardMonthlyOther,
   getDashboardMonthlySearch,
   getDashboardTrends,
@@ -14,6 +15,17 @@ export const monthlySearchQuery = (projectId: string, months: MonthsBack = 4) =>
     queryFn: () => getDashboardMonthlySearch({ data: { projectId, months } }),
     staleTime: 15 * 60_000,
     retry: false,
+  });
+
+export const monthlyGa4ExtrasQuery = (
+  projectId: string,
+  months: MonthsBack = 4,
+) =>
+  queryOptions({
+    queryKey: ["dashMonthlyGa4Extras", projectId, months],
+    queryFn: () =>
+      getDashboardMonthlyGa4Extras({ data: { projectId, months } }),
+    staleTime: 15 * 60_000,
   });
 
 export const monthlyOtherQuery = (projectId: string, months: MonthsBack = 4) =>
