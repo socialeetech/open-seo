@@ -130,3 +130,25 @@ export function summarizeBing(input: {
     pages: rollUp(input.pages, currentStart, 10),
   };
 }
+
+/** Bing's daily clicks and impressions as YYYY-MM-DD points. */
+export function bingDailyPoints(raw: unknown): Array<{
+  date: string;
+  clicks: number;
+  impressions: number;
+}> {
+  const parsed = trafficSchema.safeParse(raw);
+  if (!parsed.success) return [];
+  return parsed.data.d.flatMap((row) => {
+    const at = parseBingDate(row.Date);
+    return at === null
+      ? []
+      : [
+          {
+            date: new Date(at).toISOString().slice(0, 10),
+            clicks: row.Clicks,
+            impressions: row.Impressions,
+          },
+        ];
+  });
+}

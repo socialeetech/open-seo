@@ -3,6 +3,7 @@
 @import "shadcn/tailwind.css";
 @import "./optic.css";
 @import "./optic/dashboard.css";
+@import "./optic/dashboard-insights.css";
 @import "./optic/saved-keywords.css";
 @import "./optic/rank-tracking.css";
 @import "./optic/local-seo.css";

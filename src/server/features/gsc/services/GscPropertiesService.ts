@@ -122,6 +122,33 @@ type PropertyResult = {
   error: string | null;
 };
 
+/** Day-by-day rows for every property between two dates, one entry each, with
+ *  the ones that couldn't be read left out. Feeds the month-on-month table. */
+async function dailyAcross(projectId: string, start: string, end: string) {
+  const properties = await listProperties(projectId);
+  const loaded = await Promise.all(
+    properties.map(async (property) => {
+      try {
+        return {
+          id: property.id,
+          kind: property.kind,
+          siteUrl: property.siteUrl,
+          platform: property.platform,
+          platformHandle: property.platformHandle,
+          rows: await dailyRows(property, start, end),
+        };
+      } catch (error) {
+        console.error("Monthly GSC read failed", property.siteUrl, error);
+        return null;
+      }
+    }),
+  );
+  return {
+    total: properties.length,
+    properties: loaded.flatMap((item) => (item ? [item] : [])),
+  };
+}
+
 /** Last `days` days (ending three days ago, when Search Console data settles)
  *  against the same length before it, for every property on the project. */
 async function getCombined(input: { projectId: string; days: number }) {
@@ -241,4 +268,5 @@ export const GscPropertiesService = {
   addProperty,
   removeProperty,
   getCombined,
+  dailyAcross,
 };
