@@ -410,6 +410,17 @@ export default {
         console.error("[cron] History sync failed:", err);
       }
     }
+    // A few Business Profile scores per tick, on own installs (reads Google
+    // only, no credits). Failures are logged and never fail the tick.
+    if (!isHostedAuthMode(getAuthMode(env.AUTH_MODE))) {
+      try {
+        const { GbpScoreScheduleService } =
+          await import("@/server/features/local-seo/services/GbpScoreScheduleService");
+        await GbpScoreScheduleService.runDue();
+      } catch (err) {
+        console.error("[cron] GBP scoring failed:", err);
+      }
+    }
     for (const result of checks)
       if (result.status === "rejected") throw result.reason;
     if (watchdogError) throw watchdogError;

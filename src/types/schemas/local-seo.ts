@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SCORE_FREQUENCIES } from "@/shared/gbp/scoreSchedule";
 
 const projectId = z.string().min(1);
 export const localBusinessSchema = z
@@ -63,6 +64,10 @@ export const checkLocalWebsiteSchema = localTrackerIdSchema.extend({
 
 export const gbpScorecardSchema = localProjectSchema.extend({
   locationName: z.string().regex(/^locations\/\d+$/),
+});
+
+export const gbpScoreFrequencySchema = localProjectSchema.extend({
+  frequency: z.enum(SCORE_FREQUENCIES),
 });
 
 export const linkGbpSchema = localTrackerIdSchema.extend({

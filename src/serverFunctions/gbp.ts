@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { GbpScorecardService } from "@/server/features/local-seo/services/GbpScorecardService";
+import { GbpScoreScheduleService } from "@/server/features/local-seo/services/GbpScoreScheduleService";
 import { GbpService } from "@/server/features/local-seo/services/GbpService";
 import { requireOrgPermission } from "@/server/auth/org-gate";
 import {
@@ -14,6 +15,7 @@ import {
 } from "./middleware";
 import {
   createGbpPostSchema,
+  gbpScoreFrequencySchema,
   gbpScorecardSchema,
   localProjectSchema,
   linkGbpSchema,
@@ -114,6 +116,20 @@ export const listGbpScoreProfiles = createServerFn({ method: "POST" })
   .handler(({ context }) =>
     GbpScorecardService.listProfiles(context.projectId),
   );
+
+export const getGbpScoreSchedule = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(localProjectSchema)
+  .handler(({ context }) => GbpScoreScheduleService.get(context.projectId));
+
+export const setGbpScoreSchedule = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(gbpScoreFrequencySchema)
+  .handler(async ({ data, context }) => {
+    requireOrgPermission(context, { integration: ["manage"] });
+    await GbpScoreScheduleService.set(context.projectId, data.frequency);
+    return GbpScoreScheduleService.get(context.projectId);
+  });
 
 export const getGbpReviews = createServerFn({ method: "POST" })
   .middleware(requireProjectContext)

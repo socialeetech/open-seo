@@ -17,6 +17,7 @@ import {
   setGbpExtraLocations,
 } from "@/serverFunctions/gbp";
 import { MAX_EXTRA_PROFILES, toExtraLocations } from "./GbpExtras";
+import { GbpScoreSchedule } from "./GbpScoreSchedule";
 import { NameSummary } from "./NameSummary";
 import { scoreProfilesKey } from "./GbpScorecards";
 
@@ -89,6 +90,7 @@ export function GbpQuickLink({ projectId }: { projectId: string }) {
           <NameSummary label="Linked:" names={names} />
         </div>
       ) : null}
+      {data.connected ? <GbpScoreSchedule projectId={projectId} /> : null}
       {!data.connected ? (
         <div className="grid gap-2 text-[13px]">
           <p>

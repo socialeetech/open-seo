@@ -6,6 +6,7 @@ import { getStandardErrorMessage } from "@/client/lib/error-messages";
 import { getGbpScorecard, listGbpScoreProfiles } from "@/serverFunctions/gbp";
 import { averageChange, summarizeScores } from "@/shared/gbp/scoreSummary";
 import { scoreTrend } from "@/shared/gbp/scoreTrend";
+import { GbpScoreSchedule } from "./GbpScoreSchedule";
 import { GbpScoreView } from "./GbpScoreView";
 
 export type GbpScoreProfile = Awaited<
@@ -75,6 +76,7 @@ export function GbpScorecards({ projectId }: { projectId: string }) {
         replies, services, name, description, NAP match, photos, posts and
         contact details. The fixes are ordered by how many points they add.
       </p>
+      <GbpScoreSchedule projectId={projectId} />
       {summary.scored > 0 ? (
         <p className="text-[13px]">
           <b>{summary.scored}</b> of {summary.total} scored, average{" "}

@@ -215,4 +215,18 @@ async function listProfiles(projectId: string) {
   }));
 }
 
-export const GbpScorecardService = { getScorecard, listProfiles };
+/** Every linked profile's location name, in a steady order so a round that
+ *  spans several cron ticks can pick up where it left off. */
+async function locationNames(projectId: string) {
+  const all = await sources(projectId);
+  return sort(
+    all.map((s) => s.locationName),
+    (a, b) => a.localeCompare(b),
+  );
+}
+
+export const GbpScorecardService = {
+  getScorecard,
+  listProfiles,
+  locationNames,
+};

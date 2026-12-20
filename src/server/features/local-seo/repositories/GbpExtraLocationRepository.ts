@@ -39,4 +39,16 @@ async function replaceForUser(
   }
 }
 
-export const GbpExtraLocationRepository = { listByProjectId, replaceForUser };
+/** Every project that has extra profiles linked, once each. */
+async function listProjectIds(): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ projectId: gbpExtraLocations.projectId })
+    .from(gbpExtraLocations);
+  return rows.map((r) => r.projectId);
+}
+
+export const GbpExtraLocationRepository = {
+  listByProjectId,
+  listProjectIds,
+  replaceForUser,
+};
