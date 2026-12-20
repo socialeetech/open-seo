@@ -31,6 +31,13 @@ export const getDashboardMonthlyGa4Extras = createServerFn({ method: "POST" })
     DashboardMonthlyService.ga4Extras(context.projectId, data.months),
   );
 
+export const getDashboardMonthlyGbpPage = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(monthly.extend({ page: z.number().int().min(1).max(50) }))
+  .handler(async ({ data, context }) =>
+    DashboardMonthlyService.gbpPage(context.projectId, data.months, data.page),
+  );
+
 export const getDashboardTrends = createServerFn({ method: "POST" })
   .middleware(requireProjectContext)
   .validator(projectScoped)

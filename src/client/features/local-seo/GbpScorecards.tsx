@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { sort } from "remeda";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Panel, PanelHead, Spinner } from "@/client/components/optic";
 import { getStandardErrorMessage } from "@/client/lib/error-messages";
 import { getGbpScorecard, listGbpScoreProfiles } from "@/serverFunctions/gbp";
+import { averageChange, summarizeScores } from "@/shared/gbp/scoreSummary";
 import { scoreTrend } from "@/shared/gbp/scoreTrend";
 import { GbpScoreView } from "./GbpScoreView";
 
@@ -13,6 +15,31 @@ export type GbpScoreProfile = Awaited<
 export const scoreProfilesKey = (projectId: string) =>
   ["gbpScoreProfiles", projectId] as const;
 
+const PAGE = 20;
+const MANY = 6;
+
+type Order = "weakest" | "name" | "unscored";
+
+function sortProfiles(profiles: GbpScoreProfile[], order: Order) {
+  const score = (p: GbpScoreProfile) => scoreTrend(p.history).latest?.score;
+  return sort(profiles, (a, b) => {
+    if (order === "name") return a.title.localeCompare(b.title);
+    const x = score(a);
+    const y = score(b);
+    if (order === "unscored") {
+      if ((x === undefined) !== (y === undefined))
+        return x === undefined ? -1 : 1;
+      return (x ?? 0) - (y ?? 0);
+    }
+    // Weakest first, the ones never scored at the end.
+    if (x === undefined && y === undefined)
+      return a.title.localeCompare(b.title);
+    if (x === undefined) return 1;
+    if (y === undefined) return -1;
+    return x - y;
+  });
+}
+
 /** A score and a ranked fix list for every Business Profile on the project. */
 export function GbpScorecards({ projectId }: { projectId: string }) {
   const profiles = useQuery({
@@ -20,33 +47,100 @@ export function GbpScorecards({ projectId }: { projectId: string }) {
     queryFn: () => listGbpScoreProfiles({ data: { projectId } }),
     retry: false,
   });
+  const [find, setFind] = useState("");
+  const [order, setOrder] = useState<Order>("weakest");
+  const [limit, setLimit] = useState(PAGE);
+  const all = profiles.data;
+  const rows = useMemo(() => {
+    const needle = find.trim().toLowerCase();
+    const kept = (all ?? []).filter(
+      (p) => !needle || p.title.toLowerCase().includes(needle),
+    );
+    return sortProfiles(kept, order);
+  }, [all, find, order]);
   // Nothing linked yet: the card stays out of the way.
-  if (!profiles.data || profiles.data.length === 0) return null;
+  if (!all || all.length === 0) return null;
+  const summary = summarizeScores(all);
+  const change = averageChange(all);
+  const many = all.length > MANY;
   return (
     <Panel labelledBy="gbs-head">
       <PanelHead
         id="gbs-head"
         title="Business profile scorecards"
-        count={profiles.data.length}
+        count={all.length}
       />
       <p className="o-hint">
         Each profile is read from Google and scored on categories, reviews and
         replies, services, name, description, NAP match, photos, posts and
         contact details. The fixes are ordered by how many points they add.
       </p>
+      {summary.scored > 0 ? (
+        <p className="text-[13px]">
+          <b>{summary.scored}</b> of {summary.total} scored, average{" "}
+          <b>{summary.average}</b>
+          {change === null
+            ? ""
+            : ` (${change >= 0 ? "+" : ""}${change} vs a month ago)`}
+          {summary.weak > 0 ? `, ${summary.weak} below 60` : ""}.
+        </p>
+      ) : null}
+      {many ? (
+        <div className="o-ws-extra-tools">
+          <input
+            type="search"
+            className="o-input"
+            value={find}
+            placeholder="Search profiles"
+            aria-label="Search profiles"
+            onChange={(event) => {
+              setFind(event.currentTarget.value);
+              setLimit(PAGE);
+            }}
+          />
+          <select
+            className="o-input"
+            value={order}
+            aria-label="Order profiles"
+            onChange={(event) => {
+              const next = ORDERS.find((o) => o === event.currentTarget.value);
+              if (next) setOrder(next);
+            }}
+          >
+            <option value="weakest">Weakest first</option>
+            <option value="unscored">Not scored first</option>
+            <option value="name">By name</option>
+          </select>
+        </div>
+      ) : null}
       <ul className="o-gbs-list">
-        {profiles.data.map((profile) => (
+        {rows.slice(0, limit).map((profile) => (
           <ProfileRow
             key={profile.locationName}
             projectId={projectId}
             profile={profile}
-            startOpen={profiles.data.length === 1}
+            startOpen={all.length === 1}
           />
         ))}
       </ul>
+      {rows.length === 0 ? (
+        <p className="o-hint">No profile matches that search.</p>
+      ) : null}
+      {rows.length > limit ? (
+        <button
+          type="button"
+          className="o-btn o-btn-secondary o-sm mt-2"
+          onClick={() => setLimit(limit + PAGE)}
+        >
+          Show {Math.min(PAGE, rows.length - limit)} more ({rows.length - limit}{" "}
+          left)
+        </button>
+      ) : null}
     </Panel>
   );
 }
+
+const ORDERS: Order[] = ["weakest", "unscored", "name"];
 
 function ProfileRow({
   projectId,

@@ -16,7 +16,12 @@ const WINDOW_DAYS = 28;
 // Google's performance numbers trail by a few days. One call per profile, so
 // the cap keeps a request well inside the Worker's outbound-call budget.
 const LAG_DAYS = 3;
-const MAX_PROFILES = 12;
+// A brand can have hundreds of stores, so profiles are read a page at a time
+// and the caller adds the pages up. The first monthly page is smaller because
+// it shares a request with the other sources.
+const TOTALS_PAGE = 20;
+export const DAILY_FIRST_PAGE = 8;
+export const DAILY_PAGE = 20;
 
 const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
@@ -56,10 +61,36 @@ async function profileSources(projectId: string): Promise<ProfileSource[]> {
   return out;
 }
 
-async function getTotals(projectId: string) {
-  const links = (await profileSources(projectId)).slice(0, MAX_PROFILES);
+/** One access token per Google account for a whole request, not one per store. */
+function tokenReader() {
+  const cache = new Map<string, Promise<string>>();
+  return (link: { connectedByUserId: string; googleAccountId: string }) => {
+    const key = `${link.connectedByUserId}:${link.googleAccountId}`;
+    let token = cache.get(key);
+    if (!token) {
+      token = getGoogleAccessToken({
+        userId: link.connectedByUserId,
+        providerId: GBP_OAUTH_PROVIDER_ID,
+        accountId: link.googleAccountId,
+      });
+      cache.set(key, token);
+    }
+    return token;
+  };
+}
+
+async function getTotals(projectId: string, page: number) {
+  const all = await profileSources(projectId);
+  const pages = Math.max(1, Math.ceil(all.length / TOTALS_PAGE));
+  const links = all.slice(page * TOTALS_PAGE, (page + 1) * TOTALS_PAGE);
   if (links.length === 0)
-    return { profiles: [] as ProfileRow[], combined: null };
+    return {
+      profiles: [] as ProfileRow[],
+      combined: null,
+      total: all.length,
+      pages,
+    };
+  const tokenFor = tokenReader();
 
   const end = Date.now() - LAG_DAYS * DAY_MS;
   const currentStart = end - (WINDOW_DAYS - 1) * DAY_MS;
@@ -69,11 +100,7 @@ async function getTotals(projectId: string) {
   const profiles = await Promise.all(
     links.map(async (link): Promise<ProfileRow> => {
       try {
-        const token = await getGoogleAccessToken({
-          userId: link.connectedByUserId,
-          providerId: GBP_OAUTH_PROVIDER_ID,
-          accountId: link.googleAccountId,
-        });
+        const token = await tokenFor(link);
         const insights = await GbpClient.getInsights(
           token,
           link.locationName,
@@ -116,6 +143,8 @@ async function getTotals(projectId: string) {
       previous: sum((row) => row.previous),
       days: WINDOW_DAYS,
     },
+    total: all.length,
+    pages,
   };
 }
 
@@ -124,15 +153,31 @@ type DaySeries = Array<{ date: string; value: number }>;
 const toSeries = (map: Map<string, number>): DaySeries =>
   [...map].map(([date, value]) => ({ date, value }));
 
-/** Daily views, calls, website clicks and directions, added up across every
- *  linked profile, for building months. null when no profile is linked. */
+/** The profiles one monthly page reads: a short first page, then full ones. */
+function dailySlice<T>(all: T[], page: number): T[] {
+  if (page === 0) return all.slice(0, DAILY_FIRST_PAGE);
+  const from = DAILY_FIRST_PAGE + (page - 1) * DAILY_PAGE;
+  return all.slice(from, from + DAILY_PAGE);
+}
+
+/** Daily views, calls, website clicks and directions, added up across one page
+ *  of the linked profiles, for building months. `pages` says how many pages
+ *  there are, and the series is null when this page has no profile. */
 async function getDaily(
   projectId: string,
   start: string,
   end: string,
-): Promise<Record<keyof ProfileTotals, DaySeries> | null> {
-  const links = (await profileSources(projectId)).slice(0, 8);
-  if (links.length === 0) return null;
+  page: number,
+): Promise<{
+  series: Record<keyof ProfileTotals, DaySeries> | null;
+  pages: number;
+}> {
+  const all = await profileSources(projectId);
+  const pages =
+    1 + Math.max(0, Math.ceil((all.length - DAILY_FIRST_PAGE) / DAILY_PAGE));
+  const links = dailySlice(all, page);
+  if (links.length === 0) return { series: null, pages };
+  const tokenFor = tokenReader();
   const fields = ["views", "calls", "websiteClicks", "directions"] as const;
   const sums: Record<keyof ProfileTotals, Map<string, number>> = {
     views: new Map(),
@@ -143,11 +188,7 @@ async function getDaily(
   await Promise.all(
     links.map(async (link) => {
       try {
-        const token = await getGoogleAccessToken({
-          userId: link.connectedByUserId,
-          providerId: GBP_OAUTH_PROVIDER_ID,
-          accountId: link.googleAccountId,
-        });
+        const token = await tokenFor(link);
         const insights = await GbpClient.getInsights(
           token,
           link.locationName,
@@ -166,10 +207,13 @@ async function getDaily(
     }),
   );
   return {
-    views: toSeries(sums.views),
-    calls: toSeries(sums.calls),
-    websiteClicks: toSeries(sums.websiteClicks),
-    directions: toSeries(sums.directions),
+    series: {
+      views: toSeries(sums.views),
+      calls: toSeries(sums.calls),
+      websiteClicks: toSeries(sums.websiteClicks),
+      directions: toSeries(sums.directions),
+    },
+    pages,
   };
 }
 

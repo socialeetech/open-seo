@@ -160,6 +160,55 @@ async function channelRows(projectId: string, day: string, months: number) {
   ];
 }
 
+type LocalSeries = NonNullable<
+  Awaited<ReturnType<typeof LocalTotalsService.getDaily>>["series"]
+>;
+
+/** The four profile rows. Pages after the first use another id suffix but the
+ *  same family, so the consolidated view adds them to the first page. */
+function gbpRows(
+  local: LocalSeries,
+  day: string,
+  months: number,
+  suffix: string,
+): MonthlyRow[] {
+  const meta = {
+    group: "local" as const,
+    source: "Google Business Profiles",
+    scope: "All profiles together",
+  };
+  const one = (id: string, label: string, points: DayPoint[]): MonthlyRow[] =>
+    keep(
+      countRow(
+        { ...meta, id: `${id}${suffix}`, label, family: id },
+        points,
+        day,
+        months,
+      ),
+    );
+  return [
+    ...one("gbp-views", "Views on Search and Maps", local.views),
+    ...one("gbp-calls", "Calls", local.calls),
+    ...one("gbp-web", "Website clicks", local.websiteClicks),
+    ...one("gbp-directions", "Direction requests", local.directions),
+  ];
+}
+
+/** A further page of Business Profile stores, for brands with many of them. */
+async function gbpPage(projectId: string, months: number, page: number) {
+  const day = today();
+  const start = monthsBack(day, months);
+  const local = await LocalTotalsService.getDaily(
+    projectId,
+    start,
+    addDays(day, -3),
+    page,
+  );
+  return {
+    rows: local.series ? gbpRows(local.series, day, months, `-p${page}`) : [],
+  };
+}
+
 async function everythingElse(projectId: string, months: number) {
   const day = today();
   const start = monthsBack(day, months);
@@ -167,7 +216,7 @@ async function everythingElse(projectId: string, months: number) {
     readDailySeries(projectId, start, addDays(day, -1)),
     readKeyEvents(projectId, start, addDays(day, -1)),
     BingService.getDaily(projectId).catch(() => null),
-    LocalTotalsService.getDaily(projectId, start, addDays(day, -3)).catch(
+    LocalTotalsService.getDaily(projectId, start, addDays(day, -3), 0).catch(
       () => null,
     ),
     channelRows(projectId, day, months).catch(() => [] as MonthlyRow[]),
@@ -246,43 +295,9 @@ async function everythingElse(projectId: string, months: number) {
       ),
     );
   }
-  if (local) {
-    const meta = {
-      group: "local" as const,
-      source: "Google Business Profiles",
-      scope: "All profiles together",
-    };
-    rows.push(
-      ...build(
-        {
-          ...meta,
-          id: "gbp-views",
-          label: "Views on Search and Maps",
-          family: "gbp-views",
-        },
-        local.views,
-      ),
-      ...build(
-        { ...meta, id: "gbp-calls", label: "Calls", family: "gbp-calls" },
-        local.calls,
-      ),
-      ...build(
-        { ...meta, id: "gbp-web", label: "Website clicks", family: "gbp-web" },
-        local.websiteClicks,
-      ),
-      ...build(
-        {
-          ...meta,
-          id: "gbp-directions",
-          label: "Direction requests",
-          family: "gbp-directions",
-        },
-        local.directions,
-      ),
-    );
-  }
+  if (local?.series) rows.push(...gbpRows(local.series, day, months, ""));
   rows.push(...channels);
-  return { today: day, months, rows };
+  return { today: day, months, rows, gbpPages: local?.pages ?? 1 };
 }
 
 /** The further Analytics properties on the project, each read on its own. They
@@ -335,4 +350,9 @@ async function ga4Extras(projectId: string, months: number) {
   return { today: day, months, rows };
 }
 
-export const DashboardMonthlyService = { search, everythingElse, ga4Extras };
+export const DashboardMonthlyService = {
+  search,
+  everythingElse,
+  ga4Extras,
+  gbpPage,
+};

@@ -17,6 +17,7 @@ import {
   setGbpExtraLocations,
 } from "@/serverFunctions/gbp";
 import { MAX_EXTRA_PROFILES, toExtraLocations } from "./GbpExtras";
+import { NameSummary } from "./NameSummary";
 import { scoreProfilesKey } from "./GbpScorecards";
 
 const keyOf = (row: { accountName: string; locationName: string }) =>
@@ -84,9 +85,9 @@ export function GbpQuickLink({ projectId }: { projectId: string }) {
     <Panel labelledBy="gbq-head">
       <PanelHead id="gbq-head" title="Link Business Profiles" />
       {names.length > 0 ? (
-        <p className="mb-2 text-[13px]">
-          Linked: <b>{names.join(", ")}</b>
-        </p>
+        <div className="mb-2 text-[13px]">
+          <NameSummary label="Linked:" names={names} />
+        </div>
       ) : null}
       {!data.connected ? (
         <div className="grid gap-2 text-[13px]">

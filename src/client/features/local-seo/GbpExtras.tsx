@@ -8,8 +8,9 @@ import {
 } from "@/client/features/integrations/GoogleExtraPicker";
 import { getStandardErrorMessage } from "@/client/lib/error-messages";
 import { listGbpLocations, setGbpExtraLocations } from "@/serverFunctions/gbp";
+import { NameSummary } from "./NameSummary";
 
-export const MAX_EXTRA_PROFILES = 10;
+export const MAX_EXTRA_PROFILES = 300;
 
 type Row = Awaited<ReturnType<typeof listGbpLocations>>[number];
 export type ExtraLocation = { accountName: string; locationName: string };
@@ -95,10 +96,10 @@ export function GbpExtras({
   return (
     <div className="mb-3 grid gap-2 text-[13px]">
       {extras.length > 0 ? (
-        <p>
-          Also counted in the totals:{" "}
-          <b>{extras.map((x) => x.title).join(", ")}</b>
-        </p>
+        <NameSummary
+          label="Also counted in the totals:"
+          names={extras.map((x) => x.title)}
+        />
       ) : null}
       {editing ? (
         locations.isPending ? (

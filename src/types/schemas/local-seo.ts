@@ -87,5 +87,5 @@ export const setGbpExtrasSchema = z.object({
         locationName: z.string().min(1),
       }),
     )
-    .max(10),
+    .max(300),
 });
