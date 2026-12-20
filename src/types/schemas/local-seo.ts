@@ -61,6 +61,10 @@ export const checkLocalWebsiteSchema = localTrackerIdSchema.extend({
   website: z.string().trim().max(300).optional(),
 });
 
+export const gbpScorecardSchema = localProjectSchema.extend({
+  locationName: z.string().regex(/^locations\/\d+$/),
+});
+
 export const linkGbpSchema = localTrackerIdSchema.extend({
   accountName: z.string().regex(/^accounts\/\d+$/),
   locationName: z.string().regex(/^locations\/\d+$/),

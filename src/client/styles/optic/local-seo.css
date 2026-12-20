@@ -1251,3 +1251,138 @@
     justify-content: flex-start;
   }
 }
+
+/* Business profile scorecards */
+.o-area-local-seo .o-gbs-list,
+.o-gbs-list {
+  display: grid;
+  gap: 10px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.o-gbs-row {
+  border: 1px solid var(--o-line);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.o-gbs-row-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.o-gbs-view {
+  display: grid;
+  gap: 12px;
+  margin-top: 10px;
+}
+.o-gbs-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+.o-gbs-score {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+.o-gbs-score b {
+  font-size: 40px;
+  line-height: 1;
+}
+.o-gbs-score.o-good b {
+  color: var(--o-good, #1a7f4b);
+}
+.o-gbs-score.o-warn b {
+  color: var(--o-warn, #b26a00);
+}
+.o-gbs-score.o-bad b {
+  color: var(--o-bad, #c0392b);
+}
+.o-gbs-label {
+  font-weight: 600;
+  margin: 0;
+}
+.o-gbs-checks {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.o-gbs-checks th,
+.o-gbs-checks td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--o-line);
+  vertical-align: top;
+}
+.o-gbs-bar {
+  position: relative;
+  display: inline-block;
+  width: 90px;
+  height: 16px;
+  border-radius: 8px;
+  background: var(--o-line);
+  overflow: hidden;
+}
+.o-gbs-bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  opacity: 0.35;
+  background: currentColor;
+}
+.o-gbs-bar i.o-good {
+  background: var(--o-good, #1a7f4b);
+  opacity: 0.55;
+}
+.o-gbs-bar i.o-warn {
+  background: var(--o-warn, #b26a00);
+  opacity: 0.55;
+}
+.o-gbs-bar i.o-bad {
+  background: var(--o-bad, #c0392b);
+  opacity: 0.55;
+}
+.o-gbs-bar em {
+  position: relative;
+  font-style: normal;
+  font-size: 11px;
+  padding-left: 6px;
+}
+.o-gbs-h {
+  font-size: 14px;
+  margin: 4px 0 0;
+}
+.o-gbs-actions {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding-left: 18px;
+}
+.o-gbs-action-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.o-gbs-gain {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--o-good, #1a7f4b);
+}
+.o-gbs-basis {
+  font-size: 11px;
+  opacity: 0.7;
+}
+.o-gbs-actions ul {
+  margin: 4px 0 0;
+  padding-left: 16px;
+  font-size: 13px;
+}
+@media (max-width: 640px) {
+  .o-gbs-checks {
+    display: block;
+    overflow-x: auto;
+  }
+}

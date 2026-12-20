@@ -191,4 +191,4 @@ async function checkWebsite(
   };
 }
 
-export const LocalAuditService = { getAudit, checkWebsite };
+export const LocalAuditService = { getAudit, checkWebsite, fetchHomepage };
