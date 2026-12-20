@@ -92,6 +92,30 @@ async function getStatus(projectId: string, trackerId: string, userId: string) {
   };
 }
 
+/** The connection and the linked profiles for the whole project, before any business is tracked. */
+async function getProjectStatus(projectId: string, userId: string) {
+  const [configured, grant, extras, links] = await Promise.all([
+    hasGoogleOAuthConfig(),
+    GbpRepository.getGrant(userId),
+    GbpExtraLocationRepository.listByProjectId(projectId),
+    GbpRepository.listLinks(projectId),
+  ]);
+  return {
+    configured,
+    connected: grant !== null,
+    extras: extras.map((x) => ({
+      locationName: x.locationName,
+      accountName: x.accountName,
+      title: x.title,
+    })),
+    // Locations a tracker already uses: they count already, so the picker leaves them out.
+    linked: links.map((l) => ({
+      locationName: l.locationName,
+      title: l.title,
+    })),
+  };
+}
+
 /** Every location in every account the signed-in Google user manages. */
 async function listLocations(userId: string) {
   const grant = await GbpRepository.getGrant(userId);
@@ -363,6 +387,7 @@ async function createPost(input: {
 export const GbpService = {
   setExtraLocations,
   getStatus,
+  getProjectStatus,
   listLocations,
   link: linkLocation,
   unlink,
