@@ -22,6 +22,8 @@ export type MonthlyRow = {
   /** Which part of the dashboard owns it: search, site, local, channels. */
   group: "search" | "site" | "ai" | "local" | "channels";
   source: string;
+  /** Rows of one family add up into a single consolidated row. */
+  family: string;
   /** What the row belongs to inside its group, e.g. a Search Console property. */
   scope?: string;
   unit: RowUnit;
@@ -30,7 +32,10 @@ export type MonthlyRow = {
 };
 
 export function countRow(
-  meta: Pick<MonthlyRow, "id" | "label" | "group" | "source" | "scope">,
+  meta: Pick<
+    MonthlyRow,
+    "id" | "label" | "group" | "source" | "scope" | "family"
+  >,
   points: DayPoint[] | null,
   today: string,
   count = 4,
@@ -56,7 +61,10 @@ export type PositionDay = {
 
 /** Average position per month, weighted by impressions like Search Console. */
 export function positionRow(
-  meta: Pick<MonthlyRow, "id" | "label" | "group" | "source" | "scope">,
+  meta: Pick<
+    MonthlyRow,
+    "id" | "label" | "group" | "source" | "scope" | "family"
+  >,
   days: PositionDay[] | null,
   today: string,
   count = 4,

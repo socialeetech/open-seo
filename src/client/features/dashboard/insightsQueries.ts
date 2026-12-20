@@ -6,18 +6,20 @@ import {
   getDashboardWork,
 } from "@/serverFunctions/dashboardInsights";
 
-export const monthlySearchQuery = (projectId: string) =>
+export type MonthsBack = 4 | 6 | 12;
+
+export const monthlySearchQuery = (projectId: string, months: MonthsBack = 4) =>
   queryOptions({
-    queryKey: ["dashMonthlySearch", projectId],
-    queryFn: () => getDashboardMonthlySearch({ data: { projectId } }),
+    queryKey: ["dashMonthlySearch", projectId, months],
+    queryFn: () => getDashboardMonthlySearch({ data: { projectId, months } }),
     staleTime: 15 * 60_000,
     retry: false,
   });
 
-export const monthlyOtherQuery = (projectId: string) =>
+export const monthlyOtherQuery = (projectId: string, months: MonthsBack = 4) =>
   queryOptions({
-    queryKey: ["dashMonthlyOther", projectId],
-    queryFn: () => getDashboardMonthlyOther({ data: { projectId } }),
+    queryKey: ["dashMonthlyOther", projectId, months],
+    queryFn: () => getDashboardMonthlyOther({ data: { projectId, months } }),
     staleTime: 15 * 60_000,
     retry: false,
   });

@@ -71,6 +71,7 @@ import { Route as AppPProjectIdLabRouteImport } from './routes/_app/p/$projectId
 import { Route as AppPProjectIdLinkMapRouteImport } from './routes/_app/p/$projectId/link-map'
 import { Route as AppPProjectIdLocalIntelRouteImport } from './routes/_app/p/$projectId/local-intel'
 import { Route as AppPProjectIdLocalSeoRouteImport } from './routes/_app/p/$projectId/local-seo'
+import { Route as AppPProjectIdMonthOnMonthRouteImport } from './routes/_app/p/$projectId/month-on-month'
 import { Route as AppPProjectIdPageSpeedRouteImport } from './routes/_app/p/$projectId/page-speed'
 import { Route as AppPProjectIdPagesRouteImport } from './routes/_app/p/$projectId/pages'
 import { Route as AppPProjectIdPromptExplorerRouteImport } from './routes/_app/p/$projectId/prompt-explorer'
@@ -419,6 +420,12 @@ const AppPProjectIdLocalSeoRoute = AppPProjectIdLocalSeoRouteImport.update({
   path: '/local-seo',
   getParentRoute: () => AppPProjectIdRouteRoute,
 } as any)
+const AppPProjectIdMonthOnMonthRoute =
+  AppPProjectIdMonthOnMonthRouteImport.update({
+    id: '/month-on-month',
+    path: '/month-on-month',
+    getParentRoute: () => AppPProjectIdRouteRoute,
+  } as any)
 const AppPProjectIdPageSpeedRoute = AppPProjectIdPageSpeedRouteImport.update({
   id: '/page-speed',
   path: '/page-speed',
@@ -642,6 +649,7 @@ export interface FileRoutesByFullPath {
   '/p/$projectId/link-map': typeof AppPProjectIdLinkMapRoute
   '/p/$projectId/local-intel': typeof AppPProjectIdLocalIntelRoute
   '/p/$projectId/local-seo': typeof AppPProjectIdLocalSeoRouteWithChildren
+  '/p/$projectId/month-on-month': typeof AppPProjectIdMonthOnMonthRoute
   '/p/$projectId/page-speed': typeof AppPProjectIdPageSpeedRoute
   '/p/$projectId/pages': typeof AppPProjectIdPagesRoute
   '/p/$projectId/prompt-explorer': typeof AppPProjectIdPromptExplorerRoute
@@ -728,6 +736,7 @@ export interface FileRoutesByTo {
   '/p/$projectId/lab': typeof AppPProjectIdLabRoute
   '/p/$projectId/link-map': typeof AppPProjectIdLinkMapRoute
   '/p/$projectId/local-intel': typeof AppPProjectIdLocalIntelRoute
+  '/p/$projectId/month-on-month': typeof AppPProjectIdMonthOnMonthRoute
   '/p/$projectId/page-speed': typeof AppPProjectIdPageSpeedRoute
   '/p/$projectId/pages': typeof AppPProjectIdPagesRoute
   '/p/$projectId/prompt-explorer': typeof AppPProjectIdPromptExplorerRoute
@@ -820,6 +829,7 @@ export interface FileRoutesById {
   '/_app/p/$projectId/link-map': typeof AppPProjectIdLinkMapRoute
   '/_app/p/$projectId/local-intel': typeof AppPProjectIdLocalIntelRoute
   '/_app/p/$projectId/local-seo': typeof AppPProjectIdLocalSeoRouteWithChildren
+  '/_app/p/$projectId/month-on-month': typeof AppPProjectIdMonthOnMonthRoute
   '/_app/p/$projectId/page-speed': typeof AppPProjectIdPageSpeedRoute
   '/_app/p/$projectId/pages': typeof AppPProjectIdPagesRoute
   '/_app/p/$projectId/prompt-explorer': typeof AppPProjectIdPromptExplorerRoute
@@ -912,6 +922,7 @@ export interface FileRouteTypes {
     | '/p/$projectId/link-map'
     | '/p/$projectId/local-intel'
     | '/p/$projectId/local-seo'
+    | '/p/$projectId/month-on-month'
     | '/p/$projectId/page-speed'
     | '/p/$projectId/pages'
     | '/p/$projectId/prompt-explorer'
@@ -998,6 +1009,7 @@ export interface FileRouteTypes {
     | '/p/$projectId/lab'
     | '/p/$projectId/link-map'
     | '/p/$projectId/local-intel'
+    | '/p/$projectId/month-on-month'
     | '/p/$projectId/page-speed'
     | '/p/$projectId/pages'
     | '/p/$projectId/prompt-explorer'
@@ -1089,6 +1101,7 @@ export interface FileRouteTypes {
     | '/_app/p/$projectId/link-map'
     | '/_app/p/$projectId/local-intel'
     | '/_app/p/$projectId/local-seo'
+    | '/_app/p/$projectId/month-on-month'
     | '/_app/p/$projectId/page-speed'
     | '/_app/p/$projectId/pages'
     | '/_app/p/$projectId/prompt-explorer'
@@ -1591,6 +1604,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPProjectIdLocalSeoRouteImport
       parentRoute: typeof AppPProjectIdRouteRoute
     }
+    '/_app/p/$projectId/month-on-month': {
+      id: '/_app/p/$projectId/month-on-month'
+      path: '/month-on-month'
+      fullPath: '/p/$projectId/month-on-month'
+      preLoaderRoute: typeof AppPProjectIdMonthOnMonthRouteImport
+      parentRoute: typeof AppPProjectIdRouteRoute
+    }
     '/_app/p/$projectId/page-speed': {
       id: '/_app/p/$projectId/page-speed'
       path: '/page-speed'
@@ -1899,6 +1919,7 @@ interface AppPProjectIdRouteRouteChildren {
   AppPProjectIdLinkMapRoute: typeof AppPProjectIdLinkMapRoute
   AppPProjectIdLocalIntelRoute: typeof AppPProjectIdLocalIntelRoute
   AppPProjectIdLocalSeoRoute: typeof AppPProjectIdLocalSeoRouteWithChildren
+  AppPProjectIdMonthOnMonthRoute: typeof AppPProjectIdMonthOnMonthRoute
   AppPProjectIdPageSpeedRoute: typeof AppPProjectIdPageSpeedRoute
   AppPProjectIdPagesRoute: typeof AppPProjectIdPagesRoute
   AppPProjectIdPromptExplorerRoute: typeof AppPProjectIdPromptExplorerRoute
@@ -1934,6 +1955,7 @@ const AppPProjectIdRouteRouteChildren: AppPProjectIdRouteRouteChildren = {
   AppPProjectIdLinkMapRoute: AppPProjectIdLinkMapRoute,
   AppPProjectIdLocalIntelRoute: AppPProjectIdLocalIntelRoute,
   AppPProjectIdLocalSeoRoute: AppPProjectIdLocalSeoRouteWithChildren,
+  AppPProjectIdMonthOnMonthRoute: AppPProjectIdMonthOnMonthRoute,
   AppPProjectIdPageSpeedRoute: AppPProjectIdPageSpeedRoute,
   AppPProjectIdPagesRoute: AppPProjectIdPagesRoute,
   AppPProjectIdPromptExplorerRoute: AppPProjectIdPromptExplorerRoute,
