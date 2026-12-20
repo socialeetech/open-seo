@@ -25,6 +25,7 @@ import {
 } from "@/serverFunctions/local-seo";
 import { localAreaLabel } from "@/shared/local-seo";
 import { LOCAL_AREAS, localAreaOf } from "./localAreas";
+import { GbpQuickLink } from "./GbpQuickLink";
 import { GbpScorecards } from "./GbpScorecards";
 import { GridGlyph } from "./LocalParts";
 import { useDistanceUnit } from "./useDistanceUnit";
@@ -70,7 +71,8 @@ export function LocalTrackerList({
         />
       }
     >
-      {firstVisit ? null : <GbpScorecards projectId={projectId} />}
+      <GbpQuickLink projectId={projectId} />
+      <GbpScorecards projectId={projectId} />
       {firstVisit ? (
         <StartPanel onAdd={onAdd} />
       ) : (

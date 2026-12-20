@@ -41,6 +41,18 @@ export const getGbpStatus = createServerFn({ method: "POST" })
     GbpService.getStatus(context.projectId, data.trackerId, context.userId),
   );
 
+export const getGbpProjectStatus = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(localProjectSchema)
+  .handler(({ context }) =>
+    GbpService.getProjectStatus(context.projectId, context.userId),
+  );
+
+export const listGbpProjectLocations = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(localProjectSchema)
+  .handler(({ context }) => GbpService.listLocations(context.userId));
+
 export const listGbpLocations = createServerFn({ method: "POST" })
   .middleware(requireProjectContext)
   .validator(localTrackerIdSchema)
