@@ -176,6 +176,7 @@ export const {
   ga4Connections,
   ga4ExtraProperties,
   gbpExtraLocations,
+  gbpScoreSchedules,
   gbpScoreSnapshots,
   gscConnections,
   gscExtraProperties,

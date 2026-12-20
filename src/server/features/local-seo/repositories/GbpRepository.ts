@@ -35,6 +35,14 @@ async function listLinks(projectId: string) {
   return db.select().from(gbpLinks).where(eq(gbpLinks.projectId, projectId));
 }
 
+/** Every project that has a tracked profile linked, once each. */
+async function listLinkedProjectIds() {
+  const rows = await db
+    .selectDistinct({ projectId: gbpLinks.projectId })
+    .from(gbpLinks);
+  return rows.map((r) => r.projectId);
+}
+
 async function saveLink(link: LinkInput) {
   await db.delete(gbpLinks).where(eq(gbpLinks.trackerId, link.trackerId));
   await db.insert(gbpLinks).values(link);
@@ -49,6 +57,7 @@ async function deleteLink(projectId: string, trackerId: string) {
 }
 
 export const GbpRepository = {
+  listLinkedProjectIds,
   getGrant,
   getLink,
   listLinks,

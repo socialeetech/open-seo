@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   doublePrecision,
   index,
   integer,
@@ -268,6 +269,9 @@ export const gbpScoreSnapshots = pgTable(
     score: integer("score").notNull(),
     // The 0-100 result of each check, as JSON, to see which one moved.
     checks: text("checks").notNull(),
+    // The whole scorecard as JSON, kept for each profile's latest score so it
+    // can be reopened without reading Google again.
+    detail: text("detail"),
   },
   (t) => [
     uniqueIndex("gbp_score_snapshots_location_day_idx").on(
@@ -277,6 +281,20 @@ export const gbpScoreSnapshots = pgTable(
     ),
   ],
 );
+
+// How often a project's Business Profiles are re-scored on their own. A
+// project with no row uses the default (monthly). The cursor and cycle key
+// remember how far the current round has got, since a big brand takes many
+// cron ticks to read.
+export const gbpScoreSchedules = pgTable("gbp_score_schedules", {
+  projectId: text("project_id")
+    .primaryKey()
+    .references(() => projects.id, { onDelete: "cascade" }),
+  frequency: text("frequency").notNull(),
+  cycleKey: text("cycle_key"),
+  cursor: integer("cursor").notNull().default(0),
+  done: boolean("done").notNull().default(false),
+});
 
 // What we know about a location that Google doesn't tell us: the phone and
 // website the business really uses, the places it serves, and what it is.

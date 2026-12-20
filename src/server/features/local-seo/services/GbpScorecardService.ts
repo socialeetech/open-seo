@@ -10,6 +10,7 @@ import { LocalSetupRepository } from "@/server/features/local-seo/repositories/l
 import { LocalAuditService } from "@/server/features/local-seo/services/LocalAuditService";
 import { GBP_OAUTH_PROVIDER_ID } from "@/shared/gbp";
 import { pageText } from "@/shared/gbp/nap";
+import { parseScoreDetail } from "@/shared/gbp/scoreDetail";
 import type { CategoryCandidate } from "@/shared/gbp/review";
 import { buildScorecard } from "@/shared/gbp/scorecard";
 import type { KeywordSet } from "@/shared/gbp/scoreTypes";
@@ -164,6 +165,15 @@ async function getScorecard(projectId: string, locationName: string) {
     categoryCandidates: candidates ?? [],
     now,
   });
+  const result = {
+    locationName: source.locationName,
+    title: location.title,
+    mapsUrl: location.mapsUrl,
+    keywordSource: keywords.source,
+    scorecard,
+    warnings,
+    checkedAt: now.toISOString(),
+  };
   if (scorecard.score !== null) {
     // The history is a convenience: never fail the read because it didn't save.
     await GbpScoreRepository.save({
@@ -180,16 +190,32 @@ async function getScorecard(projectId: string, locationName: string) {
           ]),
         ),
       ),
+      detail: JSON.stringify({
+        title: location.title,
+        mapsUrl: location.mapsUrl,
+        keywordSource: keywords.source,
+        scorecard,
+        warnings,
+      }),
     }).catch(() => undefined);
   }
+  return result;
+}
+
+/** The last scorecard we saved for a profile, with no Google calls. Null when
+ *  it was scored before details were kept, so the caller reads it fresh. */
+async function getSavedScorecard(projectId: string, locationName: string) {
+  const saved = await GbpScoreRepository.latestDetail(projectId, locationName);
+  const detail = parseScoreDetail(saved?.detail ?? null);
+  if (!saved || !detail) return null;
   return {
-    locationName: source.locationName,
-    title: location.title,
-    mapsUrl: location.mapsUrl,
-    keywordSource: keywords.source,
-    scorecard,
-    warnings,
-    checkedAt: now.toISOString(),
+    locationName,
+    title: detail.title,
+    mapsUrl: detail.mapsUrl ?? null,
+    keywordSource: detail.keywordSource,
+    scorecard: detail.scorecard,
+    warnings: detail.warnings,
+    scoredOn: saved.day,
   };
 }
 
@@ -215,4 +241,19 @@ async function listProfiles(projectId: string) {
   }));
 }
 
-export const GbpScorecardService = { getScorecard, listProfiles };
+/** Every linked profile's location name, in a steady order so a round that
+ *  spans several cron ticks can pick up where it left off. */
+async function locationNames(projectId: string) {
+  const all = await sources(projectId);
+  return sort(
+    all.map((s) => s.locationName),
+    (a, b) => a.localeCompare(b),
+  );
+}
+
+export const GbpScorecardService = {
+  getScorecard,
+  getSavedScorecard,
+  listProfiles,
+  locationNames,
+};

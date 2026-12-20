@@ -1,0 +1,1 @@
+ALTER TABLE `gbp_score_snapshots` ADD `detail` text;

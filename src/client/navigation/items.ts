@@ -165,7 +165,7 @@ const projectNavItems = [
   },
 ] as const;
 
-// Project-independent. Rendered inside the project "AI Tools" group when a project
+// Project-independent. Rendered inside the project "AI" group when a project
 // is selected, and on its own (connectNavGroup) when none is.
 const aiNavItem = linkOptions({
   to: "/ai" as const,
@@ -174,9 +174,9 @@ const aiNavItem = linkOptions({
 });
 
 // Shown only when no project is selected; with a project, Agent setup lives in
-// the "AI Tools" group below.
+// the "AI" group below.
 export const connectNavGroup = {
-  label: "AI Tools",
+  label: "AI",
   items: [aiNavItem],
 };
 
@@ -191,7 +191,8 @@ function getProjectNavItems(projectId: string) {
 }
 
 // Grouped by scope: "My Site" is the project's own domain (tracked data),
-// "Research" is point-at-anything lookup tools.
+// "Research" is point-at-anything lookup tools, and "Local", "Ecommerce" and
+// "AI" each hold everything about that topic.
 export function getProjectNavGroups(projectId: string) {
   const all = getProjectNavItems(projectId);
   const byPath = (path: (typeof projectNavItems)[number]["to"]) =>
@@ -200,7 +201,7 @@ export function getProjectNavGroups(projectId: string) {
   return [
     {
       label: "Overview",
-      items: [byPath("/p/$projectId")],
+      items: [byPath("/p/$projectId"), byPath("/p/$projectId/reports")],
     },
     {
       label: "Research",
@@ -208,14 +209,6 @@ export function getProjectNavGroups(projectId: string) {
         byPath("/p/$projectId/keywords"),
         byPath("/p/$projectId/domain"),
         byPath("/p/$projectId/backlinks"),
-      ],
-    },
-    {
-      label: "AI Visibility",
-      items: [
-        byPath("/p/$projectId/ai-visibility/research"),
-        byPath("/p/$projectId/prompt-explorer"),
-        byPath("/p/$projectId/ai-visibility"),
       ],
     },
     {
@@ -228,22 +221,35 @@ export function getProjectNavGroups(projectId: string) {
         byPath("/p/$projectId/content-gaps"),
         byPath("/p/$projectId/content-ideas"),
         byPath("/p/$projectId/keyword-view"),
-        byPath("/p/$projectId/channels"),
         byPath("/p/$projectId/page-speed"),
         byPath("/p/$projectId/link-map"),
-        byPath("/p/$projectId/ai-readiness"),
         byPath("/p/$projectId/lab"),
         byPath("/p/$projectId/rank-tracking"),
-        byPath("/p/$projectId/local-seo"),
-        byPath("/p/$projectId/local-intel"),
         byPath("/p/$projectId/saved"),
         byPath("/p/$projectId/audit"),
       ],
     },
     {
-      label: "AI Tools",
+      // Business Profiles, map rankings and everything else about being found nearby.
+      label: "Local",
       items: [
-        byPath("/p/$projectId/reports"),
+        byPath("/p/$projectId/local-seo"),
+        byPath("/p/$projectId/local-intel"),
+      ],
+    },
+    {
+      // Shopping feeds, marketplaces and stores. New ecommerce tools go here.
+      label: "Ecommerce",
+      items: [byPath("/p/$projectId/channels")],
+    },
+    {
+      // Anything about AI search and agents. New AI tools go here.
+      label: "AI",
+      items: [
+        byPath("/p/$projectId/ai-visibility"),
+        byPath("/p/$projectId/ai-visibility/research"),
+        byPath("/p/$projectId/prompt-explorer"),
+        byPath("/p/$projectId/ai-readiness"),
         byPath("/p/$projectId/context"),
         aiNavItem,
       ],
