@@ -5,6 +5,8 @@ import { gbpExtraLocations } from "@/db/schema";
 export type GbpExtraLocation = typeof gbpExtraLocations.$inferSelect;
 type Insert = typeof gbpExtraLocations.$inferInsert;
 
+const INSERT_CHUNK = 10;
+
 async function listByProjectId(projectId: string): Promise<GbpExtraLocation[]> {
   return db
     .select()
@@ -26,10 +28,11 @@ async function replaceForUser(
         eq(gbpExtraLocations.connectedByUserId, userId),
       ),
     );
-  for (const row of rows) {
+  // A statement holds at most 100 bound values and a row has nine.
+  for (let i = 0; i < rows.length; i += INSERT_CHUNK) {
     await db
       .insert(gbpExtraLocations)
-      .values(row)
+      .values(rows.slice(i, i + INSERT_CHUNK))
       .onConflictDoNothing({
         target: [gbpExtraLocations.projectId, gbpExtraLocations.locationName],
       });

@@ -19,7 +19,8 @@ import type { GbpLocation } from "@/shared/gbp/types";
 const MAX_KEYWORDS = 10;
 const MAX_CATEGORY_TERMS = 3;
 const MAX_GOOGLE_TERMS = 5;
-const HISTORY_MONTHS = 6;
+// Enough to compare with about a month back; more would be a lot of rows for a big brand.
+const HISTORY_DAYS = 70;
 const DAY_MS = 86_400_000;
 
 type Source = {
@@ -198,7 +199,7 @@ async function listProfiles(projectId: string) {
     sources(projectId),
     GbpScoreRepository.listSince(
       projectId,
-      isoDay(new Date(Date.now() - HISTORY_MONTHS * 31 * DAY_MS)),
+      isoDay(new Date(Date.now() - HISTORY_DAYS * DAY_MS)),
     ),
   ]);
   return all.map((s) => ({

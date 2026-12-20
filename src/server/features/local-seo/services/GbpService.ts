@@ -185,7 +185,8 @@ async function linkLocation(input: {
   });
 }
 
-export const MAX_EXTRA_GBP_LOCATIONS = 10;
+// Brands run to hundreds of stores. Totals and the monthly view read them in pages.
+export const MAX_EXTRA_GBP_LOCATIONS = 300;
 
 /** Sets the further Business Profile locations this member adds beside the
  *  location linked to the tracker. They feed the combined totals. */
@@ -216,23 +217,27 @@ async function setExtraLocations(input: {
       "VALIDATION_ERROR",
       `Add up to ${MAX_EXTRA_GBP_LOCATIONS} more profiles beside the linked ones.`,
     );
-  const token = await getGoogleAccessToken({
-    userId: input.userId,
-    providerId: GBP_OAUTH_PROVIDER_ID,
-    accountId: grant.accountId,
-  });
+  // One listing gives every title and proves this Google user manages each
+  // location, without a Google call per store.
+  const managed = new Map(
+    (await listLocations(input.userId)).map((r) => [r.location.name, r]),
+  );
   const rows = [];
   for (const location of wanted.values()) {
-    // Reading it proves this Google user really manages the location.
-    const read = await GbpClient.getLocation(token, location.locationName);
+    const read = managed.get(location.locationName);
+    if (!read)
+      throw new AppError(
+        "VALIDATION_ERROR",
+        "One of those profiles isn't managed by your Google account.",
+      );
     rows.push({
       id: crypto.randomUUID(),
       projectId: input.projectId,
       connectedByUserId: input.userId,
       googleAccountId: grant.accountId,
-      accountName: location.accountName,
+      accountName: read.accountName,
       locationName: location.locationName,
-      title: read.title,
+      title: read.location.title,
     });
   }
   await GbpExtraLocationRepository.replaceForUser(

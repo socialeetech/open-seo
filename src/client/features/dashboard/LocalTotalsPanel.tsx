@@ -1,25 +1,43 @@
-import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { sort } from "remeda";
 import { formatCount } from "@/client/features/search-performance/SearchPerformanceColumns";
 import { percentChange } from "@/client/components/MetricsTable";
-import { getLocalTotals } from "@/serverFunctions/localTotals";
-import { DashPanel, Delta, Stat } from "./parts";
+import { DashPanel, Delta, MetaParts, Stat } from "./parts";
+import { useLocalTotals } from "./useLocalTotals";
+
+const SHOWN = 10;
 
 /** Every linked Google Business Profile added together, last 28 days. */
 export function LocalTotalsPanel({ projectId }: { projectId: string }) {
-  const query = useQuery({
-    queryKey: ["localTotals", projectId],
-    queryFn: () => getLocalTotals({ data: { projectId } }),
-    staleTime: 30 * 60_000,
-    retry: false,
-  });
-  const data = query.data;
+  const totals = useLocalTotals(projectId);
+  const [all, setAll] = useState(false);
   // No linked profiles: nothing to add up, so the card stays out of the way.
-  if (data && data.profiles.length === 0) return null;
+  if (!totals.isPending && !totals.isError && totals.total === 0) return null;
+  const rows = sort(
+    totals.profiles,
+    (a, b) => (b.current?.views ?? -1) - (a.current?.views ?? -1),
+  );
+  const shown = all ? rows : rows.slice(0, SHOWN);
+  const { combined } = totals;
   return (
-    <DashPanel id="local-totals" wide title="All business profiles">
-      {query.isError ? (
+    <DashPanel
+      id="local-totals"
+      wide
+      title="All business profiles"
+      meta={
+        <MetaParts
+          parts={[
+            `${totals.total} profile${totals.total === 1 ? "" : "s"}`,
+            totals.complete
+              ? null
+              : `reading ${totals.loaded} of ${totals.pages} pages`,
+          ]}
+        />
+      }
+    >
+      {totals.isError ? (
         <p className="o-dash-props-msg">Couldn't read the business profiles.</p>
-      ) : !data || !data.combined ? (
+      ) : !combined ? (
         <p className="o-dash-props-msg">Loading…</p>
       ) : (
         <>
@@ -35,12 +53,12 @@ export function LocalTotalsPanel({ projectId }: { projectId: string }) {
               <Stat
                 key={field}
                 label={label}
-                value={formatCount(data.combined.current[field])}
+                value={formatCount(combined.current[field])}
               >
                 <Delta
                   change={percentChange(
-                    data.combined.current[field],
-                    data.combined.previous[field],
+                    combined.current[field],
+                    combined.previous[field],
                   )}
                   label="vs the previous 28 days"
                 />
@@ -50,14 +68,19 @@ export function LocalTotalsPanel({ projectId }: { projectId: string }) {
           <table className="o-dash-props">
             <thead>
               <tr>
-                <th>Profile</th>
+                <th>
+                  Profile
+                  {rows.length > SHOWN && !all
+                    ? ` (top ${SHOWN} by views)`
+                    : ""}
+                </th>
                 <th>Views</th>
                 <th>Calls</th>
                 <th>Website clicks</th>
               </tr>
             </thead>
             <tbody>
-              {data.profiles.map((row) => (
+              {shown.map((row) => (
                 <tr key={row.trackerId}>
                   <td>{row.title}</td>
                   <td>{row.current ? formatCount(row.current.views) : "-"}</td>
@@ -70,6 +93,15 @@ export function LocalTotalsPanel({ projectId }: { projectId: string }) {
               ))}
             </tbody>
           </table>
+          {rows.length > SHOWN ? (
+            <button
+              type="button"
+              className="o-btn o-btn-quiet o-sm"
+              onClick={() => setAll(!all)}
+            >
+              {all ? "Show the top 10" : `Show all ${rows.length}`}
+            </button>
+          ) : null}
         </>
       )}
     </DashPanel>

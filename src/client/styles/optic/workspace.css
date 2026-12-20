@@ -1789,6 +1789,19 @@ a.o-btn {
   border-radius: 8px;
   padding: 4px;
 }
+.o-ws-extra-tall {
+  max-height: 360px;
+}
+.o-ws-extra-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.o-ws-extra-tools .o-input {
+  flex: 1 1 180px;
+  min-width: 0;
+}
 .o-ws-extra-group {
   margin: 6px 8px 2px;
   color: var(--o-ink-3);
