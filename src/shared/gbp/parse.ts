@@ -3,12 +3,14 @@ import type {
   GbpDay,
   GbpInsights,
   GbpLocation,
+  GbpMedia,
   GbpMetric,
   GbpPost,
   GbpReview,
   GbpReviews,
   GbpSearchKeyword,
 } from "./types";
+import { newestOf } from "./text";
 
 // Parsers for Google's Business Profile responses. Everything the wire may
 // omit is optional, and what we don't read is ignored.
@@ -56,6 +58,28 @@ const locationSchema = z.object({
   metadata: z
     .object({ placeId: z.string().optional(), mapsUri: z.string().optional() })
     .optional(),
+  serviceItems: z
+    .array(
+      z.object({
+        structuredServiceItem: z
+          .object({
+            serviceTypeId: z.string().optional(),
+            description: z.string().optional(),
+          })
+          .optional(),
+        freeFormServiceItem: z
+          .object({
+            label: z
+              .object({
+                displayName: z.string().optional(),
+                description: z.string().optional(),
+              })
+              .optional(),
+          })
+          .optional(),
+      }),
+    )
+    .optional(),
 });
 export const locationsResponseSchema = z.object({
   locations: z.array(locationSchema).optional(),
@@ -92,6 +116,48 @@ export function toLocation(raw: z.infer<typeof locationSchema>): GbpLocation {
     hasHours: (raw.regularHours?.periods?.length ?? 0) > 0,
     placeId: raw.metadata?.placeId ?? null,
     mapsUrl: raw.metadata?.mapsUri ?? null,
+    services: (raw.serviceItems ?? []).flatMap((item) => {
+      const free = item.freeFormServiceItem?.label;
+      if (free?.displayName)
+        return [
+          { name: free.displayName, description: free.description ?? null },
+        ];
+      // Google's own service types have an id like "job_type_id:cleaning".
+      const typed = item.structuredServiceItem;
+      const id = typed?.serviceTypeId?.split(":").pop();
+      if (!id) return [];
+      return [
+        {
+          name: id.replace(/_/g, " "),
+          description: typed?.description ?? null,
+        },
+      ];
+    }),
+  };
+}
+
+export const mediaResponseSchema = z.object({
+  mediaItems: z
+    .array(
+      z.object({
+        mediaFormat: z.string().optional(),
+        createTime: z.string().optional(),
+      }),
+    )
+    .optional(),
+  totalMediaItemCount: z.number().optional(),
+});
+
+/** Counts the first page, which is the newest 100 items. */
+export function toMedia(raw: z.infer<typeof mediaResponseSchema>): GbpMedia {
+  const items = raw.mediaItems ?? [];
+  const videos = items.filter((m) => m.mediaFormat === "VIDEO").length;
+  const total = Math.max(raw.totalMediaItemCount ?? 0, items.length);
+  const times = items.flatMap((m) => (m.createTime ? [m.createTime] : []));
+  return {
+    photos: Math.max(0, total - videos),
+    videos,
+    latestAt: newestOf(times) ?? null,
   };
 }
 

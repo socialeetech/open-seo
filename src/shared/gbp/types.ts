@@ -13,6 +13,21 @@ export type GbpLocation = {
   hasHours: boolean;
   placeId: string | null;
   mapsUrl: string | null;
+  /** The services listed on the profile, each with its own description. */
+  services: GbpServiceItem[];
+};
+
+export type GbpServiceItem = {
+  name: string;
+  description: string | null;
+};
+
+/** What the profile shows in its photo and video tab. */
+export type GbpMedia = {
+  photos: number;
+  videos: number;
+  /** When the newest item went up, null when there are none. */
+  latestAt: string | null;
 };
 
 export type GbpMetric =

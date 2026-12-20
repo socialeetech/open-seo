@@ -5,12 +5,14 @@ import {
   categoriesResponseSchema,
   keywordsResponseSchema,
   locationsResponseSchema,
+  mediaResponseSchema,
   performanceResponseSchema,
   postsResponseSchema,
   reviewsResponseSchema,
   toInsights,
   toKeywords,
   toLocation,
+  toMedia,
   toPosts,
   toReviews,
   GBP_METRICS,
@@ -28,7 +30,7 @@ const PERFORMANCE = "https://businessprofileperformance.googleapis.com/v1";
 const LEGACY = "https://mybusiness.googleapis.com/v4";
 const TIMEOUT_MS = 20_000;
 const LOCATION_FIELDS =
-  "name,title,storefrontAddress,categories,profile,websiteUri,phoneNumbers,regularHours,metadata";
+  "name,title,storefrontAddress,categories,profile,websiteUri,phoneNumbers,regularHours,metadata,serviceItems";
 const MAX_LOCATION_PAGES = 5;
 const MAX_ACCOUNT_PAGES = 10;
 const MAX_REVIEW_PAGES = 4;
@@ -216,6 +218,16 @@ export const GbpClient = {
       postsResponseSchema,
     );
     return toPosts(raw);
+  },
+
+  /** The photo and video counts, and when the newest one went up. */
+  async listMedia(token: string, accountName: string, locationName: string) {
+    const raw = await request(
+      token,
+      `${LEGACY}/${accountName}/${locationName}/media?pageSize=100`,
+      mediaResponseSchema,
+    );
+    return toMedia(raw);
   },
 
   /** The newest reviews, up to about 200, with Google's own average and total. */

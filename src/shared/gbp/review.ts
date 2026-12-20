@@ -7,6 +7,7 @@
 
 import { GBP_DESCRIPTION_MAX_CHARS } from "../gbp";
 import type { Finding } from "../local-seo-audit/types";
+import { words } from "./text";
 import type {
   GbpInsights,
   GbpLocation,
@@ -50,24 +51,6 @@ const ACTION_METRICS: GbpMetric[] = [
   "WEBSITE_CLICKS",
   "BUSINESS_DIRECTION_REQUESTS",
 ];
-const FILLER = new Set([
-  "the",
-  "and",
-  "for",
-  "near",
-  "best",
-  "top",
-  "in",
-  "of",
-]);
-
-function words(text: string): string[] {
-  return text
-    .toLowerCase()
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter((w) => w.length > 2 && !FILLER.has(w));
-}
-
 function sum(
   insights: GbpInsights,
   metrics: GbpMetric[],

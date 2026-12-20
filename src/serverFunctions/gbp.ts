@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
+import { GbpScorecardService } from "@/server/features/local-seo/services/GbpScorecardService";
 import { GbpService } from "@/server/features/local-seo/services/GbpService";
 import { requireOrgPermission } from "@/server/auth/org-gate";
 import {
@@ -13,6 +14,8 @@ import {
 } from "./middleware";
 import {
   createGbpPostSchema,
+  gbpScorecardSchema,
+  localProjectSchema,
   linkGbpSchema,
   setGbpExtrasSchema,
   localTrackerIdSchema,
@@ -84,6 +87,20 @@ export const getGbpOverview = createServerFn({ method: "POST" })
   .validator(localTrackerIdSchema)
   .handler(({ data, context }) =>
     GbpService.getOverview(context.projectId, data.trackerId),
+  );
+
+export const getGbpScorecard = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(gbpScorecardSchema)
+  .handler(({ data, context }) =>
+    GbpScorecardService.getScorecard(context.projectId, data.locationName),
+  );
+
+export const listGbpScoreProfiles = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(localProjectSchema)
+  .handler(({ context }) =>
+    GbpScorecardService.listProfiles(context.projectId),
   );
 
 export const getGbpReviews = createServerFn({ method: "POST" })

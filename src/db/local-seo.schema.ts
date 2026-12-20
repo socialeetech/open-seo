@@ -254,6 +254,31 @@ export const gbpExtraLocations = sqliteTable(
   ],
 );
 
+// One score per Business Profile per day, so the dashboard can show how the
+// profile is moving month on month. Written each time a scorecard is read.
+export const gbpScoreSnapshots = sqliteTable(
+  "gbp_score_snapshots",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    locationName: text("location_name").notNull(),
+    title: text("title").notNull(),
+    day: text("day").notNull(),
+    score: integer("score").notNull(),
+    // The 0-100 result of each check, as JSON, to see which one moved.
+    checks: text("checks").notNull(),
+  },
+  (t) => [
+    uniqueIndex("gbp_score_snapshots_location_day_idx").on(
+      t.projectId,
+      t.locationName,
+      t.day,
+    ),
+  ],
+);
+
 // What we know about a location that Google doesn't tell us: the phone and
 // website the business really uses, the places it serves, and what it is.
 // These feed the keyword ideas, the AI prompts and the citation check.

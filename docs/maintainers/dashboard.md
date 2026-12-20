@@ -12,3 +12,7 @@ The overview reads top to bottom: **At a glance** (headline tiles and "needs you
 | A per-source detail card                              | The "Sources in detail" grid in `OverviewSections.tsx`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
 Rules of thumb: month-in-progress is judged on pace, never on the part-month total; a lower average position is an improvement; free sources first (Search Console, Analytics, Bing, Business Profiles, stored history) before anything that spends paid credits.
+
+## Business profile scores
+
+`GbpScorePanel` shows each Business Profile's 0-100 score (from `src/shared/gbp/scorecard.ts`) and the change against about a month earlier. It reads only `gbp_score_snapshots`, one row per profile per day, which `GbpScorecardService.getScorecard` writes each time a profile is scored. The panel makes no Google calls on load; "Score all profiles" reads them one at a time to stay inside the Worker subrequest limit. The checks and weights live in `checksProfile.ts`, `checksActivity.ts` and `checksBasics.ts`; the weights are a judgment call from practitioner surveys, not Google's.

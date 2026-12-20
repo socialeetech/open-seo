@@ -15,6 +15,7 @@ const location: GbpLocation = {
   hasHours: true,
   placeId: null,
   mapsUrl: null,
+  services: [],
 };
 
 describe("postIdeas", () => {
