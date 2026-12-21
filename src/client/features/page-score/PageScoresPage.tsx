@@ -14,10 +14,7 @@ import { getStandardErrorMessage } from "@/client/lib/error-messages";
 import { scorePagesNow } from "@/serverFunctions/pageScore";
 import { PageRow } from "./PageScoreRow";
 import { PageScoreSchedule } from "./PageScoreSchedule";
-import {
-  pageScoreScheduleKey,
-  pageScoresQuery,
-} from "./pageScoreQueries";
+import { pageScoreScheduleKey, pageScoresQuery } from "./pageScoreQueries";
 
 const SHOWN = 100;
 
