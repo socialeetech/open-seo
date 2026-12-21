@@ -1,8 +1,10 @@
 import { PageScoreRepository } from "@/server/features/page-score/repositories/PageScoreRepository";
 import { PageScoreScheduleRepository } from "@/server/features/page-score/repositories/PageScoreScheduleRepository";
+import { PageSpeedService } from "@/server/features/pagespeed/services/PageSpeedService";
 import { PageScoreService } from "@/server/features/page-score/services/PageScoreService";
 import {
   cycleKey,
+  cycleStart,
   nextCycleStart,
   parseFrequency,
   type ScoreFrequency,
@@ -63,6 +65,13 @@ async function runDue() {
     if (!key) continue;
     if (row && row.cycleKey === key && row.done) continue;
     try {
+      // Each round starts with fresh PageSpeed readings, a few pages a tick;
+      // the score is taken once they're in, or Google's quota says stop.
+      const start = cycleStart(frequency, now);
+      const speed = start
+        ? await PageSpeedService.refreshStale(projectId, `${start}T00:00:00Z`)
+        : null;
+      if (speed && speed.waiting > 0) return;
       await PageScoreService.scoreProject(projectId);
     } catch (error) {
       console.error("[cron] Page scoring failed:", projectId, error);

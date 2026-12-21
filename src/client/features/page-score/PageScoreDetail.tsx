@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { CheckCircleIcon } from "@phosphor-icons/react";
 import { getStandardErrorMessage } from "@/client/lib/error-messages";
 import { scoreTrend } from "@/shared/gbp/scoreTrend";
+import { PageSpeedSection } from "./PageSpeedSection";
 import { pageScoreDetailQuery, scoreTone } from "./pageScoreQueries";
 
 const BASIS: Record<string, string> = {
@@ -101,6 +102,8 @@ export function PageScoreDetail({
           })}
         </tbody>
       </table>
+
+      <PageSpeedSection projectId={projectId} page={page} speed={data.speed} />
 
       <h3 className="o-gbs-h">What to fix first</h3>
       {card.actions.length === 0 ? (
