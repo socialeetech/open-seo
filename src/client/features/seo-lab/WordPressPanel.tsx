@@ -32,7 +32,7 @@ export function WordPressPanel({ projectId }: { projectId: string }) {
         `Read ${result.pagesRead} pages as the starting point. Edits from now on are logged.`,
       );
     } else if (result.changesLogged > 0) {
-      toast.success(`Logged ${result.changesLogged} edits from WordPress.`);
+      toast.success(`Logged ${result.changesLogged} edits from your website.`);
     }
     if (result.indexnow) toast.message(result.indexnow);
     if (result.capped) {
@@ -85,7 +85,7 @@ export function WordPressPanel({ projectId }: { projectId: string }) {
 
   return (
     <Panel labelledBy="lab-wordpress">
-      <PanelHead id="lab-wordpress" title="WordPress edits, logged for you" />
+      <PanelHead id="lab-wordpress" title="Website edits, logged for you" />
       {status.data ? (
         <div className="grid gap-2 text-[13px]">
           <p>
@@ -130,7 +130,7 @@ export function WordPressPanel({ projectId }: { projectId: string }) {
           }}
         >
           <label className="grid gap-1 text-[12px]">
-            WordPress site address
+            Website address
             <input
               className="o-input"
               placeholder="https://ecommerce.socialee.in"
@@ -143,8 +143,10 @@ export function WordPressPanel({ projectId }: { projectId: string }) {
             Connect and read
           </Btn>
           <p className="o-hint sm:col-span-2">
-            Uses the site&apos;s public API, so no password is needed. The first
-            read takes a snapshot; edits after that are logged automatically.
+            Reads the site&apos;s public pages (and WordPress&apos;s public API
+            when it has one), so no password is needed. Works with WordPress,
+            Shopify and most other sites. The first read takes a snapshot; edits
+            after that are logged automatically.
           </p>
         </form>
       )}

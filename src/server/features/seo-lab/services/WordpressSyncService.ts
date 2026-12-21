@@ -15,11 +15,8 @@ import {
   yoastHeadSchema,
 } from "@/server/features/seo-lab/services/pageDetails";
 import { IndexNowService } from "@/server/features/indexnow/services/IndexNowService";
-import {
-  fetchType,
-  TYPES,
-  type WpItem,
-} from "@/server/features/seo-lab/services/wordpressApi";
+import { readSite } from "@/server/features/seo-lab/services/siteContent";
+import { type WpItem } from "@/server/features/seo-lab/services/wordpressApi";
 import { AppError } from "@/server/lib/errors";
 
 // Reads a WordPress site's public REST API and logs edits into the change log.
@@ -78,30 +75,24 @@ async function syncProject(projectId: string) {
   const changedUrls: string[] = [];
   let capped = false;
   try {
-    let budget = MAX_ITEMS_PER_RUN;
-    for (const type of TYPES) {
-      if (budget <= 0) {
-        capped = true;
-        break;
-      }
-      const fetched = await fetchType(source.siteUrl, type, since, budget);
-      capped ||= fetched.capped;
-      budget -= fetched.items.length;
-      seen += fetched.items.length;
-      if (fetched.items.length === 0) continue;
+    const site = await readSite(source.siteUrl, since, MAX_ITEMS_PER_RUN);
+    capped = site.capped;
+    for (const { type, items } of site.groups) {
+      seen += items.length;
+      if (items.length === 0) continue;
 
       const previous = new Map(
         (
           await WordpressRepository.getPages(
             projectId,
             type,
-            fetched.items.map((i) => i.id),
+            items.map((i) => i.id),
           )
         ).map((row) => [row.wpId, row]),
       );
       const pageRows = [];
       const changeRows = [];
-      for (const item of fetched.items) {
+      for (const item of items) {
         const prev = previous.get(item.id);
         const unchanged = prev?.modifiedAt === item.modified;
         if (unchanged && !(backfill && prev.details === null)) continue;

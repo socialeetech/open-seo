@@ -146,8 +146,7 @@ function TagsPanel({ page }: { page: Detail }) {
           </>
         ) : (
           <Row label="More tags">
-            Not read yet. Open SEO Lab and press Check now on the WordPress
-            panel.
+            Not read yet. Open SEO Lab and press Check now on the website panel.
           </Row>
         )}
       </dl>
@@ -286,7 +285,7 @@ function ChangesPanel({ page }: { page: Detail }) {
       </p>
       {page.changes.length === 0 ? (
         <p className="o-hint">
-          Nothing logged for this page yet. WordPress edits are logged
+          Nothing logged for this page yet. Website edits are logged
           automatically after the first read.
         </p>
       ) : (
@@ -299,7 +298,7 @@ function ChangesPanel({ page }: { page: Detail }) {
                 </td>
                 <td className="py-2 pr-3 text-[var(--o-ink-2)]">
                   {change.createdBy === "wordpress"
-                    ? "WordPress"
+                    ? "Website"
                     : change.category}
                 </td>
                 <td className="py-2">{change.summary}</td>

@@ -30,3 +30,24 @@ Up to 300 extra Business Profiles can be linked (`MAX_EXTRA_GBP_LOCATIONS`). Tit
 Business Profiles are re-scored on their own, since reading Google costs no credits. `gbp_score_schedules` holds one row per project: `frequency` (monthly on the 1st, weekly on Mondays, or off; a project with no row is monthly), the current round's `cycle_key`, a `cursor` and `done`. `GbpScoreScheduleService.runDue` runs from the 5-minute cron tick on own installs only, picks the first project whose round is open and scores the next 3 profiles (a scorecard makes about ten outside requests, and a tick has a small budget), then moves the cursor. A big brand therefore takes many ticks to finish a round; a profile Google won't read is logged and skipped. Changing the frequency starts a fresh round. The picker is `GbpScoreSchedule`, shown in the link panel and on the scorecards. The date maths is in `src/shared/gbp/scoreSchedule.ts` (UTC).
 
 Each scoring run also saves the whole scorecard in `gbp_score_snapshots.detail` (only the newest run per profile keeps it; older days keep the score). `getGbpSavedScorecard` returns it with no Google calls, so "View details" on a scored profile opens instantly and "Score again" does the fresh read. Profiles scored before this existed have no saved detail and fall back to a fresh read once.
+
+## Reading a site that isn't WordPress
+
+`readSite` (`seo-lab/services/siteContent.ts`) is the one place SEO Lab reads a
+whole site. If the site answers WordPress's public REST API it uses that.
+Otherwise it reads `sitemap.xml` (and child sitemaps), then each page's HTML
+(`siteHtml.ts`), and returns the same WordPress-shaped items, so the edit log,
+Pages, page score and link map work unchanged on Shopify, Wix or a hand-built
+site.
+
+- Pages, then posts, then products are read first, so a big store's products
+  don't crowd out its collections and blog.
+- A later read only fetches pages whose sitemap `lastmod` is newer than the last
+  read. A page with no `lastmod` is read once and can't show later edits.
+- Only same-site addresses are fetched, redirects are followed by hand within
+  the site, and every address passes `isCrawlableUrl`.
+- Shopify rate-limits bots. A refused page is retried once after `Retry-After`;
+  eight refusals end the read with a partial result, and a read that gets no
+  page at all fails with a plain message.
+- The setup step counts as done only once a read has succeeded; the saved error
+  shows under the step until then.

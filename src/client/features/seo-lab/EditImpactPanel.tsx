@@ -53,7 +53,7 @@ export function EditImpactPanel({ projectId }: { projectId: string }) {
         <p className="o-hint">
           {waiting.length > 0
             ? `${waiting.length} edited page${waiting.length === 1 ? " is" : "s are"} too recent to read yet.`
-            : "No WordPress edits logged yet."}
+            : "No website edits logged yet."}
         </p>
       ) : (
         <div className="overflow-x-auto">

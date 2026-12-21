@@ -128,7 +128,7 @@ export function TasksTab({ rank, rows, range, hasGsc }: Props) {
       {inputs && !inputs.site ? (
         <p className="o-hint">
           The site isn't connected, so internal link, on-page and content tasks
-          are missing. Connect WordPress in SEO Lab to add them.
+          are missing. Connect your website in SEO Lab to add them.
         </p>
       ) : null}
       {!hasGsc ? (
