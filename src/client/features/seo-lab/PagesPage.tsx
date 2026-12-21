@@ -185,8 +185,8 @@ export function PagesPage({ projectId }: { projectId: string }) {
         {query.data && query.data.pages.length === 0 ? (
           <Panel>
             <SectionMessage icon={FilesIcon} size="page" title="No pages yet">
-              Connect the WordPress site under SEO Lab. The pages appear here
-              once it has been read.
+              Connect your website under SEO Lab. The pages appear here once it
+              has been read.
             </SectionMessage>
           </Panel>
         ) : null}

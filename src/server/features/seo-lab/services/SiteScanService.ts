@@ -13,11 +13,8 @@ import {
   extractPageDetails,
   yoastHeadSchema,
 } from "@/server/features/seo-lab/services/pageDetails";
-import {
-  fetchType,
-  TYPES,
-  type WpItem,
-} from "@/server/features/seo-lab/services/wordpressApi";
+import { readSite } from "@/server/features/seo-lab/services/siteContent";
+import { type WpItem } from "@/server/features/seo-lab/services/wordpressApi";
 import { htmlToText } from "@/server/features/seo-lab/services/wordpressDiff";
 import { AppError } from "@/server/lib/errors";
 import { pageKey } from "@/shared/page-key";
@@ -63,18 +60,11 @@ async function loadSite(projectId: string) {
       "Connect the WordPress site in SEO Lab first.",
     );
   }
-  const pages: ReturnType<typeof toPage>[] = [];
-  let capped = false;
-  for (const type of TYPES) {
-    const budget = MAX_PAGES - pages.length;
-    if (budget <= 0) {
-      capped = true;
-      break;
-    }
-    const fetched = await fetchType(source.siteUrl, type, null, budget);
-    capped ||= fetched.capped;
-    pages.push(...fetched.items.map((item) => toPage(item, type)));
-  }
+  const site = await readSite(source.siteUrl, null, MAX_PAGES);
+  const pages = site.groups.flatMap(({ type, items }) =>
+    items.map((item) => toPage(item, type)),
+  );
+  const capped = site.capped;
   return { origin: source.siteUrl, pages, capped };
 }
 

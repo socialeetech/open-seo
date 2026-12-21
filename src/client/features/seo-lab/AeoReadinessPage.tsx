@@ -114,7 +114,7 @@ function Body({ data }: { data: Aeo }) {
     return (
       <Panel>
         <SectionMessage icon={RobotIcon} size="page" title="No pages yet">
-          Connect the WordPress site under SEO Lab first.
+          Connect your website under SEO Lab first.
         </SectionMessage>
       </Panel>
     );

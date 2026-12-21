@@ -18,8 +18,8 @@ const COPY: Record<SetupItemId, Copy> = {
     cta: "Connect",
   },
   wordpress: {
-    title: "Connect the WordPress site",
-    why: "Every edit is logged on its own, so you can see what each change did.",
+    title: "Connect your website",
+    why: "Reads your pages and logs every edit on its own, so you can see what each change did. Works with WordPress, Shopify and most other sites.",
     cta: "Connect",
   },
   keywords: {
@@ -144,7 +144,9 @@ export function ProjectSetupChecklist({ projectId }: { projectId: string }) {
               )}
               <div className="o-dash-setup-text">
                 <b>{copy.title}</b>
-                <small>{item.done ? (item.note ?? "Done") : copy.why}</small>
+                <small>
+                  {item.done ? (item.note ?? "Done") : (item.note ?? copy.why)}
+                </small>
               </div>
               {item.done ? null : (
                 <Cta id={item.id} projectId={projectId} label={copy.cta} />

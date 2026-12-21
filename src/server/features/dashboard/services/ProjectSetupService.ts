@@ -44,7 +44,7 @@ const plural = (n: number, one: string, many: string) =>
  * ideas. Counts only; nothing here calls out to Google.
  */
 async function getStatus(projectId: string): Promise<SetupItem[]> {
-  const [gsc, ga4, wp, tracked, saved, gbp, ideas] = await Promise.all([
+  const [gsc, ga4, siteRows, tracked, saved, gbp, ideas] = await Promise.all([
     count(
       db
         .select({ n: sql<number>`count(*)` })
@@ -57,12 +57,14 @@ async function getStatus(projectId: string): Promise<SetupItem[]> {
         .from(ga4Connections)
         .where(eq(ga4Connections.projectId, projectId)),
     ),
-    count(
-      db
-        .select({ n: sql<number>`count(*)` })
-        .from(projectWordpressSources)
-        .where(eq(projectWordpressSources.projectId, projectId)),
-    ),
+    db
+      .select({
+        lastSyncedAt: projectWordpressSources.lastSyncedAt,
+        lastError: projectWordpressSources.lastError,
+      })
+      .from(projectWordpressSources)
+      .where(eq(projectWordpressSources.projectId, projectId))
+      .limit(1),
     count(
       db
         .select({ n: sql<number>`count(*)` })
@@ -97,10 +99,16 @@ async function getStatus(projectId: string): Promise<SetupItem[]> {
         ),
     ),
   ]);
+  // Saving the address isn't connecting: the site has to have been read.
+  const site = siteRows[0];
   return [
     { id: "search_console", done: gsc > 0, note: null },
     { id: "analytics", done: ga4 > 0, note: null },
-    { id: "wordpress", done: wp > 0, note: null },
+    {
+      id: "wordpress",
+      done: site !== undefined && site.lastSyncedAt !== null,
+      note: site?.lastError ?? null,
+    },
     {
       id: "keywords",
       done: tracked > 0,

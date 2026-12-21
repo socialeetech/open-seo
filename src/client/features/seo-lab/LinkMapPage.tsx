@@ -150,8 +150,8 @@ function MapBody({
           size="page"
           title="No pages yet"
         >
-          Connect the WordPress site under SEO Lab. The map appears once its
-          pages have been read.
+          Connect your website under SEO Lab. The map appears once its pages
+          have been read.
         </SectionMessage>
       </Panel>
     );
