@@ -1,5 +1,8 @@
 import { sort } from "remeda";
 import { z } from "zod";
+import { PageSpeedRepository } from "@/server/features/pagespeed/repositories/PageSpeedRepository";
+import { PageSpeedService } from "@/server/features/pagespeed/services/PageSpeedService";
+import { normalizePageUrl } from "@/server/features/seo-lab/services/experimentReadout";
 import { PageScoreRepository } from "@/server/features/page-score/repositories/PageScoreRepository";
 import { loadPageInputs } from "@/server/features/page-score/services/PageScoreInputs";
 import { addDays } from "@/shared/experiments/windows";
@@ -145,7 +148,62 @@ async function detail(projectId: string, page: string) {
     title: match.input.title?.trim() || match.input.url,
     card: buildPageScorecard(match.input),
     history,
+    speed: await speedFor(projectId, page),
   };
 }
 
-export const PageScoreService = { scoreProject, list, detail };
+const opportunitiesSchema = z.array(
+  z.object({ title: z.string(), savingsMs: z.number() }),
+);
+
+function parseOpportunities(raw: string) {
+  try {
+    const parsed = opportunitiesSchema.safeParse(JSON.parse(raw));
+    return parsed.success ? parsed.data : [];
+  } catch {
+    return [];
+  }
+}
+
+const SPEED_RUNS_READ = 600;
+const SPEED_HISTORY = 12;
+
+/** The page's PageSpeed Insights readings: the newest in full and the scores
+ *  of earlier runs, oldest first. null when it has never been checked. */
+async function speedFor(projectId: string, page: string) {
+  const runs = await PageSpeedRepository.listRuns(projectId, SPEED_RUNS_READ);
+  const mine = runs.filter(
+    (r) =>
+      r.strategy === "mobile" &&
+      r.score !== null &&
+      normalizePageUrl(r.url) === page,
+  );
+  const latest = mine[0];
+  if (!latest) return null;
+  return {
+    checkedAt: latest.checkedAt,
+    score: latest.score,
+    lcpMs: latest.lcpMs,
+    fcpMs: latest.fcpMs,
+    tbtMs: latest.tbtMs,
+    clsMilli: latest.clsMilli,
+    fieldLcpMs: latest.fieldLcpMs,
+    fieldInpMs: latest.fieldInpMs,
+    fieldClsMilli: latest.fieldClsMilli,
+    opportunities: parseOpportunities(latest.opportunities),
+    history: sort(mine.slice(0, SPEED_HISTORY), (a, b) =>
+      a.checkedAt.localeCompare(b.checkedAt),
+    ).map((r) => ({ day: r.checkedAt.slice(0, 10), score: r.score })),
+  };
+}
+
+/** Runs PageSpeed Insights on one page now. Free, but a slow outbound call. */
+async function checkSpeed(projectId: string, page: string) {
+  const pages = await loadPageInputs(projectId, new Date());
+  const match = pages.find((p) => p.key === page);
+  if (!match) return { checked: false };
+  await PageSpeedService.checkUrl(projectId, match.input.url);
+  return { checked: true };
+}
+
+export const PageScoreService = { scoreProject, list, detail, checkSpeed };

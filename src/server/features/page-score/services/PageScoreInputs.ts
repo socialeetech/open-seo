@@ -57,7 +57,9 @@ export async function loadPageInputs(
   const speed = new Map<string, (typeof runs)[number]>();
   for (const run of runs) {
     const key = normalizePageUrl(run.url);
-    if (run.strategy === "mobile" && !speed.has(key)) speed.set(key, run);
+    if (run.strategy === "mobile" && run.score !== null && !speed.has(key)) {
+      speed.set(key, run);
+    }
   }
 
   const shared = (

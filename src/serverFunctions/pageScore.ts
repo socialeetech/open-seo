@@ -44,3 +44,11 @@ export const setPageScoreSchedule = createServerFn({ method: "POST" })
     await PageScoreScheduleService.set(context.projectId, data.frequency);
     return PageScoreScheduleService.get(context.projectId);
   });
+
+export const checkPageScoreSpeed = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(pageSchema)
+  .handler(({ data, context }) => {
+    requireOrgPermission(context, { integration: ["manage"] });
+    return PageScoreService.checkSpeed(context.projectId, data.page);
+  });

@@ -8,8 +8,8 @@ import type { PageSpeedOpportunity } from "@/shared/pagespeed/rate";
 // Each check is one outbound call that takes 10 to 40 seconds, and a browser
 // request is cut off near 100, so one press checks a few pages at once.
 const PAGES_PER_PRESS = 4;
-const CANDIDATES = 200;
-const HISTORY_ROWS = 400;
+const CANDIDATES = 500;
+const HISTORY_ROWS = 1500;
 
 export type PageSpeedPage = {
   url: string;
@@ -103,28 +103,30 @@ async function pickUrls(projectId: string): Promise<string[]> {
   ).slice(0, PAGES_PER_PRESS);
 }
 
+async function checkUrl(projectId: string, url: string) {
+  const reading = await fetchPageSpeed(url, "mobile");
+  await PageSpeedRepository.insertRun({
+    id: crypto.randomUUID(),
+    projectId,
+    url,
+    strategy: "mobile",
+    score: reading.score,
+    lcpMs: reading.lcpMs,
+    fcpMs: reading.fcpMs,
+    tbtMs: reading.tbtMs,
+    clsMilli: reading.clsMilli,
+    fieldLcpMs: reading.fieldLcpMs,
+    fieldInpMs: reading.fieldInpMs,
+    fieldClsMilli: reading.fieldClsMilli,
+    opportunities: JSON.stringify(reading.opportunities),
+    checkedAt: new Date().toISOString(),
+  });
+}
+
 async function checkNext(projectId: string) {
   const urls = await pickUrls(projectId);
   const results = await Promise.allSettled(
-    urls.map(async (url) => {
-      const reading = await fetchPageSpeed(url, "mobile");
-      await PageSpeedRepository.insertRun({
-        id: crypto.randomUUID(),
-        projectId,
-        url,
-        strategy: "mobile",
-        score: reading.score,
-        lcpMs: reading.lcpMs,
-        fcpMs: reading.fcpMs,
-        tbtMs: reading.tbtMs,
-        clsMilli: reading.clsMilli,
-        fieldLcpMs: reading.fieldLcpMs,
-        fieldInpMs: reading.fieldInpMs,
-        fieldClsMilli: reading.fieldClsMilli,
-        opportunities: JSON.stringify(reading.opportunities),
-        checkedAt: new Date().toISOString(),
-      });
-    }),
+    urls.map((url) => checkUrl(projectId, url)),
   );
   const failed = results.flatMap((result) =>
     result.status === "rejected"
@@ -138,4 +140,71 @@ async function checkNext(projectId: string) {
   };
 }
 
-export const PageSpeedService = { getOverview, checkNext };
+// A scheduled round checks a few pages a tick, so a round of a few hundred
+// pages takes hours, not minutes, and never trips Google's rate limit.
+const PER_TICK = 3;
+
+/** Re-reads the next pages not checked since `since`, for the scheduled
+ *  round. A page Google can't read is logged as an unscored run so the round
+ *  moves on. Returns how many are still waiting, or null when Google's quota
+ *  says stop for now. */
+async function refreshStale(
+  projectId: string,
+  since: string,
+): Promise<{ waiting: number } | null> {
+  const [domain, candidates, runs] = await Promise.all([
+    PageSpeedRepository.getDomain(projectId),
+    PageSpeedRepository.listCandidateUrls(projectId, CANDIDATES),
+    PageSpeedRepository.listRuns(projectId, HISTORY_ROWS),
+  ]);
+  const home = domain
+    ? [`https://${domain.replace(/^https?:\/\//, "").replace(/\/$/, "")}/`]
+    : [];
+  const lastChecked = new Map<string, string>();
+  for (const run of runs) {
+    if (run.strategy === "mobile" && !lastChecked.has(run.url)) {
+      lastChecked.set(run.url, run.checkedAt);
+    }
+  }
+  const waiting = [
+    ...new Set([...home, ...candidates.map((c) => c.url)]),
+  ].filter((url) => (lastChecked.get(url) ?? "") < since);
+  const batch = waiting.slice(0, PER_TICK);
+  let rateLimited = false;
+  await Promise.all(
+    batch.map(async (url) => {
+      try {
+        await checkUrl(projectId, url);
+      } catch (error) {
+        if (asAppError(error)?.code === "RATE_LIMITED") {
+          rateLimited = true;
+          return;
+        }
+        await PageSpeedRepository.insertRun({
+          id: crypto.randomUUID(),
+          projectId,
+          url,
+          strategy: "mobile",
+          score: null,
+          lcpMs: null,
+          fcpMs: null,
+          tbtMs: null,
+          clsMilli: null,
+          fieldLcpMs: null,
+          fieldInpMs: null,
+          fieldClsMilli: null,
+          opportunities: "[]",
+          checkedAt: new Date().toISOString(),
+        });
+      }
+    }),
+  );
+  return rateLimited ? null : { waiting: waiting.length - batch.length };
+}
+
+export const PageSpeedService = {
+  getOverview,
+  checkNext,
+  checkUrl,
+  refreshStale,
+};
