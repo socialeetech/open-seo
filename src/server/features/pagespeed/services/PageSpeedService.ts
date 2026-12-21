@@ -144,14 +144,8 @@ async function checkNext(projectId: string) {
 // pages takes hours, not minutes, and never trips Google's rate limit.
 const PER_TICK = 3;
 
-/** Re-reads the next pages not checked since `since`, for the scheduled
- *  round. A page Google can't read is logged as an unscored run so the round
- *  moves on. Returns how many are still waiting, or null when Google's quota
- *  says stop for now. */
-async function refreshStale(
-  projectId: string,
-  since: string,
-): Promise<{ waiting: number } | null> {
+/** Every page worth testing, and the ones not tested since `since`. */
+async function staleUrls(projectId: string, since: string) {
   const [domain, candidates, runs] = await Promise.all([
     PageSpeedRepository.getDomain(projectId),
     PageSpeedRepository.listCandidateUrls(projectId, CANDIDATES),
@@ -166,9 +160,28 @@ async function refreshStale(
       lastChecked.set(run.url, run.checkedAt);
     }
   }
-  const waiting = [
-    ...new Set([...home, ...candidates.map((c) => c.url)]),
-  ].filter((url) => (lastChecked.get(url) ?? "") < since);
+  const all = [...new Set([...home, ...candidates.map((c) => c.url)])];
+  return {
+    all,
+    waiting: all.filter((url) => (lastChecked.get(url) ?? "") < since),
+  };
+}
+
+/** How far this round's PageSpeed testing has got. */
+async function coverage(projectId: string, since: string) {
+  const { all, waiting } = await staleUrls(projectId, since);
+  return { total: all.length, tested: all.length - waiting.length };
+}
+
+/** Re-reads the next pages not checked since `since`, for the scheduled
+ *  round. A page Google can't read is logged as an unscored run so the round
+ *  moves on. Returns how many were tried and how many are still waiting, or
+ *  null when Google's quota says stop for now. */
+async function refreshStale(
+  projectId: string,
+  since: string,
+): Promise<{ waiting: number; tried: number } | null> {
+  const { waiting } = await staleUrls(projectId, since);
   const batch = waiting.slice(0, PER_TICK);
   let rateLimited = false;
   await Promise.all(
@@ -199,7 +212,9 @@ async function refreshStale(
       }
     }),
   );
-  return rateLimited ? null : { waiting: waiting.length - batch.length };
+  return rateLimited
+    ? null
+    : { waiting: waiting.length - batch.length, tried: batch.length };
 }
 
 export const PageSpeedService = {
@@ -207,4 +222,5 @@ export const PageSpeedService = {
   checkNext,
   checkUrl,
   refreshStale,
+  coverage,
 };

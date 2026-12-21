@@ -130,7 +130,8 @@ function averageByDay(
 }
 
 /** The full scorecard for one page, built live from today's stored numbers. */
-async function detail(projectId: string, page: string) {
+async function detail(projectId: string, url: string) {
+  const page = normalizePageUrl(url);
   const pages = await loadPageInputs(projectId, new Date());
   const match = pages.find((p) => p.key === page);
   if (!match) return null;
@@ -198,7 +199,8 @@ async function speedFor(projectId: string, page: string) {
 }
 
 /** Runs PageSpeed Insights on one page now. Free, but a slow outbound call. */
-async function checkSpeed(projectId: string, page: string) {
+async function checkSpeed(projectId: string, url: string) {
+  const page = normalizePageUrl(url);
   const pages = await loadPageInputs(projectId, new Date());
   const match = pages.find((p) => p.key === page);
   if (!match) return { checked: false };

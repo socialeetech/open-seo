@@ -15,12 +15,12 @@ const BASIS: Record<string, string> = {
  *  Built live from the stored numbers, so it is always today's reading. */
 export function PageScoreDetail({
   projectId,
-  page,
+  url,
 }: {
   projectId: string;
-  page: string;
+  url: string;
 }) {
-  const query = useQuery(pageScoreDetailQuery(projectId, page));
+  const query = useQuery(pageScoreDetailQuery(projectId, url));
   if (query.isPending) return <p className="o-hint">Reading the page...</p>;
   if (query.isError) {
     return <p className="o-hint">{getStandardErrorMessage(query.error)}</p>;
@@ -103,7 +103,7 @@ export function PageScoreDetail({
         </tbody>
       </table>
 
-      <PageSpeedSection projectId={projectId} page={page} speed={data.speed} />
+      <PageSpeedSection projectId={projectId} url={url} speed={data.speed} />
 
       <h3 className="o-gbs-h">What to fix first</h3>
       {card.actions.length === 0 ? (

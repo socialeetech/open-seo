@@ -7,7 +7,7 @@ import { SCORE_FREQUENCIES } from "@/shared/gbp/scoreSchedule";
 import { requireProjectContext } from "./middleware";
 
 const projectSchema = z.object({ projectId: z.string().min(1) });
-const pageSchema = projectSchema.extend({ page: z.string().min(1).max(600) });
+const pageSchema = projectSchema.extend({ url: z.string().min(1).max(600) });
 const frequencySchema = projectSchema.extend({
   frequency: z.enum(SCORE_FREQUENCIES),
 });
@@ -21,7 +21,7 @@ export const getPageScore = createServerFn({ method: "POST" })
   .middleware(requireProjectContext)
   .validator(pageSchema)
   .handler(({ data, context }) =>
-    PageScoreService.detail(context.projectId, data.page),
+    PageScoreService.detail(context.projectId, data.url),
   );
 
 export const scorePagesNow = createServerFn({ method: "POST" })
@@ -50,5 +50,5 @@ export const checkPageScoreSpeed = createServerFn({ method: "POST" })
   .validator(pageSchema)
   .handler(({ data, context }) => {
     requireOrgPermission(context, { integration: ["manage"] });
-    return PageScoreService.checkSpeed(context.projectId, data.page);
+    return PageScoreService.checkSpeed(context.projectId, data.url);
   });

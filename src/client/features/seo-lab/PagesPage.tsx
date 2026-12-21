@@ -12,13 +12,20 @@ import {
 } from "@/client/components/optic";
 import { exportRows } from "@/client/lib/exportRows";
 import { getStandardErrorMessage } from "@/client/lib/error-messages";
+import { PageScoreSummary } from "@/client/features/page-score/PageScoreSummary";
+import {
+  pageScoresQuery,
+  scoreTextClass,
+} from "@/client/features/page-score/pageScoreQueries";
 import { PageDetail } from "./PageDetail";
 import { FLAG_LABELS, formatSeconds, isFlagKey, pathOf } from "./pageLabels";
+import type { listPageScores } from "@/serverFunctions/pageScore";
 import type { listPageInsights } from "@/serverFunctions/seoLab";
 import { pageListQuery } from "./seoLabQueries";
 
 type PageList = Awaited<ReturnType<typeof listPageInsights>>;
 type Row = PageList["pages"][number];
+type ScoreRow = Awaited<ReturnType<typeof listPageScores>>["pages"][number];
 
 const SORTS = {
   url: "Address (A to Z)",
@@ -27,6 +34,7 @@ const SORTS = {
   engagement: "Time on page, longest first",
   edited: "Edited most recently",
   words: "Words, most first",
+  score: "Page score, lowest first",
 } as const;
 type SortKey = keyof typeof SORTS;
 
@@ -37,13 +45,14 @@ const SORT_KEYS = [
   "engagement",
   "edited",
   "words",
+  "score",
 ] as const;
 
 function sortKey(value: string): SortKey {
   return SORT_KEYS.find((key) => key === value) ?? "url";
 }
 
-const compare: Record<SortKey, (a: Row, b: Row) => number> = {
+const compare: Record<Exclude<SortKey, "score">, (a: Row, b: Row) => number> = {
   url: (a, b) => a.url.localeCompare(b.url),
   clicks: (a, b) => (b.gsc?.clicks ?? -1) - (a.gsc?.clicks ?? -1),
   impressions: (a, b) =>
@@ -62,6 +71,12 @@ export function PagesPage({ projectId }: { projectId: string }) {
   const [flag, setFlag] = useState("all");
   const [sort, setSort] = useState<SortKey>("url");
   const [selected, setSelected] = useState<string | null>(null);
+  const scoreQuery = useQuery(pageScoresQuery(projectId));
+  // Scores are saved under the page's address as WordPress lists it.
+  const scores = useMemo(
+    () => new Map((scoreQuery.data?.pages ?? []).map((p) => [p.url, p])),
+    [scoreQuery.data],
+  );
 
   const visible = useMemo(() => {
     const pages = query.data?.pages ?? [];
@@ -77,9 +92,15 @@ export function PagesPage({ projectId }: { projectId: string }) {
             .toLowerCase()
             .includes(needle)),
     );
-    matching.sort(compare[sort]);
+    matching.sort(
+      sort === "score"
+        ? (a, b) =>
+            (scores.get(a.url)?.score ?? 101) -
+            (scores.get(b.url)?.score ?? 101)
+        : compare[sort],
+    );
     return matching;
-  }, [query.data, search, flag, sort]);
+  }, [query.data, search, flag, sort, scores]);
 
   if (selected !== null) {
     return (
@@ -172,6 +193,7 @@ export function PagesPage({ projectId }: { projectId: string }) {
         {query.data && query.data.pages.length > 0 ? (
           <>
             <SourceNotes sources={query.data.sources} />
+            <PageScoreSummary projectId={projectId} />
             <Panel labelledBy="pages-table">
               <PanelHead
                 id="pages-table"
@@ -221,7 +243,7 @@ export function PagesPage({ projectId }: { projectId: string }) {
                 </select>
               </div>
               <div className="mt-4 overflow-x-auto">
-                <table className="w-full min-w-[980px] text-[13px]">
+                <table className="w-full min-w-[1040px] text-[13px]">
                   <thead className="text-left text-[12px] text-[var(--o-ink-2)]">
                     <tr>
                       <th className="py-2 pr-3 font-medium">Page</th>
@@ -244,6 +266,7 @@ export function PagesPage({ projectId }: { projectId: string }) {
                       <th className="py-2 pr-3 text-right font-medium">
                         AI visits
                       </th>
+                      <th className="py-2 pr-3 font-medium">Score</th>
                       <th className="py-2 font-medium">Checks</th>
                     </tr>
                   </thead>
@@ -297,6 +320,9 @@ export function PagesPage({ projectId }: { projectId: string }) {
                         >
                           {fmtInt(page.aiReferrals?.sessions)}
                         </td>
+                        <td className="py-2 pr-3 tabular-nums">
+                          <ScoreCell row={scores.get(page.url)} />
+                        </td>
                         <td className="py-2 text-[12px] text-[var(--o-ink-2)]">
                           {page.flags.length === 0
                             ? "-"
@@ -315,6 +341,21 @@ export function PagesPage({ projectId }: { projectId: string }) {
         ) : null}
       </div>
     </PageFrame>
+  );
+}
+
+function ScoreCell({ row }: { row: ScoreRow | undefined }) {
+  if (!row) return <span className="text-[var(--o-ink-3)]">-</span>;
+  return (
+    <span title={row.weakest ? `Costs it the most: ${row.weakest.label}` : ""}>
+      <span className={scoreTextClass(row.score)}>{row.score}</span>
+      {row.change !== null && row.change !== 0 ? (
+        <span className="ml-1 text-[12px] text-[var(--o-ink-2)]">
+          {row.change > 0 ? "+" : ""}
+          {row.change}
+        </span>
+      ) : null}
+    </span>
   );
 }
 

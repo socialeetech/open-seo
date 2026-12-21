@@ -18,10 +18,16 @@ async function get(projectId: string) {
   const row = await PageScoreScheduleRepository.get(projectId);
   const frequency = parseFrequency(row?.frequency);
   const key = cycleKey(frequency, now);
+  const start = cycleStart(frequency, now);
   return {
     frequency,
     nextRun: nextCycleStart(frequency, now),
     roundDone: Boolean(row && key && row.cycleKey === key && row.done),
+    // How many pages PageSpeed has tested this round; scores are taken again
+    // when it has been through them all.
+    speed: start
+      ? await PageSpeedService.coverage(projectId, `${start}T00:00:00Z`)
+      : null,
   };
 }
 
@@ -63,15 +69,18 @@ async function runDue() {
     const frequency = parseFrequency(row?.frequency);
     const key = cycleKey(frequency, now);
     if (!key) continue;
-    if (row && row.cycleKey === key && row.done) continue;
+    const roundDone = Boolean(row && row.cycleKey === key && row.done);
     try {
-      // Each round starts with fresh PageSpeed readings, a few pages a tick;
-      // the score is taken once they're in, or Google's quota says stop.
+      // Each round re-tests pages on PageSpeed a few at a time, then scores
+      // once they're in (or Google's quota says stop). A round that was
+      // already scored by hand still gets its pages tested, then is scored
+      // again so the new speed readings count.
       const start = cycleStart(frequency, now);
       const speed = start
         ? await PageSpeedService.refreshStale(projectId, `${start}T00:00:00Z`)
         : null;
       if (speed && speed.waiting > 0) return;
+      if (roundDone && !(speed && speed.tried > 0)) continue;
       await PageScoreService.scoreProject(projectId);
     } catch (error) {
       console.error("[cron] Page scoring failed:", projectId, error);
