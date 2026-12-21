@@ -105,7 +105,7 @@ function bodyHtml(html: string): string {
 }
 
 /** A stable whole number for an address; the pages table keys on a number. */
-function idFromPath(url: string): number {
+export function idFromPath(url: string): number {
   let hash = 2166136261;
   for (const char of url) {
     hash ^= char.codePointAt(0) ?? 0;

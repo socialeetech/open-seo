@@ -1,0 +1,1 @@
+ALTER TABLE `project_wordpress_sources` ADD `unread_pages` integer DEFAULT 0 NOT NULL;

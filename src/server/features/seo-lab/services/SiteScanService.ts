@@ -60,7 +60,10 @@ async function loadSite(projectId: string) {
       "Connect the WordPress site in SEO Lab first.",
     );
   }
-  const site = await readSite(source.siteUrl, null, MAX_PAGES);
+  const site = await readSite(source.siteUrl, {
+    since: null,
+    budget: MAX_PAGES,
+  });
   const pages = site.groups.flatMap(({ type, items }) =>
     items.map((item) => toPage(item, type)),
   );

@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   projectChangeLog,
@@ -46,12 +46,33 @@ async function deleteSource(projectId: string) {
 
 async function setSourceStatus(
   projectId: string,
-  status: { lastSyncedAt?: string; lastError: string | null },
+  status: {
+    lastSyncedAt?: string;
+    lastError: string | null;
+    unreadPages?: number;
+  },
 ) {
   await db
     .update(projectWordpressSources)
     .set(status)
     .where(eq(projectWordpressSources.projectId, projectId));
+}
+
+/** Sources with pages still to read, for the scheduled catch-up. */
+async function listSourcesWithUnread(limit: number) {
+  return db
+    .select()
+    .from(projectWordpressSources)
+    .where(gt(projectWordpressSources.unreadPages, 0))
+    .limit(limit);
+}
+
+async function listPageIds(projectId: string) {
+  const rows = await db
+    .select({ wpId: projectWordpressPages.wpId })
+    .from(projectWordpressPages)
+    .where(eq(projectWordpressPages.projectId, projectId));
+  return new Set(rows.map((row) => row.wpId));
 }
 
 async function countPages(projectId: string) {
@@ -193,6 +214,8 @@ async function insertWordpressChanges(rows: ChangeRow[]) {
 export const WordpressRepository = {
   getSource,
   listSources,
+  listSourcesWithUnread,
+  listPageIds,
   saveSource,
   deleteSource,
   setSourceStatus,

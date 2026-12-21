@@ -25,6 +25,11 @@ import { AppError } from "@/server/lib/errors";
 // way; those stay manual entries.
 
 const MAX_ITEMS_PER_RUN = 300;
+// A scheduled tick shares its Worker with everything else it does, so it reads
+// a small stretch and leaves the rest to the next tick.
+const CATCH_UP_PAGES = 40;
+// A request through the web proxy is cut off near 100 seconds; stop well before.
+const READ_TIME_LIMIT_MS = 45_000;
 // Re-read a day back: WordPress filters "modified after" in its own time zone.
 const OVERLAP_DAYS = 1;
 // One IndexNow request per run; a bigger burst is a site-wide change, which
@@ -54,7 +59,7 @@ function detailsOf(item: WpItem): string {
   );
 }
 
-async function syncProject(projectId: string) {
+async function syncProject(projectId: string, budget = MAX_ITEMS_PER_RUN) {
   const source = await WordpressRepository.getSource(projectId);
   if (!source) {
     throw new AppError("NOT_FOUND", "No WordPress site is connected yet.");
@@ -74,8 +79,15 @@ async function syncProject(projectId: string) {
   let seen = 0;
   const changedUrls: string[] = [];
   let capped = false;
+  let unread = 0;
   try {
-    const site = await readSite(source.siteUrl, since, MAX_ITEMS_PER_RUN);
+    const site = await readSite(source.siteUrl, {
+      since,
+      budget,
+      knownIds: await WordpressRepository.listPageIds(projectId),
+      timeLimitMs: READ_TIME_LIMIT_MS,
+    });
+    unread = site.unread;
     capped = site.capped;
     for (const { type, items } of site.groups) {
       seen += items.length;
@@ -108,7 +120,10 @@ async function syncProject(projectId: string) {
         });
         // The first read is a baseline: it records what's there without
         // pretending every page was edited today.
-        if (baseline || unchanged) continue;
+        // A page the site lists but we hadn't reached yet isn't an edit.
+        const catchingUp =
+          since !== null && !prev && item.modified.slice(0, 10) < since;
+        if (baseline || unchanged || catchingUp) continue;
         changeRows.push({
           projectId,
           changeDate: changeDayFromModified(item.modified),
@@ -135,9 +150,17 @@ async function syncProject(projectId: string) {
   await WordpressRepository.setSourceStatus(projectId, {
     lastSyncedAt: new Date().toISOString(),
     lastError: null,
+    unreadPages: unread,
   });
   const indexnow = await pingIndexNow(projectId, changedUrls);
-  return { baseline, pagesRead: seen, changesLogged: logged, capped, indexnow };
+  return {
+    baseline,
+    pagesRead: seen,
+    changesLogged: logged,
+    capped,
+    unread,
+    indexnow,
+  };
 }
 
 // Edited and new pages go to IndexNow right away. A failure here never fails
@@ -182,6 +205,7 @@ async function status(projectId: string) {
     siteUrl: source.siteUrl,
     lastSyncedAt: source.lastSyncedAt,
     lastError: source.lastError,
+    unreadPages: source.unreadPages,
     pagesTracked: await WordpressRepository.countPages(projectId),
   };
 }
@@ -198,7 +222,15 @@ async function syncAllSources(limit = 3) {
   }
 }
 
+// A big store is read in stretches. Each scheduled tick carries one source
+// forward until nothing is left, then it goes back to the daily read.
+async function catchUp() {
+  const [source] = await WordpressRepository.listSourcesWithUnread(1);
+  if (source) await syncProject(source.projectId, CATCH_UP_PAGES);
+}
+
 export const WordpressSyncService = {
+  catchUp,
   connect,
   syncProject,
   status,

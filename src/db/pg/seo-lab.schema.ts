@@ -123,6 +123,7 @@ export const projectWordpressSources = pgTable(
     siteUrl: text("site_url").notNull(),
     lastSyncedAt: text("last_synced_at"),
     lastError: text("last_error"),
+    unreadPages: integer("unread_pages").notNull().default(0),
     createdAt: text("created_at").notNull().default(isoNow),
   },
   (table) => [

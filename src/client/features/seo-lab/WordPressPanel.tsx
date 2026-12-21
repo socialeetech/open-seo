@@ -25,6 +25,7 @@ export function WordPressPanel({ projectId }: { projectId: string }) {
     pagesRead: number;
     changesLogged: number;
     capped: boolean;
+    unread: number;
     indexnow: string | null;
   }) => {
     if (result.baseline) {
@@ -35,7 +36,11 @@ export function WordPressPanel({ projectId }: { projectId: string }) {
       toast.success(`Logged ${result.changesLogged} edits from your website.`);
     }
     if (result.indexnow) toast.message(result.indexnow);
-    if (result.capped) {
+    if (result.unread > 0) {
+      toast.message(
+        `${result.unread} more pages are still to read. They're read in the background, a few at a time.`,
+      );
+    } else if (result.capped) {
       toast.message(
         "The site is large: only the most recently edited pages were read this time.",
       );
@@ -90,7 +95,11 @@ export function WordPressPanel({ projectId }: { projectId: string }) {
         <div className="grid gap-2 text-[13px]">
           <p>
             Watching <strong>{status.data.siteUrl}</strong> (
-            {status.data.pagesTracked} pages tracked).{" "}
+            {status.data.pagesTracked} pages tracked
+            {status.data.unreadPages > 0
+              ? `, ${status.data.unreadPages} still to read`
+              : ""}
+            ).{" "}
             {status.data.lastSyncedAt
               ? `Last read ${status.data.lastSyncedAt.slice(0, 16).replace("T", " ")} UTC.`
               : "Not read yet."}

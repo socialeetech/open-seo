@@ -150,6 +150,9 @@ export const projectWordpressSources = sqliteTable(
     // null until the baseline sync has run.
     lastSyncedAt: text("last_synced_at"),
     lastError: text("last_error"),
+    // Pages the site lists that haven't been read yet. A big store is read in
+    // stretches; the scheduled tick keeps going while this is above zero.
+    unreadPages: integer("unread_pages").notNull().default(0),
     createdAt: text("created_at")
       .notNull()
       .default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
