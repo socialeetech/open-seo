@@ -1,4 +1,5 @@
 import {
+  boolean,
   doublePrecision,
   index,
   integer,
@@ -87,3 +88,36 @@ export const historySyncState = pgTable(
   },
   (table) => [primaryKey({ columns: [table.projectId, table.source] })],
 );
+
+// One score per page per day. See ../seo-history.schema.ts.
+export const pageScoreSnapshots = pgTable(
+  "page_score_snapshots",
+  {
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    day: text("day").notNull(),
+    page: text("page").notNull(),
+    url: text("url").notNull(),
+    title: text("title").notNull(),
+    score: integer("score").notNull(),
+    checks: text("checks").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.projectId, table.day, table.page] }),
+    index("page_score_snapshots_page_idx").on(
+      table.projectId,
+      table.page,
+      table.day,
+    ),
+  ],
+);
+
+export const pageScoreSchedules = pgTable("page_score_schedules", {
+  projectId: text("project_id")
+    .primaryKey()
+    .references(() => projects.id, { onDelete: "cascade" }),
+  frequency: text("frequency").notNull(),
+  cycleKey: text("cycle_key"),
+  done: boolean("done").notNull().default(false),
+});

@@ -5,6 +5,7 @@ import type {
 } from "@/serverFunctions/dashboard";
 import { SearchPanel } from "./SearchPanel";
 import { GbpScorePanel } from "./GbpScorePanel";
+import { PageScorePanel } from "./PageScorePanel";
 import { LocalTotalsPanel } from "./LocalTotalsPanel";
 import { AiNumbersPanel } from "./AiNumbersPanel";
 import { TargetsPanel } from "./TargetsPanel";
@@ -114,6 +115,7 @@ export function OverviewSections({
         ) : null}
         <BingPanel projectId={projectId} />
         <LocalTotalsPanel projectId={projectId} />
+        <PageScorePanel projectId={projectId} />
         <GbpScorePanel projectId={projectId} />
         <AiNumbersPanel projectId={projectId} />
         <RankingsPanel projectId={projectId} domain={activation.domain} />

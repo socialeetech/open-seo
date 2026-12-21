@@ -94,3 +94,42 @@ export const historySyncState = sqliteTable(
   },
   (table) => [primaryKey({ columns: [table.projectId, table.source] })],
 );
+
+// One score per page per day, so the dashboard can show how pages are moving
+// month on month. `checks` is each check's 0-100 result as JSON (null where it
+// couldn't be read), to see which one moved. The full scorecard is rebuilt from
+// stored numbers when a page is opened, so it isn't kept here.
+export const pageScoreSnapshots = sqliteTable(
+  "page_score_snapshots",
+  {
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    day: text("day").notNull(),
+    // The normalized page key, as in the history tables above.
+    page: text("page").notNull(),
+    url: text("url").notNull(),
+    title: text("title").notNull(),
+    score: integer("score").notNull(),
+    checks: text("checks").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.projectId, table.day, table.page] }),
+    index("page_score_snapshots_page_idx").on(
+      table.projectId,
+      table.page,
+      table.day,
+    ),
+  ],
+);
+
+// How often a project's pages are scored on their own, and how far this
+// round has got. Same shape as gbp_score_schedules.
+export const pageScoreSchedules = sqliteTable("page_score_schedules", {
+  projectId: text("project_id")
+    .primaryKey()
+    .references(() => projects.id, { onDelete: "cascade" }),
+  frequency: text("frequency").notNull(),
+  cycleKey: text("cycle_key"),
+  done: integer("done", { mode: "boolean" }).notNull().default(false),
+});

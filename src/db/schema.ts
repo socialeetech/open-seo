@@ -142,6 +142,8 @@ export const {
   projectExperiments,
   projectExperimentPages,
   gscHistoryPages,
+  pageScoreSnapshots,
+  pageScoreSchedules,
   gscHistoryQueries,
   ga4HistoryPages,
   historySyncState,
