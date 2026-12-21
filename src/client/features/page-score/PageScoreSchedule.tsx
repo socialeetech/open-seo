@@ -61,10 +61,17 @@ export function PageScoreSchedule({ projectId }: { projectId: string }) {
       </label>
       <p className="o-hint">
         {data.frequency === "off"
-          ? "Scores only change when you press Score all pages."
+          ? "Nothing runs on its own. Press Score all pages to score; PageSpeed testing then runs in the background once a schedule is on."
           : `Free: it reads numbers OpenSEO already keeps, with no outside calls. ${
               data.nextRun ? `Next round starts ${dayLabel(data.nextRun)}.` : ""
             }`}
+        {data.speed && data.speed.total > 0
+          ? ` PageSpeed has tested ${data.speed.tested} of ${data.speed.total} pages this round${
+              data.speed.tested < data.speed.total
+                ? ", a few every 5 minutes. Scores are taken again once it has been through them all."
+                : "."
+            }`
+          : ""}
       </p>
     </div>
   );

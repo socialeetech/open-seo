@@ -56,7 +56,6 @@ import { Route as STokenRawRouteImport } from './routes/s/$token/raw'
 import { Route as AppPProjectIdIndexRouteImport } from './routes/_app/p/$projectId/index'
 import { Route as AppPProjectIdActionPlanRouteImport } from './routes/_app/p/$projectId/action-plan'
 import { Route as AppPProjectIdAiReadinessRouteImport } from './routes/_app/p/$projectId/ai-readiness'
-import { Route as AppPProjectIdPageScoresRouteImport } from './routes/_app/p/$projectId/page-scores'
 import { Route as AppPProjectIdAiVisibilityRouteImport } from './routes/_app/p/$projectId/ai-visibility'
 import { Route as AppPProjectIdBacklinksRouteImport } from './routes/_app/p/$projectId/backlinks'
 import { Route as AppPProjectIdBrandLookupRouteImport } from './routes/_app/p/$projectId/brand-lookup'
@@ -338,12 +337,6 @@ const AppPProjectIdAiReadinessRoute =
   AppPProjectIdAiReadinessRouteImport.update({
     id: '/ai-readiness',
     path: '/ai-readiness',
-    getParentRoute: () => AppPProjectIdRouteRoute,
-  } as any)
-const AppPProjectIdPageScoresRoute =
-  AppPProjectIdPageScoresRouteImport.update({
-    id: '/page-scores',
-    path: '/page-scores',
     getParentRoute: () => AppPProjectIdRouteRoute,
   } as any)
 const AppPProjectIdAiVisibilityRoute =
@@ -641,7 +634,6 @@ export interface FileRoutesByFullPath {
   '/s/$token/': typeof STokenIndexRoute
   '/p/$projectId/action-plan': typeof AppPProjectIdActionPlanRoute
   '/p/$projectId/ai-readiness': typeof AppPProjectIdAiReadinessRoute
-  '/p/$projectId/page-scores': typeof AppPProjectIdPageScoresRoute
   '/p/$projectId/ai-visibility': typeof AppPProjectIdAiVisibilityRouteWithChildren
   '/p/$projectId/backlinks': typeof AppPProjectIdBacklinksRoute
   '/p/$projectId/brand-lookup': typeof AppPProjectIdBrandLookupRoute
@@ -731,7 +723,6 @@ export interface FileRoutesByTo {
   '/s/$token': typeof STokenIndexRoute
   '/p/$projectId/action-plan': typeof AppPProjectIdActionPlanRoute
   '/p/$projectId/ai-readiness': typeof AppPProjectIdAiReadinessRoute
-  '/p/$projectId/page-scores': typeof AppPProjectIdPageScoresRoute
   '/p/$projectId/backlinks': typeof AppPProjectIdBacklinksRoute
   '/p/$projectId/brand-lookup': typeof AppPProjectIdBrandLookupRoute
   '/p/$projectId/channels': typeof AppPProjectIdChannelsRoute
@@ -823,7 +814,6 @@ export interface FileRoutesById {
   '/s/$token/': typeof STokenIndexRoute
   '/_app/p/$projectId/action-plan': typeof AppPProjectIdActionPlanRoute
   '/_app/p/$projectId/ai-readiness': typeof AppPProjectIdAiReadinessRoute
-  '/_app/p/$projectId/page-scores': typeof AppPProjectIdPageScoresRoute
   '/_app/p/$projectId/ai-visibility': typeof AppPProjectIdAiVisibilityRouteWithChildren
   '/_app/p/$projectId/backlinks': typeof AppPProjectIdBacklinksRoute
   '/_app/p/$projectId/brand-lookup': typeof AppPProjectIdBrandLookupRoute
@@ -917,7 +907,6 @@ export interface FileRouteTypes {
     | '/s/$token/'
     | '/p/$projectId/action-plan'
     | '/p/$projectId/ai-readiness'
-    | '/p/$projectId/page-scores'
     | '/p/$projectId/ai-visibility'
     | '/p/$projectId/backlinks'
     | '/p/$projectId/brand-lookup'
@@ -1007,7 +996,6 @@ export interface FileRouteTypes {
     | '/s/$token'
     | '/p/$projectId/action-plan'
     | '/p/$projectId/ai-readiness'
-    | '/p/$projectId/page-scores'
     | '/p/$projectId/backlinks'
     | '/p/$projectId/brand-lookup'
     | '/p/$projectId/channels'
@@ -1098,7 +1086,6 @@ export interface FileRouteTypes {
     | '/s/$token/'
     | '/_app/p/$projectId/action-plan'
     | '/_app/p/$projectId/ai-readiness'
-    | '/_app/p/$projectId/page-scores'
     | '/_app/p/$projectId/ai-visibility'
     | '/_app/p/$projectId/backlinks'
     | '/_app/p/$projectId/brand-lookup'
@@ -1512,13 +1499,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPProjectIdAiReadinessRouteImport
       parentRoute: typeof AppPProjectIdRouteRoute
     }
-    '/_app/p/$projectId/page-scores': {
-      id: '/_app/p/$projectId/page-scores'
-      path: '/page-scores'
-      fullPath: '/p/$projectId/page-scores'
-      preLoaderRoute: typeof AppPProjectIdPageScoresRouteImport
-      parentRoute: typeof AppPProjectIdRouteRoute
-    }
     '/_app/p/$projectId/ai-visibility': {
       id: '/_app/p/$projectId/ai-visibility'
       path: '/ai-visibility'
@@ -1924,7 +1904,6 @@ const AppPProjectIdSettingsRouteWithChildren =
 interface AppPProjectIdRouteRouteChildren {
   AppPProjectIdActionPlanRoute: typeof AppPProjectIdActionPlanRoute
   AppPProjectIdAiReadinessRoute: typeof AppPProjectIdAiReadinessRoute
-  AppPProjectIdPageScoresRoute: typeof AppPProjectIdPageScoresRoute
   AppPProjectIdAiVisibilityRoute: typeof AppPProjectIdAiVisibilityRouteWithChildren
   AppPProjectIdBacklinksRoute: typeof AppPProjectIdBacklinksRoute
   AppPProjectIdBrandLookupRoute: typeof AppPProjectIdBrandLookupRoute
@@ -1961,7 +1940,6 @@ interface AppPProjectIdRouteRouteChildren {
 const AppPProjectIdRouteRouteChildren: AppPProjectIdRouteRouteChildren = {
   AppPProjectIdActionPlanRoute: AppPProjectIdActionPlanRoute,
   AppPProjectIdAiReadinessRoute: AppPProjectIdAiReadinessRoute,
-  AppPProjectIdPageScoresRoute: AppPProjectIdPageScoresRoute,
   AppPProjectIdAiVisibilityRoute: AppPProjectIdAiVisibilityRouteWithChildren,
   AppPProjectIdBacklinksRoute: AppPProjectIdBacklinksRoute,
   AppPProjectIdBrandLookupRoute: AppPProjectIdBrandLookupRoute,

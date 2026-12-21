@@ -12,6 +12,7 @@ import {
 import { getStandardErrorMessage } from "@/client/lib/error-messages";
 import type { getPageInsights } from "@/serverFunctions/seoLab";
 import { FLAG_LABELS, isFlagKey } from "./pageLabels";
+import { PageScoreDetail } from "@/client/features/page-score/PageScoreDetail";
 import { PageDeepDive } from "./PageDeepDive";
 import { pageDetailQuery } from "./seoLabQueries";
 
@@ -73,6 +74,10 @@ export function PageDetail({
                 </SectionMessage>
               </Panel>
             ) : null}
+            <Panel labelledBy="page-score">
+              <PanelHead id="page-score" title="Page score" />
+              <PageScoreDetail projectId={projectId} url={url} />
+            </Panel>
             <PageDeepDive projectId={projectId} url={url} page={page} />
             <KeywordsPanel page={page} />
             <TagsPanel page={page} />

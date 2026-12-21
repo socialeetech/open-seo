@@ -22,7 +22,6 @@ import {
   FileDashedIcon,
   LightbulbIcon,
   GaugeIcon,
-  SealCheckIcon,
   ListChecksIcon,
   StorefrontIcon,
 } from "@phosphor-icons/react";
@@ -112,11 +111,6 @@ const projectNavItems = [
     to: "/p/$projectId/link-map" as const,
     label: "Link map",
     icon: TreeStructureIcon,
-  },
-  {
-    to: "/p/$projectId/page-scores" as const,
-    label: "Page scores",
-    icon: SealCheckIcon,
   },
   {
     to: "/p/$projectId/ai-readiness" as const,
@@ -222,7 +216,6 @@ export function getProjectNavGroups(projectId: string) {
       items: [
         byPath("/p/$projectId/search-performance"),
         byPath("/p/$projectId/pages"),
-        byPath("/p/$projectId/page-scores"),
         byPath("/p/$projectId/competitors"),
         byPath("/p/$projectId/action-plan"),
         byPath("/p/$projectId/content-gaps"),

@@ -63,19 +63,19 @@ function Cell({
  *  and the fixes Google says would save the most time. */
 export function PageSpeedSection({
   projectId,
-  page,
+  url,
   speed,
 }: {
   projectId: string;
-  page: string;
+  url: string;
   speed: Speed | null;
 }) {
   const client = useQueryClient();
   const check = useMutation({
-    mutationFn: () => checkPageScoreSpeed({ data: { projectId, page } }),
+    mutationFn: () => checkPageScoreSpeed({ data: { projectId, url } }),
     onSuccess: async () => {
       await client.invalidateQueries({
-        queryKey: pageScoreDetailKey(projectId, page),
+        queryKey: pageScoreDetailKey(projectId, url),
       });
       toast.success("PageSpeed checked");
     },

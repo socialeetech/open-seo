@@ -78,8 +78,8 @@ export function PageScorePanel({ projectId }: { projectId: string }) {
           <p className="o-dash-props-msg">
             Scores are saved each round (monthly by default), so the month on
             month change builds up on its own.{" "}
-            <Link to="/p/$projectId/page-scores" params={{ projectId }}>
-              Open every page's score and fixes
+            <Link to="/p/$projectId/pages" params={{ projectId }}>
+              Open every page's score and fixes on the Pages screen
             </Link>
             .
           </p>
