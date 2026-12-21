@@ -554,6 +554,13 @@
       "when": 1797784424678,
       "tag": "0078_overconfident_vermin",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1797828684272,
+      "tag": "0079_whole_sentinel",
+      "breakpoints": true
     }
   ]
 }

@@ -421,6 +421,16 @@ export default {
         console.error("[cron] GBP scoring failed:", err);
       }
     }
+    // Page scores read only stored numbers: no credits, no outside calls.
+    if (!isHostedAuthMode(getAuthMode(env.AUTH_MODE))) {
+      try {
+        const { PageScoreScheduleService } =
+          await import("@/server/features/page-score/services/PageScoreScheduleService");
+        await PageScoreScheduleService.runDue();
+      } catch (err) {
+        console.error("[cron] Page scoring failed:", err);
+      }
+    }
     for (const result of checks)
       if (result.status === "rejected") throw result.reason;
     if (watchdogError) throw watchdogError;
