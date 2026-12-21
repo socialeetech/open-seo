@@ -421,6 +421,16 @@ export default {
         console.error("[cron] GBP scoring failed:", err);
       }
     }
+    // A big store is read a stretch at a time until every page is stored.
+    if (!isHostedAuthMode(getAuthMode(env.AUTH_MODE))) {
+      try {
+        const { WordpressSyncService } =
+          await import("@/server/features/seo-lab/services/WordpressSyncService");
+        await WordpressSyncService.catchUp();
+      } catch (err) {
+        console.error("[cron] Site read catch-up failed:", err);
+      }
+    }
     // Page scores read only stored numbers: no credits, no outside calls.
     if (!isHostedAuthMode(getAuthMode(env.AUTH_MODE))) {
       try {

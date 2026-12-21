@@ -61,6 +61,7 @@ async function getStatus(projectId: string): Promise<SetupItem[]> {
       .select({
         lastSyncedAt: projectWordpressSources.lastSyncedAt,
         lastError: projectWordpressSources.lastError,
+        unreadPages: projectWordpressSources.unreadPages,
       })
       .from(projectWordpressSources)
       .where(eq(projectWordpressSources.projectId, projectId))
@@ -107,7 +108,11 @@ async function getStatus(projectId: string): Promise<SetupItem[]> {
     {
       id: "wordpress",
       done: site !== undefined && site.lastSyncedAt !== null,
-      note: site?.lastError ?? null,
+      note:
+        site?.lastError ??
+        (site && site.unreadPages > 0
+          ? `${site.unreadPages} more pages still being read`
+          : null),
     },
     {
       id: "keywords",

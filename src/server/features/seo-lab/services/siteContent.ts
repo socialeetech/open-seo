@@ -1,5 +1,8 @@
 import { sortBy } from "remeda";
-import { pageFromHtml } from "@/server/features/seo-lab/services/siteHtml";
+import {
+  idFromPath,
+  pageFromHtml,
+} from "@/server/features/seo-lab/services/siteHtml";
 import {
   fetchType,
   TYPES,
@@ -22,14 +25,28 @@ export type SiteGroup = { type: string; items: WpItem[] };
 export type SiteRead = {
   groups: SiteGroup[];
   capped: boolean;
+  /** Pages the site lists that this read didn't get to. */
+  unread: number;
   source: "wordpress" | "sitemap";
+};
+
+export type SiteReadOptions = {
+  /** A day (YYYY-MM-DD) for a later read, or null for the first full one. */
+  since: string | null;
+  /** The most pages to read in this request. */
+  budget: number;
+  /** Pages already stored, so a read can carry on where the last one stopped. */
+  knownIds?: Set<number>;
+  /** Stop starting new pages after this many milliseconds. */
+  timeLimitMs?: number;
 };
 
 const FETCH_TIMEOUT_MS = 15_000;
 const MAX_SITEMAPS = 40;
 const MAX_REDIRECTS = 3;
-const WORKERS = 4;
-const GIVE_UP_AFTER_REFUSALS = 8;
+const WORKERS = 3;
+const PAUSE_BETWEEN_PAGES_MS = 300;
+const GIVE_UP_AFTER_REFUSALS = 10;
 const MAX_RETRY_WAIT_MS = 10_000;
 const AGENT = "Mozilla/5.0 (compatible; OpenSEO-SiteCheck/1.0)";
 const ASSET =
@@ -136,9 +153,7 @@ async function fetchPage(entry: Entry) {
       if (response.status === 429 || response.status === 403) {
         void response.body?.cancel().catch(() => {});
         const wait = Number(response.headers.get("retry-after")) * 1000;
-        await new Promise((resolve) =>
-          setTimeout(resolve, Math.min(wait || 3000, MAX_RETRY_WAIT_MS)),
-        );
+        await sleep(Math.min(wait || 3000, MAX_RETRY_WAIT_MS));
         continue;
       }
       if (!response.ok) {
@@ -158,11 +173,13 @@ async function fetchPage(entry: Entry) {
   return { state: "refused" as const };
 }
 
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 async function readSitemapSite(
   origin: string,
-  since: string | null,
-  budget: number,
+  options: SiteReadOptions,
 ): Promise<SiteRead> {
+  const { since, budget, knownIds } = options;
   const all = await collectEntries(origin);
   if (all.length === 0) {
     throw new AppError(
@@ -170,42 +187,53 @@ async function readSitemapSite(
       `${origin} has no WordPress API and no readable sitemap.xml, so there are no pages to read.`,
     );
   }
-  // A later read only needs what the site says changed; a page with no date
-  // can't be told apart from an unchanged one, so it isn't fetched again.
+  // A later read needs what the site says changed, plus any page not stored
+  // yet (a big store is read in stretches). A page with no date can't be told
+  // apart from an unchanged one, so once stored it isn't fetched again.
   const wanted = since
     ? all.filter(
-        (entry) => entry.lastmod && entry.lastmod.slice(0, 10) >= since,
+        (entry) =>
+          (entry.lastmod !== null && entry.lastmod.slice(0, 10) >= since) ||
+          !knownIds?.has(idFromPath(new URL(entry.url).pathname || "/")),
       )
     : all;
   const entries = wanted.slice(0, budget);
+  const deadline =
+    Date.now() + (options.timeLimitMs ?? Number.MAX_SAFE_INTEGER);
   const groups = new Map<string, WpItem[]>();
   let next = 0;
-  let refusals = 0;
+  let straightRefusals = 0;
   let read = 0;
+  let skipped = 0;
   async function worker() {
-    while (refusals < GIVE_UP_AFTER_REFUSALS) {
+    while (straightRefusals < GIVE_UP_AFTER_REFUSALS && Date.now() < deadline) {
       const entry = entries[next++];
       if (!entry) return;
       const result = await fetchPage(entry);
-      if (result.state === "refused") refusals += 1;
-      if (result.state !== "ok") continue;
-      read += 1;
-      const list = groups.get(entry.type) ?? [];
-      list.push(result.item);
-      groups.set(entry.type, list);
+      straightRefusals = result.state === "refused" ? straightRefusals + 1 : 0;
+      if (result.state === "skipped") skipped += 1;
+      if (result.state === "ok") {
+        read += 1;
+        const list = groups.get(entry.type) ?? [];
+        list.push(result.item);
+        groups.set(entry.type, list);
+      }
+      await sleep(PAUSE_BETWEEN_PAGES_MS);
     }
   }
   await Promise.all(Array.from({ length: WORKERS }, worker));
-  if (read === 0 && entries.length > 0) {
+  if (read === 0 && entries.length > 0 && skipped < entries.length) {
     throw new AppError(
       "INTERNAL_ERROR",
       `${origin} refused every page we asked for. Stores such as Shopify slow down automated readers; try again in a few minutes.`,
     );
   }
+  // Pages that 404 stay in the sitemap for a while; they aren't "to read".
+  const unread = Math.max(0, wanted.length - read - skipped);
   return {
     groups: [...groups].map(([type, items]) => ({ type, items })),
-    capped:
-      wanted.length > entries.length || refusals >= GIVE_UP_AFTER_REFUSALS,
+    capped: unread > 0,
+    unread,
     source: "sitemap",
   };
 }
@@ -245,21 +273,16 @@ async function readWordpressSite(
     left -= fetched.items.length;
     groups.push({ type, items: fetched.items });
   }
-  return { groups, capped, source: "wordpress" };
+  return { groups, capped, unread: 0, source: "wordpress" };
 }
 
-/**
- * `since` is a day (YYYY-MM-DD) for a later read, or null for the first full
- * one. `budget` is the most pages to read in this request.
- */
 export async function readSite(
   origin: string,
-  since: string | null,
-  budget: number,
+  options: SiteReadOptions,
 ): Promise<SiteRead> {
   if (await hasWordpressApi(origin)) {
-    return readWordpressSite(origin, since, budget);
+    return readWordpressSite(origin, options.since, options.budget);
   }
   const safeOrigin = new URL(await normalizeAndValidateStartUrl(origin)).origin;
-  return readSitemapSite(safeOrigin, since, budget);
+  return readSitemapSite(safeOrigin, options);
 }
