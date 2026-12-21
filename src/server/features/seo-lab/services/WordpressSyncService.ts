@@ -25,6 +25,9 @@ import { AppError } from "@/server/lib/errors";
 // way; those stay manual entries.
 
 const MAX_ITEMS_PER_RUN = 300;
+// A scheduled tick shares its Worker with everything else it does, so it reads
+// a small stretch and leaves the rest to the next tick.
+const CATCH_UP_PAGES = 40;
 // A request through the web proxy is cut off near 100 seconds; stop well before.
 const READ_TIME_LIMIT_MS = 45_000;
 // Re-read a day back: WordPress filters "modified after" in its own time zone.
@@ -56,7 +59,7 @@ function detailsOf(item: WpItem): string {
   );
 }
 
-async function syncProject(projectId: string) {
+async function syncProject(projectId: string, budget = MAX_ITEMS_PER_RUN) {
   const source = await WordpressRepository.getSource(projectId);
   if (!source) {
     throw new AppError("NOT_FOUND", "No WordPress site is connected yet.");
@@ -80,7 +83,7 @@ async function syncProject(projectId: string) {
   try {
     const site = await readSite(source.siteUrl, {
       since,
-      budget: MAX_ITEMS_PER_RUN,
+      budget,
       knownIds: await WordpressRepository.listPageIds(projectId),
       timeLimitMs: READ_TIME_LIMIT_MS,
     });
@@ -223,7 +226,7 @@ async function syncAllSources(limit = 3) {
 // forward until nothing is left, then it goes back to the daily read.
 async function catchUp() {
   const [source] = await WordpressRepository.listSourcesWithUnread(1);
-  if (source) await syncProject(source.projectId);
+  if (source) await syncProject(source.projectId, CATCH_UP_PAGES);
 }
 
 export const WordpressSyncService = {
