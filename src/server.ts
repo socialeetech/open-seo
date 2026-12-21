@@ -431,6 +431,16 @@ export default {
         console.error("[cron] Site read catch-up failed:", err);
       }
     }
+    // Merchant Center is read once a day for each connected project.
+    if (!isHostedAuthMode(getAuthMode(env.AUTH_MODE))) {
+      try {
+        const { MerchantService } =
+          await import("@/server/features/merchant/services/MerchantService");
+        await MerchantService.syncDue();
+      } catch (err) {
+        console.error("[cron] Merchant Center read failed:", err);
+      }
+    }
     // Page scores read only stored numbers: no credits, no outside calls.
     if (!isHostedAuthMode(getAuthMode(env.AUTH_MODE))) {
       try {

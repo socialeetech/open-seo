@@ -2,8 +2,9 @@ import { sort } from "remeda";
 
 // Free places beyond Google's blue links where a business can be found. Each
 // is a feed, a profile or a channel that sends visits without paid ads. None of
-// them can be read for us yet, so the team types in a month's numbers and this
-// file turns them into what to do next.
+// them can be read for us yet except Google Merchant Center, which fills itself
+// once it is connected. For the rest the team types in a month's numbers and
+// this file turns them into what to do next.
 
 export const CHANNEL_IDS = [
   "google_merchant",
@@ -63,13 +64,13 @@ export const CHANNELS: Channel[] = [
       "Your product feed. It puts products on the Shopping tab, Google Images, Lens and shopping answers in AI Mode, and free listings cost nothing.",
     suits: "Anyone who sells products on their own site.",
     labels: {
-      views: "Impressions on free listings",
-      clicks: "Clicks on free listings",
+      views: "Impressions on Google listings",
+      clicks: "Clicks on Google listings",
       items: "Products approved",
       issues: "Products with issues",
     },
     whereToLook:
-      "Merchant Center, Performance, then Free listings for views and clicks. Products, then Diagnostics for approved and disapproved counts.",
+      "Filled in each day once Merchant Center is connected. By hand: Performance for views and clicks, Products then Diagnostics for approved and disapproved counts.",
     improve: [
       "Turn on free listings under Growth, Manage programs, and keep the feed fresh with a daily fetch.",
       "Fill brand, GTIN, price, availability and product type on every product. Missing identifiers are the common reason products don't show.",
