@@ -83,6 +83,7 @@ import { Route as AppPProjectIdSettingsRouteImport } from './routes/_app/p/$proj
 import { Route as AppPProjectIdWrappedRouteImport } from './routes/_app/p/$projectId/wrapped'
 import { Route as ApiGa4OauthCallbackRouteImport } from './routes/api/ga4/oauth/callback'
 import { Route as ApiGbpOauthCallbackRouteImport } from './routes/api/gbp/oauth/callback'
+import { Route as ApiGmcOauthCallbackRouteImport } from './routes/api/gmc/oauth/callback'
 import { Route as ApiGscOauthCallbackRouteImport } from './routes/api/gsc/oauth/callback'
 import { Route as AppPProjectIdAiVisibilityIndexRouteImport } from './routes/_app/p/$projectId/ai-visibility/index'
 import { Route as AppPProjectIdAiVisibilityResearchRouteImport } from './routes/_app/p/$projectId/ai-visibility/research'
@@ -484,6 +485,11 @@ const ApiGbpOauthCallbackRoute = ApiGbpOauthCallbackRouteImport.update({
   path: '/api/gbp/oauth/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiGmcOauthCallbackRoute = ApiGmcOauthCallbackRouteImport.update({
+  id: '/api/gmc/oauth/callback',
+  path: '/api/gmc/oauth/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiGscOauthCallbackRoute = ApiGscOauthCallbackRouteImport.update({
   id: '/api/gsc/oauth/callback',
   path: '/api/gsc/oauth/callback',
@@ -661,6 +667,7 @@ export interface FileRoutesByFullPath {
   '/p/$projectId/wrapped': typeof AppPProjectIdWrappedRoute
   '/api/ga4/oauth/callback': typeof ApiGa4OauthCallbackRoute
   '/api/gbp/oauth/callback': typeof ApiGbpOauthCallbackRoute
+  '/api/gmc/oauth/callback': typeof ApiGmcOauthCallbackRoute
   '/api/gsc/oauth/callback': typeof ApiGscOauthCallbackRoute
   '/p/$projectId/': typeof AppPProjectIdIndexRoute
   '/p/$projectId/ai-visibility/research': typeof AppPProjectIdAiVisibilityResearchRoute
@@ -746,6 +753,7 @@ export interface FileRoutesByTo {
   '/p/$projectId/wrapped': typeof AppPProjectIdWrappedRoute
   '/api/ga4/oauth/callback': typeof ApiGa4OauthCallbackRoute
   '/api/gbp/oauth/callback': typeof ApiGbpOauthCallbackRoute
+  '/api/gmc/oauth/callback': typeof ApiGmcOauthCallbackRoute
   '/api/gsc/oauth/callback': typeof ApiGscOauthCallbackRoute
   '/p/$projectId': typeof AppPProjectIdIndexRoute
   '/p/$projectId/ai-visibility/research': typeof AppPProjectIdAiVisibilityResearchRoute
@@ -841,6 +849,7 @@ export interface FileRoutesById {
   '/_app/p/$projectId/wrapped': typeof AppPProjectIdWrappedRoute
   '/api/ga4/oauth/callback': typeof ApiGa4OauthCallbackRoute
   '/api/gbp/oauth/callback': typeof ApiGbpOauthCallbackRoute
+  '/api/gmc/oauth/callback': typeof ApiGmcOauthCallbackRoute
   '/api/gsc/oauth/callback': typeof ApiGscOauthCallbackRoute
   '/_app/p/$projectId/': typeof AppPProjectIdIndexRoute
   '/_app/p/$projectId/ai-visibility/research': typeof AppPProjectIdAiVisibilityResearchRoute
@@ -934,6 +943,7 @@ export interface FileRouteTypes {
     | '/p/$projectId/wrapped'
     | '/api/ga4/oauth/callback'
     | '/api/gbp/oauth/callback'
+    | '/api/gmc/oauth/callback'
     | '/api/gsc/oauth/callback'
     | '/p/$projectId/'
     | '/p/$projectId/ai-visibility/research'
@@ -1019,6 +1029,7 @@ export interface FileRouteTypes {
     | '/p/$projectId/wrapped'
     | '/api/ga4/oauth/callback'
     | '/api/gbp/oauth/callback'
+    | '/api/gmc/oauth/callback'
     | '/api/gsc/oauth/callback'
     | '/p/$projectId'
     | '/p/$projectId/ai-visibility/research'
@@ -1113,6 +1124,7 @@ export interface FileRouteTypes {
     | '/_app/p/$projectId/wrapped'
     | '/api/ga4/oauth/callback'
     | '/api/gbp/oauth/callback'
+    | '/api/gmc/oauth/callback'
     | '/api/gsc/oauth/callback'
     | '/_app/p/$projectId/'
     | '/_app/p/$projectId/ai-visibility/research'
@@ -1163,6 +1175,7 @@ export interface RootRouteChildren {
   STokenIndexRoute: typeof STokenIndexRoute
   ApiGa4OauthCallbackRoute: typeof ApiGa4OauthCallbackRoute
   ApiGbpOauthCallbackRoute: typeof ApiGbpOauthCallbackRoute
+  ApiGmcOauthCallbackRoute: typeof ApiGmcOauthCallbackRoute
   ApiGscOauthCallbackRoute: typeof ApiGscOauthCallbackRoute
   ReportMapGrantZXYRoute: typeof ReportMapGrantZXYRoute
   ApiLocalSeoMapsProjectIdZXYRoute: typeof ApiLocalSeoMapsProjectIdZXYRoute
@@ -1688,6 +1701,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiGbpOauthCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/gmc/oauth/callback': {
+      id: '/api/gmc/oauth/callback'
+      path: '/api/gmc/oauth/callback'
+      fullPath: '/api/gmc/oauth/callback'
+      preLoaderRoute: typeof ApiGmcOauthCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/gsc/oauth/callback': {
       id: '/api/gsc/oauth/callback'
       path: '/api/gsc/oauth/callback'
@@ -2067,6 +2087,7 @@ const rootRouteChildren: RootRouteChildren = {
   STokenIndexRoute: STokenIndexRoute,
   ApiGa4OauthCallbackRoute: ApiGa4OauthCallbackRoute,
   ApiGbpOauthCallbackRoute: ApiGbpOauthCallbackRoute,
+  ApiGmcOauthCallbackRoute: ApiGmcOauthCallbackRoute,
   ApiGscOauthCallbackRoute: ApiGscOauthCallbackRoute,
   ReportMapGrantZXYRoute: ReportMapGrantZXYRoute,
   ApiLocalSeoMapsProjectIdZXYRoute: ApiLocalSeoMapsProjectIdZXYRoute,

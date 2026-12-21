@@ -18,6 +18,7 @@ import {
   saveChannelMetric,
   saveChannelProfile,
 } from "@/serverFunctions/channels";
+import { MerchantConnect } from "./MerchantConnect";
 import { channelsQuery, monthLabel } from "./channelsQuery";
 
 const count = (n: number | null) =>
@@ -302,6 +303,9 @@ export function ChannelCard({
             ) : null}
           </p>
         </div>
+        {channel.id === "google_merchant" ? (
+          <MerchantConnect projectId={projectId} />
+        ) : null}
         <ProfileForm
           key={`${profile?.status}:${profile?.account}:${profile?.note}`}
           projectId={projectId}
