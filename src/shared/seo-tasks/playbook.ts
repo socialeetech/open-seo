@@ -3,6 +3,7 @@ import { pathOf, type TaskContext } from "./context";
 import type { TaskDraft } from "./types";
 import { supportPageTasks, faqTasks, schemaTasks } from "./playbookPages";
 import { caseStudyTasks, topicDepthTasks } from "./playbookProof";
+import { storeTasks } from "./playbookStore";
 
 function gbpLandingTasks(ctx: TaskContext): TaskDraft[] {
   if (!ctx.site || ctx.gbp.length === 0) return [];
@@ -59,5 +60,6 @@ export function playbookTasks(ctx: TaskContext): TaskDraft[] {
     ...caseStudyTasks(ctx),
     ...topicDepthTasks(ctx),
     ...gbpLandingTasks(ctx),
+    ...storeTasks(ctx),
   ];
 }

@@ -24,6 +24,8 @@ import {
   GaugeIcon,
   ListChecksIcon,
   StorefrontIcon,
+  ShoppingBagIcon,
+  ShoppingCartIcon,
 } from "@phosphor-icons/react";
 import { linkOptions } from "@tanstack/react-router";
 import { GoogleGlyphMuted } from "@/client/features/gsc/GoogleGlyph";
@@ -96,6 +98,21 @@ const projectNavItems = [
     to: "/p/$projectId/keyword-view" as const,
     label: "Keyword view",
     icon: BinocularsIcon,
+  },
+  {
+    to: "/p/$projectId/ecommerce-dashboard" as const,
+    label: "Ecommerce dashboard",
+    icon: SquaresFourIcon,
+  },
+  {
+    to: "/p/$projectId/ecommerce-google" as const,
+    label: "Google Merchant Center",
+    icon: ShoppingBagIcon,
+  },
+  {
+    to: "/p/$projectId/ecommerce-bing" as const,
+    label: "Bing Merchant Center",
+    icon: ShoppingCartIcon,
   },
   {
     to: "/p/$projectId/channels" as const,
@@ -240,7 +257,12 @@ export function getProjectNavGroups(projectId: string) {
     {
       // Shopping feeds, marketplaces and stores. New ecommerce tools go here.
       label: "Ecommerce",
-      items: [byPath("/p/$projectId/channels")],
+      items: [
+        byPath("/p/$projectId/ecommerce-dashboard"),
+        byPath("/p/$projectId/ecommerce-google"),
+        byPath("/p/$projectId/ecommerce-bing"),
+        byPath("/p/$projectId/channels"),
+      ],
     },
     {
       // Anything about AI search and agents. New AI tools go here.

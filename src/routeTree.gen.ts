@@ -65,6 +65,9 @@ import { Route as AppPProjectIdContentGapsRouteImport } from './routes/_app/p/$p
 import { Route as AppPProjectIdContentIdeasRouteImport } from './routes/_app/p/$projectId/content-ideas'
 import { Route as AppPProjectIdContextRouteImport } from './routes/_app/p/$projectId/context'
 import { Route as AppPProjectIdDomainRouteImport } from './routes/_app/p/$projectId/domain'
+import { Route as AppPProjectIdEcommerceBingRouteImport } from './routes/_app/p/$projectId/ecommerce-bing'
+import { Route as AppPProjectIdEcommerceDashboardRouteImport } from './routes/_app/p/$projectId/ecommerce-dashboard'
+import { Route as AppPProjectIdEcommerceGoogleRouteImport } from './routes/_app/p/$projectId/ecommerce-google'
 import { Route as AppPProjectIdKeywordViewRouteImport } from './routes/_app/p/$projectId/keyword-view'
 import { Route as AppPProjectIdKeywordsRouteImport } from './routes/_app/p/$projectId/keywords'
 import { Route as AppPProjectIdLabRouteImport } from './routes/_app/p/$projectId/lab'
@@ -390,6 +393,24 @@ const AppPProjectIdDomainRoute = AppPProjectIdDomainRouteImport.update({
   path: '/domain',
   getParentRoute: () => AppPProjectIdRouteRoute,
 } as any)
+const AppPProjectIdEcommerceBingRoute =
+  AppPProjectIdEcommerceBingRouteImport.update({
+    id: '/ecommerce-bing',
+    path: '/ecommerce-bing',
+    getParentRoute: () => AppPProjectIdRouteRoute,
+  } as any)
+const AppPProjectIdEcommerceDashboardRoute =
+  AppPProjectIdEcommerceDashboardRouteImport.update({
+    id: '/ecommerce-dashboard',
+    path: '/ecommerce-dashboard',
+    getParentRoute: () => AppPProjectIdRouteRoute,
+  } as any)
+const AppPProjectIdEcommerceGoogleRoute =
+  AppPProjectIdEcommerceGoogleRouteImport.update({
+    id: '/ecommerce-google',
+    path: '/ecommerce-google',
+    getParentRoute: () => AppPProjectIdRouteRoute,
+  } as any)
 const AppPProjectIdKeywordViewRoute =
   AppPProjectIdKeywordViewRouteImport.update({
     id: '/keyword-view',
@@ -649,6 +670,9 @@ export interface FileRoutesByFullPath {
   '/p/$projectId/content-ideas': typeof AppPProjectIdContentIdeasRoute
   '/p/$projectId/context': typeof AppPProjectIdContextRoute
   '/p/$projectId/domain': typeof AppPProjectIdDomainRoute
+  '/p/$projectId/ecommerce-bing': typeof AppPProjectIdEcommerceBingRoute
+  '/p/$projectId/ecommerce-dashboard': typeof AppPProjectIdEcommerceDashboardRoute
+  '/p/$projectId/ecommerce-google': typeof AppPProjectIdEcommerceGoogleRoute
   '/p/$projectId/keyword-view': typeof AppPProjectIdKeywordViewRoute
   '/p/$projectId/keywords': typeof AppPProjectIdKeywordsRoute
   '/p/$projectId/lab': typeof AppPProjectIdLabRoute
@@ -738,6 +762,9 @@ export interface FileRoutesByTo {
   '/p/$projectId/content-ideas': typeof AppPProjectIdContentIdeasRoute
   '/p/$projectId/context': typeof AppPProjectIdContextRoute
   '/p/$projectId/domain': typeof AppPProjectIdDomainRoute
+  '/p/$projectId/ecommerce-bing': typeof AppPProjectIdEcommerceBingRoute
+  '/p/$projectId/ecommerce-dashboard': typeof AppPProjectIdEcommerceDashboardRoute
+  '/p/$projectId/ecommerce-google': typeof AppPProjectIdEcommerceGoogleRoute
   '/p/$projectId/keyword-view': typeof AppPProjectIdKeywordViewRoute
   '/p/$projectId/keywords': typeof AppPProjectIdKeywordsRoute
   '/p/$projectId/lab': typeof AppPProjectIdLabRoute
@@ -831,6 +858,9 @@ export interface FileRoutesById {
   '/_app/p/$projectId/content-ideas': typeof AppPProjectIdContentIdeasRoute
   '/_app/p/$projectId/context': typeof AppPProjectIdContextRoute
   '/_app/p/$projectId/domain': typeof AppPProjectIdDomainRoute
+  '/_app/p/$projectId/ecommerce-bing': typeof AppPProjectIdEcommerceBingRoute
+  '/_app/p/$projectId/ecommerce-dashboard': typeof AppPProjectIdEcommerceDashboardRoute
+  '/_app/p/$projectId/ecommerce-google': typeof AppPProjectIdEcommerceGoogleRoute
   '/_app/p/$projectId/keyword-view': typeof AppPProjectIdKeywordViewRoute
   '/_app/p/$projectId/keywords': typeof AppPProjectIdKeywordsRoute
   '/_app/p/$projectId/lab': typeof AppPProjectIdLabRoute
@@ -925,6 +955,9 @@ export interface FileRouteTypes {
     | '/p/$projectId/content-ideas'
     | '/p/$projectId/context'
     | '/p/$projectId/domain'
+    | '/p/$projectId/ecommerce-bing'
+    | '/p/$projectId/ecommerce-dashboard'
+    | '/p/$projectId/ecommerce-google'
     | '/p/$projectId/keyword-view'
     | '/p/$projectId/keywords'
     | '/p/$projectId/lab'
@@ -1014,6 +1047,9 @@ export interface FileRouteTypes {
     | '/p/$projectId/content-ideas'
     | '/p/$projectId/context'
     | '/p/$projectId/domain'
+    | '/p/$projectId/ecommerce-bing'
+    | '/p/$projectId/ecommerce-dashboard'
+    | '/p/$projectId/ecommerce-google'
     | '/p/$projectId/keyword-view'
     | '/p/$projectId/keywords'
     | '/p/$projectId/lab'
@@ -1106,6 +1142,9 @@ export interface FileRouteTypes {
     | '/_app/p/$projectId/content-ideas'
     | '/_app/p/$projectId/context'
     | '/_app/p/$projectId/domain'
+    | '/_app/p/$projectId/ecommerce-bing'
+    | '/_app/p/$projectId/ecommerce-dashboard'
+    | '/_app/p/$projectId/ecommerce-google'
     | '/_app/p/$projectId/keyword-view'
     | '/_app/p/$projectId/keywords'
     | '/_app/p/$projectId/lab'
@@ -1575,6 +1614,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPProjectIdDomainRouteImport
       parentRoute: typeof AppPProjectIdRouteRoute
     }
+    '/_app/p/$projectId/ecommerce-bing': {
+      id: '/_app/p/$projectId/ecommerce-bing'
+      path: '/ecommerce-bing'
+      fullPath: '/p/$projectId/ecommerce-bing'
+      preLoaderRoute: typeof AppPProjectIdEcommerceBingRouteImport
+      parentRoute: typeof AppPProjectIdRouteRoute
+    }
+    '/_app/p/$projectId/ecommerce-dashboard': {
+      id: '/_app/p/$projectId/ecommerce-dashboard'
+      path: '/ecommerce-dashboard'
+      fullPath: '/p/$projectId/ecommerce-dashboard'
+      preLoaderRoute: typeof AppPProjectIdEcommerceDashboardRouteImport
+      parentRoute: typeof AppPProjectIdRouteRoute
+    }
+    '/_app/p/$projectId/ecommerce-google': {
+      id: '/_app/p/$projectId/ecommerce-google'
+      path: '/ecommerce-google'
+      fullPath: '/p/$projectId/ecommerce-google'
+      preLoaderRoute: typeof AppPProjectIdEcommerceGoogleRouteImport
+      parentRoute: typeof AppPProjectIdRouteRoute
+    }
     '/_app/p/$projectId/keyword-view': {
       id: '/_app/p/$projectId/keyword-view'
       path: '/keyword-view'
@@ -1933,6 +1993,9 @@ interface AppPProjectIdRouteRouteChildren {
   AppPProjectIdContentIdeasRoute: typeof AppPProjectIdContentIdeasRoute
   AppPProjectIdContextRoute: typeof AppPProjectIdContextRoute
   AppPProjectIdDomainRoute: typeof AppPProjectIdDomainRoute
+  AppPProjectIdEcommerceBingRoute: typeof AppPProjectIdEcommerceBingRoute
+  AppPProjectIdEcommerceDashboardRoute: typeof AppPProjectIdEcommerceDashboardRoute
+  AppPProjectIdEcommerceGoogleRoute: typeof AppPProjectIdEcommerceGoogleRoute
   AppPProjectIdKeywordViewRoute: typeof AppPProjectIdKeywordViewRoute
   AppPProjectIdKeywordsRoute: typeof AppPProjectIdKeywordsRoute
   AppPProjectIdLabRoute: typeof AppPProjectIdLabRoute
@@ -1969,6 +2032,9 @@ const AppPProjectIdRouteRouteChildren: AppPProjectIdRouteRouteChildren = {
   AppPProjectIdContentIdeasRoute: AppPProjectIdContentIdeasRoute,
   AppPProjectIdContextRoute: AppPProjectIdContextRoute,
   AppPProjectIdDomainRoute: AppPProjectIdDomainRoute,
+  AppPProjectIdEcommerceBingRoute: AppPProjectIdEcommerceBingRoute,
+  AppPProjectIdEcommerceDashboardRoute: AppPProjectIdEcommerceDashboardRoute,
+  AppPProjectIdEcommerceGoogleRoute: AppPProjectIdEcommerceGoogleRoute,
   AppPProjectIdKeywordViewRoute: AppPProjectIdKeywordViewRoute,
   AppPProjectIdKeywordsRoute: AppPProjectIdKeywordsRoute,
   AppPProjectIdLabRoute: AppPProjectIdLabRoute,
