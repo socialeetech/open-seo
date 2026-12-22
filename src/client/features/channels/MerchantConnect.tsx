@@ -37,8 +37,9 @@ export function MerchantConnect({ projectId }: { projectId: string }) {
   const connect = useMutation({
     mutationFn: () =>
       connectMerchant({ data: { projectId, merchantId: merchantId.trim() } }),
-    onSuccess: () => {
-      toast.success("Merchant Center connected and read.");
+    onSuccess: (result) => {
+      if (result.ok) toast.success("Merchant Center connected and read.");
+      else toast.error(result.message);
       refresh();
     },
     onError: (error) => {

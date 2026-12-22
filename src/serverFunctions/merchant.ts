@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireOrgPermission } from "@/server/auth/org-gate";
+import { AppError } from "@/server/lib/errors";
 import { createGoogleAuthorizationUrl } from "@/server/features/google/googleOAuth";
 import { GMC_INTEGRATION } from "@/server/features/google/merchantIntegration";
 import { MerchantService } from "@/server/features/merchant/services/MerchantService";
@@ -37,12 +38,21 @@ export const connectMerchant = createServerFn({ method: "POST" })
   .validator(projectScoped.extend({ merchantId: z.string().min(1).max(40) }))
   .handler(async ({ data, context }) => {
     requireOrgPermission(context, { integration: ["manage"] });
-    await MerchantService.connect({
-      projectId: context.projectId,
-      organizationId: context.organizationId,
-      userId: context.userId,
-      merchantId: data.merchantId,
-    });
+    try {
+      await MerchantService.connect({
+        projectId: context.projectId,
+        organizationId: context.organizationId,
+        userId: context.userId,
+        merchantId: data.merchantId,
+      });
+    } catch (error) {
+      // The browser only receives bare error codes, which would hide why Google
+      // refused. These messages are written for the person connecting.
+      if (error instanceof AppError && error.code === "VALIDATION_ERROR") {
+        return { ok: false as const, message: error.message };
+      }
+      throw error;
+    }
     await MerchantService.syncProject(context.projectId);
     return { ok: true as const };
   });
