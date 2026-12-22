@@ -37,13 +37,14 @@ export const Route = createFileRoute("/api/bmc/oauth/callback")({
           await BingMerchantService.completeLink({ code, state, origin });
           return back(origin, home, "connected");
         } catch (error) {
+          console.error("bing_merchant.link_failed", error);
           return back(
             origin,
             home,
             "error",
             error instanceof AppError
               ? error.message
-              : "Bing could not be connected.",
+              : `Bing could not be connected: ${error instanceof Error ? error.message.slice(0, 200) : "unknown error"}`,
           );
         }
       },

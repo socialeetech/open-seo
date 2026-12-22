@@ -40,6 +40,7 @@ function explain(error: unknown): string {
     return "Bing Merchant Center could not be read. Try again in a few minutes.";
   }
   if (error.status === 0) return error.message;
+  if (error.status === 400) return `Microsoft said: ${error.message}`;
   if (error.status === 401 || error.status === 403) {
     return `Bing would not let this sign-in read that store. Check the Microsoft account is a user on the Merchant Center store, and that the developer token belongs to the same Microsoft Advertising user. Bing said: ${error.message}`;
   }
@@ -202,11 +203,16 @@ async function completeLink(input: {
       "This sign-in took too long. Start again.",
     );
   }
-  const tokens = await exchangeCode({
-    code: input.code,
-    verifier: payload.verifier,
-    origin: input.origin,
-  });
+  let tokens: Awaited<ReturnType<typeof exchangeCode>>;
+  try {
+    tokens = await exchangeCode({
+      code: input.code,
+      verifier: payload.verifier,
+      origin: input.origin,
+    });
+  } catch (error) {
+    throw new AppError("VALIDATION_ERROR", explain(error));
+  }
   if (!tokens.refreshToken) {
     throw new AppError(
       "VALIDATION_ERROR",
