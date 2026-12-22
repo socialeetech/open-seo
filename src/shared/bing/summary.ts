@@ -111,6 +111,8 @@ export function summarizeBing(input: {
   pages: unknown;
   now: number;
   days: number;
+  /** Rows kept per list. The dashboard shows 10; agents ask for more. */
+  limit?: number;
 }): BingSummary {
   const { currentStart, previousStart } = windowOf(input.now, input.days);
   const traffic = trafficSchema.safeParse(input.traffic);
@@ -126,8 +128,8 @@ export function summarizeBing(input: {
     days: input.days,
     current: totals(daily, currentStart, input.now + DAY_MS),
     previous: totals(daily, previousStart, currentStart),
-    queries: rollUp(input.queries, currentStart, 10),
-    pages: rollUp(input.pages, currentStart, 10),
+    queries: rollUp(input.queries, currentStart, input.limit ?? 10),
+    pages: rollUp(input.pages, currentStart, input.limit ?? 10),
   };
 }
 

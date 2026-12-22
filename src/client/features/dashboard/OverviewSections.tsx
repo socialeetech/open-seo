@@ -16,6 +16,7 @@ import { RankingsPanel } from "./RankingsPanel";
 import { SiteHealthPanel } from "./SiteHealthPanel";
 import { DashboardLinkActivity } from "./DashboardLinkActivity";
 import { AttentionPanel } from "./AttentionPanel";
+import { DoThisNowPanel } from "./DoThisNowPanel";
 import { MonthOnMonthPanel } from "./MonthOnMonthPanel";
 import { SearchTrendsPanel } from "./SearchTrendsPanel";
 import { WorkPanel } from "./WorkPanel";
@@ -63,6 +64,7 @@ export function OverviewSections({
         hint="The headline numbers and what needs a decision."
       />
       <div className="o-dash-grid">
+        <DoThisNowPanel projectId={projectId} />
         <AttentionPanel
           projectId={projectId}
           missing={[
