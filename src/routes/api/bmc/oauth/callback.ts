@@ -18,17 +18,21 @@ export const Route = createFileRoute("/api/bmc/oauth/callback")({
         const params = new URL(request.url).searchParams;
         const code = params.get("code");
         const state = params.get("state");
+        // Microsoft sends `state` back on errors too, so the message can
+        // land on the Bing page instead of the home page.
+        const projectId = state
+          ? await BingMerchantService.projectOfState(state)
+          : null;
+        const home = projectId ? `/p/${projectId}/ecommerce-bing` : "/";
         if (!code || !state) {
           return back(
             origin,
-            "/",
+            home,
             "error",
             params.get("error_description") ??
               "Microsoft did not send a sign-in.",
           );
         }
-        const projectId = await BingMerchantService.projectOfState(state);
-        const home = projectId ? `/p/${projectId}/ecommerce-bing` : "/";
         try {
           await BingMerchantService.completeLink({ code, state, origin });
           return back(origin, home, "connected");
