@@ -379,6 +379,8 @@ const dataEnv = {
   GOOGLE_MAPS_API_KEY: optionalSecret("GOOGLE_MAPS_API_KEY"),
   PAGESPEED_API_KEY: optionalSecret("PAGESPEED_API_KEY"),
   BING_WEBMASTER_API_KEY: optionalSecret("BING_WEBMASTER_API_KEY"),
+  BING_ADS_DEVELOPER_TOKEN: optionalSecret("BING_ADS_DEVELOPER_TOKEN"),
+  BING_ADS_CLIENT_ID: optionalVar("BING_ADS_CLIENT_ID"),
   // Sign in with ChatGPT (hosted only). Unset = no button.
   OPENAI_SIWC_CLIENT_ID: optionalVar("OPENAI_SIWC_CLIENT_ID"),
   OPENAI_SIWC_CLIENT_SECRET: optionalSecret("OPENAI_SIWC_CLIENT_SECRET"),

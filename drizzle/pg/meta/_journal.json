@@ -575,6 +575,13 @@
       "when": 1797844545180,
       "tag": "0081_purple_bullseye",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1797921922551,
+      "tag": "0082_superb_nitro",
+      "breakpoints": true
     }
   ]
 }

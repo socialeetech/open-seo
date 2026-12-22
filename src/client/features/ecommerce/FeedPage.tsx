@@ -11,6 +11,7 @@ import { ChannelCard } from "@/client/features/channels/ChannelCard";
 import { channelsQuery } from "@/client/features/channels/channelsQuery";
 import { getStandardErrorMessage } from "@/client/lib/error-messages";
 import { CHANNEL_BY_ID, type ChannelId } from "@/shared/channels/channels";
+import { BingConnect } from "./BingConnect";
 import { FeedTrend } from "./FeedTrend";
 
 const COPY: Record<
@@ -64,6 +65,9 @@ export function FeedPage({
         {!data && !query.isError ? <p className="o-hint">Loading...</p> : null}
         {data && info ? (
           <>
+            {channel === "bing_merchant" ? (
+              <BingConnect projectId={projectId} />
+            ) : null}
             <FeedTrend channel={channel} entries={data.entries} />
             <ChannelCard
               projectId={projectId}
