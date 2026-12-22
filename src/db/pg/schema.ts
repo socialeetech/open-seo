@@ -8,6 +8,7 @@ export * from "./better-auth-schema";
 export * from "./billing.schema";
 export * from "./ga4.schema";
 export * from "./merchant.schema";
+export * from "./bing-merchant.schema";
 export * from "./gsc.schema";
 export * from "./telemetry.schema";
 export * from "./ai-visibility.schema";

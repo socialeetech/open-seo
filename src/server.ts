@@ -441,6 +441,16 @@ export default {
         console.error("[cron] Merchant Center read failed:", err);
       }
     }
+    // Bing Merchant Center is read once a day for each connected project.
+    if (!isHostedAuthMode(getAuthMode(env.AUTH_MODE))) {
+      try {
+        const { BingMerchantService } =
+          await import("@/server/features/bingMerchant/services/BingMerchantService");
+        await BingMerchantService.syncDue();
+      } catch (err) {
+        console.error("[cron] Bing Merchant Center read failed:", err);
+      }
+    }
     // Page scores read only stored numbers: no credits, no outside calls.
     if (!isHostedAuthMode(getAuthMode(env.AUTH_MODE))) {
       try {
