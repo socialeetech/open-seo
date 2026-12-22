@@ -4,7 +4,11 @@ import { projects } from "@/db/schema";
 import { bingGet, hasBingKey } from "@/server/lib/bing-webmaster";
 import { bingDailyPoints, summarizeBing } from "@/shared/bing/summary";
 
-async function getSummary(projectId: string, days: 7 | 28 | 90) {
+async function getSummary(
+  projectId: string,
+  days: 7 | 28 | 90,
+  limit?: number,
+) {
   if (!(await hasBingKey())) return { connected: false as const };
   const rows = await db
     .select({ domain: projects.domain })
@@ -29,6 +33,7 @@ async function getSummary(projectId: string, days: 7 | 28 | 90) {
       pages,
       now: Date.now(),
       days,
+      limit,
     }),
   };
 }

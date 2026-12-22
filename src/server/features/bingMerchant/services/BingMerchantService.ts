@@ -41,6 +41,9 @@ function explain(error: unknown): string {
   }
   if (error.status === 0) return error.message;
   if (error.status === 400) return `Microsoft said: ${error.message}`;
+  // Microsoft sign-in errors carry an AADSTS code; they are not about the store.
+  if (error.message.includes("AADSTS"))
+    return `Microsoft said: ${error.message}`;
   if (error.status === 401 || error.status === 403) {
     return `Bing would not let this sign-in read that store. Check the Microsoft account is a user on the Merchant Center store, and that the developer token belongs to the same Microsoft Advertising user. Bing said: ${error.message}`;
   }
