@@ -70,6 +70,8 @@ export function AiAnswersPanel({ projectId }: { projectId: string }) {
                       : `, position ${Math.round(t.position)}`}
                     .
                   </span>
+                  <br />
+                  <span>Also get it on: {t.publishOn[0]}</span>
                 </li>
               ))}
             </ol>

@@ -5,6 +5,7 @@ import { mcpResponse } from "@/server/mcp/formatters";
 import { optionalMetaOutputSchema } from "@/server/mcp/output-schemas";
 import { withMcpProjectAuth } from "@/server/mcp/project-auth";
 import { projectIdSchema } from "@/server/mcp/schemas";
+import { ENGINE_LEANS } from "@/shared/ai-answers/targets";
 
 const input = {
   projectId: projectIdSchema,
@@ -35,7 +36,7 @@ export const getAiAnswerTargetsTool = {
   config: {
     title: "Get AI answer targets",
     description:
-      "Get the questions, best-of lists and comparisons that people search for and AI tools (ChatGPT, Perplexity, Gemini, Copilot) answer too, ranked by what is worth winning. Each says whether no page answers it, a page ranks too low, or the page ranks but is hard to quote, and lists the exact fixes for that page. Also reports crawlers that robots.txt shuts out, the IndexNow and sitemap state, visits already coming from AI tools, and answer-style search demand against the month before. Use it to decide what to write or fix to get mentioned by AI tools. Uses no credits.",
+      "Get the questions, best-of lists and comparisons that people search for and AI tools (ChatGPT, Perplexity, Gemini, Copilot) answer too, ranked by what is worth winning. Each says whether no page answers it, a page ranks too low, or the page ranks but is hard to quote, and lists the exact fixes for that page. Also says which other places to get each answer onto (lists, Reddit, YouTube) and what each AI tool reads. Also reports crawlers that robots.txt shuts out, the IndexNow and sitemap state, visits already coming from AI tools, and answer-style search demand against the month before. Use it to decide what to write or fix to get mentioned by AI tools. Uses no credits.",
     inputSchema: input,
     outputSchema: z.looseObject({ ...optionalMetaOutputSchema }),
     annotations: {
@@ -61,19 +62,21 @@ export const getAiAnswerTargetsTool = {
         result.aiVisits
           ? `Visits from AI tools: ${result.aiVisits.total}${result.aiVisits.sources.length > 0 ? ` (${result.aiVisits.sources.map((s) => `${s.source} ${s.sessions}`).join(", ")})` : ""}.`
           : "",
+        `What each AI tool reads:\n${ENGINE_LEANS.map((e) => `- ${e.engine}: ${e.leans}`).join("\n")}`,
         `Worth winning (${result.targets.length} of ${result.totalTargets}):\n` +
           result.targets
             .map(
               (t, i) =>
                 `${i + 1}. "${t.prompt}" - ${STATE_TEXT[t.state]}. ${t.impressions} impressions${t.position === null ? "" : `, position ${Math.round(t.position)}`}${t.page ? `, page ${t.page}` : ""}.` +
-                (t.fixes.length > 0 ? `\n   Fix: ${t.fixes.join(" ")}` : ""),
+                (t.fixes.length > 0 ? `\n   Fix: ${t.fixes.join(" ")}` : "") +
+                `\n   Also get it on: ${t.publishOn.join(" ")}`,
             )
             .join("\n"),
       ];
       return mcpResponse({
         text: lines.filter(Boolean).join("\n\n"),
         meta: buildProjectMeta(context, args.projectId, `/p/${args.projectId}`),
-        structuredContent: result,
+        structuredContent: { ...result, engines: ENGINE_LEANS },
       });
     },
   ),
