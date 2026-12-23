@@ -16,6 +16,7 @@ import { RankingsPanel } from "./RankingsPanel";
 import { SiteHealthPanel } from "./SiteHealthPanel";
 import { DashboardLinkActivity } from "./DashboardLinkActivity";
 import { AttentionPanel } from "./AttentionPanel";
+import { AiAnswersPanel } from "./AiAnswersPanel";
 import { DoThisNowPanel } from "./DoThisNowPanel";
 import { MonthOnMonthPanel } from "./MonthOnMonthPanel";
 import { SearchTrendsPanel } from "./SearchTrendsPanel";
@@ -65,6 +66,7 @@ export function OverviewSections({
       />
       <div className="o-dash-grid">
         <DoThisNowPanel projectId={projectId} />
+        <AiAnswersPanel projectId={projectId} />
         <AttentionPanel
           projectId={projectId}
           missing={[

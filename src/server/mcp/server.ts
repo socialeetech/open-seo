@@ -51,6 +51,7 @@ import {
   getSeoActionPlanTool,
   getVisibilityBriefTool,
 } from "@/server/mcp/tools/visibility-tools";
+import { getAiAnswerTargetsTool } from "@/server/mcp/tools/ai-answer-tools";
 import { getRankTrackerTool } from "@/server/mcp/tools/get-rank-tracker";
 import { removeRankTrackingKeywordsTool } from "@/server/mcp/tools/remove-rank-tracking-keywords";
 import { pinRankTrackingKeywordsTool } from "@/server/mcp/tools/pin-rank-tracking-keywords";
@@ -386,6 +387,7 @@ export function registerOpenSeoTools(
   register(getAuditPagesTool);
   register(getAuditLighthouseTool);
   register(getVisibilityBriefTool);
+  register(getAiAnswerTargetsTool);
   register(getBingWebmasterPerformanceTool);
   register(getEcommerceChannelsTool);
   register(getPageScoresTool);
