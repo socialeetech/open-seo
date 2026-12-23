@@ -3,6 +3,7 @@ import { ChannelService } from "@/server/features/channels/services/ChannelServi
 import { GscService } from "@/server/features/gsc/services/GscService";
 import { PageScoreService } from "@/server/features/page-score/services/PageScoreService";
 import { SeoTaskService } from "@/server/features/seo-lab/services/SeoTaskService";
+import { attempt } from "@/server/lib/attempt";
 import { nextSteps } from "@/shared/channels/channels";
 import {
   bingActions,
@@ -19,14 +20,6 @@ type SourceState = {
   state: "read" | "not_connected" | "failed";
   note: string;
 };
-
-async function attempt<T>(read: () => Promise<T>): Promise<T | Error> {
-  try {
-    return await read();
-  } catch (error) {
-    return error instanceof Error ? error : new Error("Could not read it.");
-  }
-}
 
 function searchRows(
   rows: Array<{
