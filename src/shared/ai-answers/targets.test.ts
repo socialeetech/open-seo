@@ -44,6 +44,15 @@ describe("AI answer targets", () => {
     });
     expect(targets.map((t) => t.state)).toEqual(["weak_answer", "no_page"]);
     expect(targets[0].fixes[0]).toMatch(/first 60 words/);
+    expect(targets[0].publishOn.length).toBeGreaterThan(0);
+  });
+
+  it("sends best-of questions to lists and threads, not just the own page", () => {
+    const [target] = buildTargets({
+      rows: [row("best laptop sleeves in india", null, 300, 14)],
+      checksByPage: null,
+    });
+    expect(target.publishOn.join(" ")).toMatch(/roundups/);
   });
 
   it("flags a crawler that is shut out", () => {

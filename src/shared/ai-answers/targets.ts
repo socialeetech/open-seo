@@ -30,6 +30,8 @@ export type AnswerTarget = {
   page: string | null;
   state: TargetState;
   fixes: string[];
+  /** Places beyond the site's own page that AI tools read for this kind of question. */
+  publishOn: string[];
   priority: number;
 };
 
@@ -99,6 +101,51 @@ function failingFixes(prompt: string, checks: PageChecks): string[] {
     (item) => item.check in checks && !checks[item.check],
   ).map((item) => item.fix(prompt));
 }
+
+// Studies of millions of AI citations agree on the pattern but not the
+// numbers: a question that names the brand is answered from its own site,
+// while "best" and comparison questions are answered from other people's
+// lists, threads and videos. So the own page is only part of the work.
+const PUBLISH_ON: Record<TargetKind, string[]> = {
+  question: [
+    "A short video that answers it, titled with the question (YouTube is among the most cited sources in Google's AI answers).",
+    "A real answer on Reddit or Quora where people ask it.",
+  ],
+  "best-of": [
+    "Get into the roundups and 'best of' lists that already rank for it. AI tools quote those far more than a brand's own page for 'best' questions.",
+    "Take part in the Reddit threads that rank for it. Perplexity and Google's AI answers lean on them.",
+    "A YouTube comparison or review that names you.",
+  ],
+  comparison: [
+    "A comparison page on the site that sets out both sides fairly, with a table.",
+    "Reddit threads and YouTube comparisons that rank for it.",
+    "Review sites buyers use in the category (G2, Trustpilot, marketplace reviews).",
+  ],
+};
+
+/** What each AI tool leans on, from published citation studies. Patterns hold;
+ *  exact shares differ between studies, so none are quoted here. */
+export const ENGINE_LEANS = [
+  {
+    engine: "ChatGPT",
+    leans:
+      "Wikipedia, established editorial sites and roundup lists; the brand's own site when the question names the brand. Reads Bing's index for search.",
+  },
+  {
+    engine: "Perplexity",
+    leans:
+      "Reddit and other community threads, plus 'best tools' lists and expert pages.",
+  },
+  {
+    engine: "Google AI Overviews and AI Mode",
+    leans:
+      "YouTube and Reddit, Wikipedia and official sources, drawn from pages that already rank in Google.",
+  },
+  {
+    engine: "Copilot",
+    leans: "Bing's index, so Bing Webmaster and IndexNow matter most.",
+  },
+] as const;
 
 const MIN_IMPRESSIONS = { google: 20, bing: 10 } as const;
 
@@ -178,6 +225,7 @@ export function buildTargets(input: {
       ...item,
       state,
       fixes,
+      publishOn: PUBLISH_ON[item.kind],
       priority: state === "winning" ? 0 : priority,
     };
   });
