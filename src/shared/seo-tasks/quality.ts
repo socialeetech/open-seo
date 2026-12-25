@@ -125,6 +125,50 @@ const FILLER = new Set([
   "login",
 ]);
 
+/** Other companies' names. A site that helps people sell on Amazon isn't what
+ *  someone typing "amazon customer care" wants. */
+const PLATFORMS = new Set([
+  "amazon",
+  "aws",
+  "azure",
+  "flipkart",
+  "meesho",
+  "myntra",
+  "nykaa",
+  "ajio",
+  "blinkit",
+  "zepto",
+  "google",
+  "facebook",
+  "instagram",
+  "whatsapp",
+  "youtube",
+  "shopify",
+]);
+
+/** What people type to use a platform, not to hire someone who works on it. */
+const PLATFORM_USER_WORDS = new Set([
+  "customer",
+  "care",
+  "service",
+  "support",
+  "helpline",
+  "number",
+  "account",
+  "business",
+  "mobile",
+  "sale",
+  "shopping",
+  "order",
+  "track",
+  "tracking",
+  "return",
+  "refund",
+  "coupon",
+  "history",
+  "download",
+]);
+
 type Vocabulary = { named: Set<string>; offer: Set<string> };
 
 const vocabularies = new WeakMap<TaskContext, Vocabulary>();
@@ -174,6 +218,13 @@ export function fitsBusiness(ctx: TaskContext, query: string): boolean {
     (w) => !FILLER.has(w) && !/^\d+$/.test(w),
   );
   if (core.length === 0) return false;
+  if (
+    core.some((w) => PLATFORMS.has(w)) &&
+    !core.some(
+      (w) => offer.has(w) && !PLATFORMS.has(w) && !PLATFORM_USER_WORDS.has(w),
+    )
+  )
+    return false;
   const matched = core.filter((w) => named.has(w));
   return (
     matched.length >= Math.min(2, core.length) &&

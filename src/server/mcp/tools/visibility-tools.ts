@@ -11,6 +11,7 @@ import { optionalMetaOutputSchema } from "@/server/mcp/output-schemas";
 import { withMcpProjectAuth } from "@/server/mcp/project-auth";
 import { projectIdSchema } from "@/server/mcp/schemas";
 import { formatMcpTable } from "@/server/mcp/table";
+import { startHere } from "@/shared/seo-tasks/startHere";
 import { CHANNEL_BY_ID, changeOf, nextSteps } from "@/shared/channels/channels";
 
 const readOnly = {
@@ -137,7 +138,7 @@ export const getEcommerceChannelsTool = {
   config: {
     title: "Get ecommerce channels",
     description:
-      "Get how the store's product feeds are doing: Google Merchant Center, Bing Merchant Center and the other shopping channels, each with status, the monthly views, clicks, products approved and products with issues, the change on last month, and what to do next. Google and Bing numbers are read automatically once connected. Uses no credits.",
+      "Get how the store's product feeds are doing: Google Merchant Center, Bing Merchant Center and the other shopping channels, each with status, the monthly views, clicks, products approved and products disapproved, the change on last month, and what to do next. Google and Bing numbers are read automatically once connected. Uses no credits.",
     inputSchema: projectOnly,
     outputSchema,
     annotations: readOnly,
@@ -170,7 +171,7 @@ export const getEcommerceChannelsTool = {
             const last = c.months[0];
             return `${c.name} (${c.status}): ${
               last
-                ? `${last.month} views ${last.views ?? "n/a"}, clicks ${last.clicks ?? "n/a"}, approved ${last.items ?? "n/a"}, with issues ${last.issues ?? "n/a"}`
+                ? `${last.month} views ${last.views ?? "n/a"}, clicks ${last.clicks ?? "n/a"}, approved ${last.items ?? "n/a"}, disapproved or with problems ${last.issues ?? "n/a"}`
                 : "no numbers yet"
             }`;
           })
@@ -268,14 +269,18 @@ const planInput = {
   status: z
     .enum(["open", "doing", "done", "dismissed"])
     .optional()
-    .describe("Only tasks in this state. Defaults to the ones still to do."),
+    .describe(
+      "Only tasks in this state, up to 50. Leave out, with limit, for the ten to do first.",
+    ),
   limit: z
     .number()
     .int()
     .min(1)
     .max(200)
     .optional()
-    .describe("Tasks to return, highest priority first. Defaults to 50."),
+    .describe(
+      "Return the full list instead of the short one, highest priority first.",
+    ),
 } as const;
 
 export const getSeoActionPlanTool = {
@@ -283,30 +288,43 @@ export const getSeoActionPlanTool = {
   config: {
     title: "Get SEO action plan",
     description:
-      "Get the tracked list of SEO jobs for the site: internal links, content, on-page, technical and local fixes, each with its evidence, steps, expected result, estimated clicks and status. Tasks close themselves when a re-check finds the problem gone. Uses no credits.",
+      "Get the SEO jobs for the site: internal links, content, on-page, technical and local fixes, each with its id, evidence, steps, expected result, owner, due date, approval and status. With no status or limit it returns the ten worth doing first. autoResolved means a re-check stopped finding the problem, not that anyone did the work. Record progress with update_seo_task and new jobs with add_seo_task. Uses no credits.",
     inputSchema: planInput,
     outputSchema,
     annotations: readOnly,
   },
   handler: withMcpProjectAuth(
     async (args: z.infer<z.ZodObject<typeof planInput>>, context) => {
-      const { tasks } = await SeoTaskService.list(args.projectId);
+      const { tasks, snapshots, moneyPages } = await SeoTaskService.list(
+        args.projectId,
+      );
       const wanted = tasks.filter((t) =>
         args.status
           ? t.status === args.status
           : t.status === "open" || t.status === "doing",
       );
-      const rows = sort(wanted, (a, b) => b.priority - a.priority)
-        .slice(0, args.limit ?? 50)
-        .map(({ baseline: _baseline, ...task }) => task);
+      const picked =
+        args.status || args.limit
+          ? sort(wanted, (a, b) => b.priority - a.priority).slice(
+              0,
+              args.limit ?? 50,
+            )
+          : startHere(wanted, moneyPages);
+      const rows = picked.map(({ baseline: _baseline, ...task }) => task);
+      const checked = snapshots.at(-1)?.day ?? null;
       const text =
-        `${wanted.length} tasks${args.status ? ` (${args.status})` : " still to do"}.\n` +
+        `${rows.length} of ${wanted.length} tasks${args.status ? ` (${args.status})` : " still to do"}. ` +
+        `${checked ? `Last re-checked against the site ${checked}` : "Never re-checked against the site"}: opening the action plan in the app re-checks it.\n` +
         formatMcpTable(rows, [
+          { header: "ID", value: (t) => t.id },
           { header: "Category", value: (t) => t.category },
           { header: "Task", value: (t) => t.title },
           { header: "Page", value: (t) => t.url },
           { header: "Est. clicks", value: (t) => t.estClicks },
           { header: "Status", value: (t) => t.status },
+          { header: "Owner", value: (t) => t.assignee },
+          { header: "Due", value: (t) => t.dueDate },
+          { header: "Approval", value: (t) => t.approval },
         ]);
       return mcpResponse({
         text,
@@ -315,7 +333,11 @@ export const getSeoActionPlanTool = {
           args.projectId,
           `/p/${args.projectId}/action-plan`,
         ),
-        structuredContent: { total: wanted.length, tasks: rows },
+        structuredContent: {
+          total: wanted.length,
+          lastRechecked: checked,
+          tasks: rows,
+        },
       });
     },
   ),
@@ -336,12 +358,15 @@ const briefInput = {
     .describe("Actions to return. Defaults to 15."),
 } as const;
 
+const points = (list: Array<{ title: string; detail: string }>) =>
+  list.map((p) => `- ${p.title}: ${p.detail}`).join("\n") || "- None.";
+
 export const getVisibilityBriefTool = {
   name: "get_visibility_brief",
   config: {
     title: "Get visibility brief",
     description:
-      "Start here. One ranked list of what to do right now to win more visibility, clicks and sales, drawn from Google Search Console (low click-through and page-two queries), Bing (searches the site doesn't win, and demand Google never shows), the product feeds, and weak pages. Each action says why, the evidence, the clicks it could add, and which tool to open next. Also reports which data sources could and could not be read. Uses no credits.",
+      "Start here. The week on one screen (three wins, three problems, three changes waiting for a person's approval), then one ranked list of what to do right now to win more visibility, clicks and sales, drawn from Google Search Console (low click-through and page-two queries), Bing (searches the site doesn't win, and demand Google never shows), the product feeds, and weak pages. Each action says why, the evidence, the clicks it could add, and which tool to open next. Also reports which data sources could and could not be read. Uses no credits.",
     inputSchema: briefInput,
     outputSchema,
     annotations: readOnly,
@@ -353,6 +378,8 @@ export const getVisibilityBriefTool = {
         limit: args.limit ?? 15,
       });
       const text =
+        `Wins\n${points(brief.week.wins)}\n\nProblems\n${points(brief.week.problems)}\n\n` +
+        `Waiting for a person's approval (${brief.week.approvalsWaiting})\n${points(brief.week.approvals)}\n\n` +
         `Sources:\n${brief.sources.map((s) => `- ${s.name}: ${s.state}. ${s.note}`).join("\n")}\n\n` +
         `Do this now (${brief.actions.length} of ${brief.totalActions}):\n` +
         brief.actions

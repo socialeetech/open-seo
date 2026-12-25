@@ -25,6 +25,7 @@ import {
 } from "@/client/lib/active-project";
 import { getFieldError } from "@/client/lib/forms";
 import { toastInitialAudit } from "@/client/features/projects/initialAuditToast";
+import { ParentSection } from "./ParentSection";
 import { archiveProject, updateProject } from "@/serverFunctions/projects";
 import { isEveryAppClientAuthMode } from "@/lib/auth-mode";
 import { isDefaultProjectName } from "@/shared/ai-visibility";
@@ -79,6 +80,7 @@ export function ProjectGeneralSettings({ projectId }: { projectId: string }) {
       ) : null}
       {/* key resets the form's local state when switching between projects */}
       <GeneralSection key={project.id} project={project} />
+      <ParentSection project={project} projects={projects} />
       <ArchiveSection project={project} canArchive={projects.length > 1} />
     </>
   );

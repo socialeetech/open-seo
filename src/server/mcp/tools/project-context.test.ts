@@ -10,6 +10,8 @@ import { makeToolContext, textContent } from "./tool-test-support";
 // the read tool returns, and only the real service proves both.
 const mocks = vi.hoisted(() => ({
   getAccessibleProject: vi.fn(),
+  listProjects: vi.fn(),
+  getGoogleAccessToken: vi.fn(),
   getBrandName: vi.fn(),
   listSections: vi.fn(),
   upsertSection: vi.fn(),
@@ -34,6 +36,9 @@ vi.mock("@/server/features/gsc/repositories/GscConnectionRepository", () => ({
 vi.mock("@/server/features/ga4/repositories/Ga4ConnectionRepository", () => ({
   Ga4ConnectionRepository: { getByProjectId: mocks.getGa4Connection },
 }));
+vi.mock("@/server/features/google/googleOAuth", () => ({
+  getGoogleAccessToken: mocks.getGoogleAccessToken,
+}));
 vi.mock("@/server/features/reports/repositories/ReportRepository", () => ({
   ReportRepository: {
     listReports: mocks.listReports,
@@ -43,6 +48,7 @@ vi.mock("@/server/features/reports/repositories/ReportRepository", () => ({
 vi.mock("@/server/features/projects/services/ProjectService", () => ({
   ProjectService: {
     getAccessibleProject: mocks.getAccessibleProject,
+    listProjects: mocks.listProjects,
   },
 }));
 vi.mock("@/db/runBatch", () => ({
@@ -64,6 +70,8 @@ vi.mock(
 
 beforeEach(() => {
   mocks.getAccessibleProject.mockResolvedValue({ id: "project_1" });
+  mocks.listProjects.mockResolvedValue([]);
+  mocks.getGoogleAccessToken.mockResolvedValue("token");
   mocks.getBrandName.mockResolvedValue(null);
   mocks.listSections.mockResolvedValue([]);
   mocks.listCompetitors.mockResolvedValue([]);
@@ -198,6 +206,49 @@ describe("get_project_context", () => {
       },
       reports: { totalCount: 1 },
     });
+  });
+
+  // A saved connection row outlives the Google sign-in behind it.
+  it("asks for a reconnect when Google no longer accepts the sign-in", async () => {
+    mocks.getGscConnection.mockResolvedValue({ siteUrl: "sc-domain:acme.com" });
+    mocks.getGoogleAccessToken.mockRejectedValue(
+      new Error("Google refused to refresh the grant."),
+    );
+
+    const result = await getProjectContextTool.handler(
+      { projectId: "project_1" },
+      makeToolContext(),
+    );
+
+    expect(textContent(result)).toContain(
+      "Google Search Console: sign-in ended for sc-domain:acme.com",
+    );
+    expect(result.structuredContent).toMatchObject({
+      connections: { searchConsole: { connected: false } },
+    });
+  });
+
+  it("gives a branch its parent's notes", async () => {
+    mocks.listProjects.mockResolvedValue([
+      { id: "project_1", name: "North", parentProjectId: "parent_1" },
+      { id: "parent_1", name: "Head office", parentProjectId: null },
+    ]);
+    mocks.listSections.mockImplementation(async (projectId: string) =>
+      projectId === "parent_1"
+        ? [{ key: "current_goal", title: null, content: "More enrolments" }]
+        : [],
+    );
+
+    const result = await getProjectContextTool.handler(
+      { projectId: "project_1" },
+      makeToolContext(),
+    );
+
+    const [own, parent] = textContent(result).split(
+      "# From the parent project, Head office",
+    );
+    expect(own).not.toContain("More enrolments");
+    expect(parent).toContain("More enrolments");
   });
 
   // An agent reads this before it sets the brand name, or reports what AI

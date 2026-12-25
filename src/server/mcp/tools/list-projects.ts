@@ -48,6 +48,7 @@ export const listProjectsTool = {
             domain: z.string().nullable().optional(),
             locationCode: z.number(),
             languageCode: z.string(),
+            parentProjectId: z.string().nullable().optional(),
             url: z.string(),
           })
           .passthrough(),
@@ -76,7 +77,7 @@ export const listProjectsTool = {
           ]
         : projects.map(
             (p) =>
-              `- ${p.id}  ${p.name}${p.domain ? ` (${p.domain})` : ""}  market:${p.locationCode}/${p.languageCode}`,
+              `- ${p.id}  ${p.name}${p.domain ? ` (${p.domain})` : ""}  market:${p.locationCode}/${p.languageCode}${p.parentProjectId ? `  branch of:${p.parentProjectId}` : ""}`,
           );
     return mcpResponse({
       text: `Projects${hostname ? ` for ${hostname}` : ""} (${projects.length}):\n${lines.join("\n")}`,
@@ -90,6 +91,7 @@ export const listProjectsTool = {
           domain: p.domain,
           locationCode: p.locationCode,
           languageCode: p.languageCode,
+          parentProjectId: p.parentProjectId,
           url: buildDashboardUrl(baseUrl, `/p/${p.id}`),
         })),
       },

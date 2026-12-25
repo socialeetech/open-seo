@@ -92,6 +92,11 @@ import {
   getSearchOpportunitiesTool,
 } from "@/server/mcp/tools/google-analytics-tools";
 import { archiveProjectTool } from "@/server/mcp/tools/archive-project";
+import { setProjectParentTool } from "@/server/mcp/tools/set-project-parent";
+import {
+  addSeoTaskTool,
+  updateSeoTaskTool,
+} from "@/server/mcp/tools/seo-task-tools";
 import { createProjectTool } from "@/server/mcp/tools/create-project";
 import {
   listGoogleAnalyticsPropertiesTool,
@@ -296,6 +301,7 @@ export function registerOpenSeoTools(
   register(whoamiTool);
   register(listProjectsTool);
   register(createProjectTool);
+  register(setProjectParentTool);
   register(archiveProjectTool);
   register(researchProjectWebsiteTool);
   register(saveProjectWebsiteSetupTool);
@@ -392,6 +398,8 @@ export function registerOpenSeoTools(
   register(getEcommerceChannelsTool);
   register(getPageScoresTool);
   register(getSeoActionPlanTool);
+  register(addSeoTaskTool);
+  register(updateSeoTaskTool);
   register(getReportFormatTool);
   register(saveReportTool);
   register(listReportsTool);

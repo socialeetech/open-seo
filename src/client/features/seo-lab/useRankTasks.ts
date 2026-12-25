@@ -22,6 +22,8 @@ import {
   generateTasks,
 } from "@/shared/seo-tasks";
 import type { TaskBaseline, TaskStatus } from "@/shared/seo-tasks/types";
+import { withdrawnIdeas } from "@/shared/seo-tasks/withdraw";
+import { useTaskTeamwork } from "./useTaskTeamwork";
 import { seoTaskInputsQuery, seoTasksQuery } from "./seoLabQueries";
 
 type Analysis = {
@@ -98,17 +100,24 @@ export function useRankTasks(projectId: string, analysis: Analysis) {
       speed: inputs.data.speed,
     });
     const { drafts, detectedKeys } = generateTasks(ctx);
+    const complete = completeSources({
+      hasGsc: analysis.hasGsc && !analysis.capped,
+      hasSite: !!inputs.data.site && !inputs.data.site.capped,
+      hasAudit: !!inputs.data.audit,
+      hasGa4: inputs.data.ga4Read,
+    });
     return {
       drafts,
       detectedKeys,
-      completeSources: completeSources({
-        hasGsc: analysis.hasGsc && !analysis.capped,
-        hasSite: !!inputs.data.site && !inputs.data.site.capped,
-        hasAudit: !!inputs.data.audit,
-        hasGa4: inputs.data.ga4Read,
-      }),
+      completeSources: complete,
+      withdrawnKeys: withdrawnIdeas(
+        ctx,
+        stored.data?.tasks ?? [],
+        new Set(detectedKeys),
+        new Set(complete),
+      ),
     };
-  }, [inputs.data, analysis]);
+  }, [inputs.data, analysis, stored.data]);
 
   const sync = useMutation({
     mutationFn: () => {
@@ -119,15 +128,17 @@ export function useRankTasks(projectId: string, analysis: Analysis) {
           drafts: generated.drafts,
           detectedKeys: generated.detectedKeys,
           completeSources: generated.completeSources,
+          withdrawnKeys: generated.withdrawnKeys,
           gsc: gscTotals(analysis.rows, analysis.hasGsc),
         },
       });
     },
     onSuccess: (result) =>
-      queryClient.setQueryData(seoTasksQuery(projectId).queryKey, {
-        tasks: result.tasks,
-        snapshots: result.snapshots,
-      }),
+      queryClient.setQueryData(
+        seoTasksQuery(projectId).queryKey,
+        (old) =>
+          old && { ...old, tasks: result.tasks, snapshots: result.snapshots },
+      ),
   });
 
   const setStatus = useMutation({
@@ -157,6 +168,8 @@ export function useRankTasks(projectId: string, analysis: Analysis) {
     onSuccess: refresh,
   });
 
+  const teamwork = useTaskTeamwork(projectId);
+
   const lastDay = stored.data?.snapshots.at(-1)?.day ?? null;
   useEffect(() => {
     if (ranAuto.current || !generated || !stored.data) return;
@@ -170,14 +183,17 @@ export function useRankTasks(projectId: string, analysis: Analysis) {
         status: t.status,
         source: t.source,
         doneAt: t.doneAt,
+        autoResolved: t.autoResolved,
       })),
       drafts: generated.drafts,
       detectedKeys: new Set(generated.detectedKeys),
       completeSources: new Set(generated.completeSources),
+      withdrawnKeys: new Set(generated.withdrawnKeys),
       now: new Date(),
       canReopen: () => false,
     });
-    const outOfDate = plan.insert.length > 0 || plan.resolve.length > 0;
+    const outOfDate =
+      plan.insert.length + plan.resolve.length + plan.withdraw.length > 0;
     if (!empty && !outOfDate && lastDay === today()) return;
     ranAuto.current = true;
     sync.mutate();
@@ -196,6 +212,7 @@ export function useRankTasks(projectId: string, analysis: Analysis) {
     setStatus,
     addTask,
     removeTask,
+    teamwork,
     baselineFor,
   };
 }

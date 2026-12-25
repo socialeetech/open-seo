@@ -9,6 +9,7 @@ import {
   listProjects,
   listProjectsEnsuringOne,
   restoreProject,
+  setProjectParent,
   setProjectWebsite,
   updateProject,
 } from "@/server/features/projects/services/projects";
@@ -20,6 +21,7 @@ export const ProjectService = {
   createProject,
   updateProject,
   setProjectWebsite,
+  setProjectParent,
   archiveProject,
   restoreProject,
   deleteArchivedProject,

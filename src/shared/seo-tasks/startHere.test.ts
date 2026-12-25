@@ -20,6 +20,11 @@ const task = (id: string, over: Partial<StoredTask>): StoredTask => ({
   status: "open",
   autoResolved: false,
   baseline: null,
+  assignee: null,
+  dueDate: null,
+  proposal: null,
+  approval: null,
+  draftUrl: null,
   createdAt: "2026-12-18T00:00:00Z",
   doneAt: null,
   ...over,
@@ -33,10 +38,22 @@ describe("startHere", () => {
       ...["a", "b", "c", "d"].map((id) => task(id, { priority: 60 })),
       task("done", { status: "done", priority: 99 }),
     ];
-    const picked = startHere(tasks, 5).map((t) => t.id);
+    const picked = startHere(tasks, [], 5).map((t) => t.id);
     expect(picked[0]).toBe("quick");
     expect(picked).not.toContain("done");
     expect(picked.filter((id) => id.length === 1)).toHaveLength(3);
+  });
+
+  it("puts work under way first and lifts the pages that make money", () => {
+    const picked = startHere(
+      [
+        task("plain", { priority: 60, url: "https://x.com/blog/" }),
+        task("money", { priority: 55, url: "https://x.com/enquire/" }),
+        task("due", { priority: 10, dueDate: "2026-12-30" }),
+      ],
+      ["https://www.x.com/enquire"],
+    ).map((t) => t.id);
+    expect(picked).toEqual(["due", "money", "plain"]);
   });
 
   it("sizes work by type", () => {

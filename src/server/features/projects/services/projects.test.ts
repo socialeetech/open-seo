@@ -24,6 +24,13 @@ vi.mock("@/server/features/projects/repositories/ProjectRepository", () => ({
   ProjectRepository: mocks,
 }));
 
+vi.mock(
+  "@/server/features/projects/repositories/ProjectBranchRepository",
+  () => ({
+    ProjectBranchRepository: { listForOrganization: async () => [] },
+  }),
+);
+
 vi.mock("@/server/lib/runtime-env", () => ({
   usesBetterAuthServer: async () => true,
 }));
@@ -54,7 +61,7 @@ describe("project service", () => {
     it("returns existing projects without creating a Default", async () => {
       mocks.listProjects.mockResolvedValue([namedProject]);
 
-      await expect(listProjectsEnsuringOne(admin)).resolves.toEqual([
+      await expect(listProjectsEnsuringOne(admin)).resolves.toMatchObject([
         namedProject,
       ]);
       expect(mocks.tryCreateDefaultProject).not.toHaveBeenCalled();
@@ -67,7 +74,7 @@ describe("project service", () => {
         .mockResolvedValueOnce([defaultProject]);
       mocks.tryCreateDefaultProject.mockResolvedValue("project_default");
 
-      await expect(listProjectsEnsuringOne(admin)).resolves.toEqual([
+      await expect(listProjectsEnsuringOne(admin)).resolves.toMatchObject([
         defaultProject,
       ]);
       expect(mocks.tryCreateDefaultProject).toHaveBeenCalledWith("org_1");

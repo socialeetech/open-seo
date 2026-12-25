@@ -128,6 +128,7 @@ export const {
   weeklyReportSends,
   guestAccounts,
   projects,
+  projectBranches,
   memberProjects,
   invitationProjects,
   savedKeywords,

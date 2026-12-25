@@ -186,7 +186,7 @@ async function sync(connection: MerchantConnection): Promise<void> {
         views: perf?.impressions ?? before?.views ?? null,
         clicks: perf?.clicks ?? before?.clicks ?? null,
         items: current ? counts.approved : (before?.items ?? null),
-        issues: current ? counts.withIssues : (before?.issues ?? null),
+        issues: current ? counts.disapproved : (before?.issues ?? null),
         updatedAt: stamp,
       });
     }

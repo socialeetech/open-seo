@@ -3,7 +3,9 @@ import type { StoredTask } from "./types";
 export type TaskTotals = {
   open: number;
   doing: number;
+  /** Marked done by a person or an agent. */
   done: number;
+  /** Closed because a re-check no longer found the problem. */
   autoVerified: number;
   potentialClicks: number;
   byCategory: Record<string, number>;
@@ -22,8 +24,8 @@ export function totalsOf(tasks: readonly StoredTask[]): TaskTotals {
   for (const task of tasks) {
     if (task.status === "dismissed") continue;
     if (task.status === "done") {
-      totals.done += 1;
       if (task.autoResolved) totals.autoVerified += 1;
+      else totals.done += 1;
       continue;
     }
     if (task.status === "doing") totals.doing += 1;

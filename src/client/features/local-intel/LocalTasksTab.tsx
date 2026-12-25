@@ -35,7 +35,12 @@ export function LocalTasksTab({ state }: { state: LocalIntelState }) {
         <Stat
           label="Done"
           value={String(totals.done)}
-          hint="Marked done, plus ones a re-check found fixed"
+          hint="Marked done by someone"
+        />
+        <Stat
+          label="Gone on re-check"
+          value={String(totals.autoVerified)}
+          hint="Closed because a re-check no longer found the problem"
         />
       </dl>
       <div role="tablist" className="flex gap-1.5">
@@ -90,6 +95,7 @@ export function LocalTasksTab({ state }: { state: LocalIntelState }) {
                   : null
               }
               busy={setStatus.isPending}
+              teamwork={state.teamwork}
               onStatus={(status) => setStatus.mutate({ id: task.id, status })}
             />
           ))}

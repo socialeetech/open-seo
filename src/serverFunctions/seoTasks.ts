@@ -3,9 +3,11 @@ import { SeoTaskService } from "@/server/features/seo-lab/services/SeoTaskServic
 import { requireProjectContext } from "@/serverFunctions/middleware";
 import {
   addSeoTaskSchema,
+  decideSeoTaskSchema,
   removeSeoTaskSchema,
   seoTasksSchema,
   syncSeoTasksSchema,
+  updateSeoTaskDetailsSchema,
   updateSeoTaskSchema,
 } from "@/types/schemas/seoTasks";
 
@@ -28,6 +30,7 @@ export const syncSeoTasks = createServerFn({ method: "POST" })
       drafts: data.drafts,
       detectedKeys: data.detectedKeys,
       completeSources: data.completeSources,
+      withdrawnKeys: data.withdrawnKeys,
       gsc: data.gsc,
     }),
   );
@@ -43,6 +46,24 @@ export const updateSeoTask = createServerFn({ method: "POST" })
       baseline: data.baseline,
     }),
   );
+
+export const updateSeoTaskDetails = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(updateSeoTaskDetailsSchema)
+  .handler(async ({ context, data }) =>
+    SeoTaskService.setDetails(context.projectId, data.id, {
+      assignee: data.assignee || null,
+      dueDate: data.dueDate ?? null,
+    }),
+  );
+
+export const decideSeoTask = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(decideSeoTaskSchema)
+  .handler(async ({ context, data }) => {
+    await SeoTaskService.decide(context.projectId, data.id, data.approval);
+    return { ok: true as const };
+  });
 
 export const addSeoTask = createServerFn({ method: "POST" })
   .middleware(requireProjectContext)

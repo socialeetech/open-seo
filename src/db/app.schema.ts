@@ -192,6 +192,21 @@ export const projects = sqliteTable(
   ],
 );
 
+// A location or sub-brand that belongs to a bigger project. It keeps its own
+// data and reads the parent's notes where it has none. One level deep.
+export const projectBranches = sqliteTable(
+  "project_branches",
+  {
+    projectId: text("project_id")
+      .primaryKey()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    parentProjectId: text("parent_project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+  },
+  (table) => [index("project_branches_parent_idx").on(table.parentProjectId)],
+);
+
 // The projects a "member" teammate can open. Owners and admins open every
 // project in the organization and have no rows here.
 export const memberProjects = sqliteTable(

@@ -13,4 +13,6 @@ export type ProjectSummary = {
   locationCode: number;
   languageCode: string;
   createdAt: string;
+  // The bigger project this one is a branch of.
+  parentProjectId: string | null;
 };

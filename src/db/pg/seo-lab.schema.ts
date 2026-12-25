@@ -1,6 +1,10 @@
 import { sql } from "drizzle-orm";
 import { CHANNEL_IDS, CHANNEL_STATUSES } from "@/shared/channels/channels";
-import { TASK_CATEGORIES, TASK_SOURCES } from "@/shared/seo-tasks/types";
+import {
+  TASK_APPROVALS,
+  TASK_CATEGORIES,
+  TASK_SOURCES,
+} from "@/shared/seo-tasks/types";
 import {
   doublePrecision,
   index,
@@ -227,6 +231,11 @@ export const seoTasks = pgTable(
       .default("open"),
     autoResolved: integer("auto_resolved").notNull().default(0),
     baseline: text("baseline"),
+    assignee: text("assignee"),
+    dueDate: text("due_date"),
+    proposal: text("proposal"),
+    approval: text("approval", { enum: TASK_APPROVALS }),
+    draftUrl: text("draft_url"),
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),
     lastSeenAt: text("last_seen_at").notNull(),

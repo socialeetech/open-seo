@@ -44,7 +44,7 @@ export const CHECKLIST: ChecklistItem[] = [
   {
     id: "gmc-issues",
     group: "Feed and listings",
-    title: "No products stuck with issues",
+    title: "No disapproved products",
     why: "A product with an issue is held back from listings, so it can't earn a view.",
     how: "Open Diagnostics, fix the most common reason first (missing identifier, price mismatch, policy), then wait for the next fetch.",
     where: "google",

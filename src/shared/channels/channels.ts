@@ -67,7 +67,7 @@ export const CHANNELS: Channel[] = [
       views: "Impressions on Google listings",
       clicks: "Clicks on Google listings",
       items: "Products approved",
-      issues: "Products with issues",
+      issues: "Disapproved products",
     },
     whereToLook:
       "Filled in each day once Merchant Center is connected. By hand: Performance for views and clicks, Products then Diagnostics for approved and disapproved counts.",
@@ -91,7 +91,7 @@ export const CHANNELS: Channel[] = [
       views: "Impressions",
       clicks: "Clicks",
       items: "Products approved",
-      issues: "Products with issues",
+      issues: "Disapproved products",
     },
     whereToLook:
       "Bing Merchant Center, Overview and the Reports tab. It sits inside a Microsoft Advertising account.",

@@ -14,6 +14,7 @@ import {
   archiveProjectSchema,
   createProjectSchema,
   archivedProjectSchema,
+  setProjectParentSchema,
   setProjectWebsiteSchema,
   updateProjectSchema,
 } from "@/types/schemas/projects";
@@ -75,6 +76,18 @@ export const updateProject = createServerFn({ method: "POST" })
       );
     }
     return { ...project, initialAudit };
+  });
+
+export const setProjectParent = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(setProjectParentSchema)
+  .handler(async ({ data, context }) => {
+    await ProjectService.setProjectParent(
+      context,
+      context.projectId,
+      data.parentProjectId,
+    );
+    return { ok: true as const };
   });
 
 // Onboarding's website step. Starting the first audit checks DNS and probes

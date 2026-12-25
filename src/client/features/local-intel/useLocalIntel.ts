@@ -5,6 +5,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { useTaskTeamwork } from "@/client/features/seo-lab/useTaskTeamwork";
 import { seoTasksQuery } from "@/client/features/seo-lab/seoLabQueries";
 import type { Finding } from "@/shared/local-seo-audit/types";
 import { useProfileFindings } from "./useProfile";
@@ -96,10 +97,11 @@ export function useLocalIntel(o: Options) {
       });
     },
     onSuccess: (result) =>
-      queryClient.setQueryData(seoTasksQuery(o.projectId).queryKey, {
-        tasks: result.tasks,
-        snapshots: result.snapshots,
-      }),
+      queryClient.setQueryData(
+        seoTasksQuery(o.projectId).queryKey,
+        (old) =>
+          old && { ...old, tasks: result.tasks, snapshots: result.snapshots },
+      ),
   });
 
   const setStatus = useMutation({
@@ -134,7 +136,10 @@ export function useLocalIntel(o: Options) {
     [stored.data, o.trackerId],
   );
 
+  const teamwork = useTaskTeamwork(o.projectId);
+
   return {
+    teamwork,
     intelQuery,
     intel,
     analysis,

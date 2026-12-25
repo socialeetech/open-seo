@@ -46,6 +46,7 @@ export const syncSeoTasksSchema = z.object({
   drafts: z.array(taskDraftSchema).max(200),
   detectedKeys: z.array(text(300)).max(3000),
   completeSources: z.array(source).max(TASK_SOURCES.length),
+  withdrawnKeys: z.array(text(300)).max(1000).optional(),
   gsc: z
     .object({
       clicks: z.number(),
@@ -75,4 +76,25 @@ export const addSeoTaskSchema = z.object({
 export const removeSeoTaskSchema = z.object({
   projectId: z.string().min(1),
   id: z.string().min(1),
+});
+
+export const taskDetailsSchema = z.object({
+  assignee: z.string().trim().max(80).nullable().optional(),
+  dueDate: z.iso.date().nullable().optional(),
+  proposal: z.string().trim().max(4000).nullable().optional(),
+  draftUrl: z
+    .url({ protocol: /^https?$/ })
+    .max(600)
+    .nullable()
+    .optional(),
+});
+
+export const updateSeoTaskDetailsSchema = taskDetailsSchema
+  .pick({ assignee: true, dueDate: true })
+  .extend({ projectId: z.string().min(1), id: z.string().min(1) });
+
+export const decideSeoTaskSchema = z.object({
+  projectId: z.string().min(1),
+  id: z.string().min(1),
+  approval: z.enum(["approved", "declined"]),
 });

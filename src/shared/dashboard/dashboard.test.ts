@@ -168,9 +168,11 @@ describe("buildAttention", () => {
       },
       targets: { behind: ["Organic clicks"], reached: [] },
       missing: ["Google Analytics"],
+      reconnect: ["Search Console"],
     });
     expect(items[0]?.level).toBe("bad");
-    expect(items[0]?.title).toContain("Clicks down");
+    expect(items[0]?.title).toBe("Reconnect Search Console");
+    expect(items[1]?.title).toContain("Clicks down");
     const levels = items.map((i) => i.level);
     expect(levels.indexOf("good")).toBeGreaterThan(levels.lastIndexOf("bad"));
     expect(items.some((i) => i.id === "missing")).toBe(true);
@@ -186,6 +188,7 @@ describe("buildAttention", () => {
         experiments: null,
         targets: null,
         missing: [],
+        reconnect: [],
       }),
     ).toEqual([]);
   });

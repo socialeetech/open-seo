@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- table definitions for one feature area */
 import {
   index,
   integer,
@@ -8,7 +9,11 @@ import {
 } from "drizzle-orm/sqlite-core";
 import { sql } from "drizzle-orm";
 import { CHANNEL_IDS, CHANNEL_STATUSES } from "@/shared/channels/channels";
-import { TASK_CATEGORIES, TASK_SOURCES } from "@/shared/seo-tasks/types";
+import {
+  TASK_APPROVALS,
+  TASK_CATEGORIES,
+  TASK_SOURCES,
+} from "@/shared/seo-tasks/types";
 import { projects, rankTrackingConfigs } from "./app.schema";
 
 // ============================================================================
@@ -278,6 +283,17 @@ export const seoTasks = sqliteTable(
     autoResolved: integer("auto_resolved").notNull().default(0),
     // Search numbers for the page on the day it was marked done (JSON).
     baseline: text("baseline"),
+    // Who is doing it: a teammate, a freelancer or an agent. A name, since not
+    // everyone who does the work has an account here.
+    assignee: text("assignee"),
+    /** YYYY-MM-DD. */
+    dueDate: text("due_date"),
+    // The change someone wants to make, and where a person's answer stands.
+    // Null when nobody has asked.
+    proposal: text("proposal"),
+    approval: text("approval", { enum: TASK_APPROVALS }),
+    // The unpublished page to review, in WordPress, Shopify or a document.
+    draftUrl: text("draft_url"),
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),
     lastSeenAt: text("last_seen_at").notNull(),

@@ -7,7 +7,8 @@ import {
   fitsBusiness,
   kindOf,
 } from "./quality";
-import type { SiteInputs, SitePage } from "./types";
+import type { SiteInputs, SitePage, StoredTask } from "./types";
+import { withdrawnIdeas } from "./withdraw";
 
 const settings = { priorityTerms: [], ignoreTerms: [] };
 const page = (url: string, over: Partial<SitePage> = {}): SitePage => ({
@@ -71,33 +72,32 @@ const SITE: SitePage[] = [
   page("https://x.com/case-studies/slyce/", { title: "Slyce case study" }),
 ];
 
-function run(opps: Opportunity[]) {
-  return generateTasks(
-    buildContext({
-      rows: [],
-      opportunities: opps,
-      conflicts: [],
-      decay: [],
-      demand: [],
-      settings,
+const contextOf = (opps: Opportunity[]) =>
+  buildContext({
+    rows: [],
+    opportunities: opps,
+    conflicts: [],
+    decay: [],
+    demand: [],
+    settings,
+    site: {
+      siteUrl: "https://x.com/",
+      capped: false,
+      pages: SITE,
+      edges: [],
       site: {
-        siteUrl: "https://x.com/",
-        capped: false,
-        pages: SITE,
-        edges: [],
-        site: {
-          robotsFound: true,
-          crawlers: [],
-          sitemaps: [],
-          sitemapReachable: true,
-          indexnow: "found",
-        },
-      } satisfies SiteInputs,
-      audit: null,
-      hasGsc: true,
-    }),
-  ).drafts;
-}
+        robotsFound: true,
+        crawlers: [],
+        sitemaps: [],
+        sitemapReachable: true,
+        indexnow: "found",
+      },
+    } satisfies SiteInputs,
+    audit: null,
+    hasGsc: true,
+  });
+
+const run = (opps: Opportunity[]) => generateTasks(contextOf(opps)).drafts;
 
 describe("task quality", () => {
   it("drops searches that have nothing to do with the business", () => {
@@ -118,6 +118,49 @@ describe("task quality", () => {
       opp("performance marketing agency in dubai", 500),
     ]);
     expect(drafts.some((d) => d.type === "new_page")).toBe(false);
+  });
+
+  it("drops people trying to use a platform the business only works on", () => {
+    const drafts = run([
+      opp("amazon marketing customer care", 900),
+      opp("amazon performance marketing", 300),
+    ]);
+    expect(
+      drafts.filter((d) => d.type === "new_page").map((d) => d.query),
+    ).not.toContain("amazon marketing customer care");
+  });
+
+  it("withdraws old off-topic ideas while Search Console can't be read", () => {
+    const idea = (query: string, over: Partial<StoredTask> = {}) => ({
+      ...run([opp("d2c marketing agency pricing", 300)])[0],
+      id: query,
+      key: `content:new:${query}`,
+      type: "new_page",
+      source: "gsc" as const,
+      query,
+      status: "open" as const,
+      autoResolved: false,
+      baseline: null,
+      assignee: null,
+      dueDate: null,
+      proposal: null,
+      approval: null,
+      draftUrl: null,
+      createdAt: "",
+      doneAt: null,
+      ...over,
+    });
+    const withdrawn = withdrawnIdeas(
+      contextOf([]),
+      [
+        idea("cloud pricing calculator"),
+        idea("d2c marketing agency pricing"),
+        idea("night lamp", { assignee: "Asha" }),
+      ],
+      new Set(),
+      new Set(["site"]),
+    );
+    expect(withdrawn).toEqual(["content:new:cloud pricing calculator"]);
   });
 
   it("joins close variants into one page task", () => {

@@ -1,13 +1,20 @@
 import { LocalIntelService } from "@/server/features/local-seo/services/LocalIntelService";
 import { latestAuditForTasks } from "@/server/features/audit/repositories/auditTaskQueries";
 import { SeoLabRepository } from "@/server/features/seo-lab/repositories/SeoLabRepository";
-import { SeoTaskRepository } from "@/server/features/seo-lab/repositories/SeoTaskRepository";
+import {
+  SeoTaskRepository,
+  type TaskDetails,
+} from "@/server/features/seo-lab/repositories/SeoTaskRepository";
+import { ProjectContextRepository } from "@/server/features/project-context/repositories/ProjectContextRepository";
+import { SeoPlanService } from "@/server/features/seo-lab/services/SeoPlanService";
+import { AppError } from "@/server/lib/errors";
 import { settle } from "@/server/features/seo-lab/services/PageInsightsService";
 import { SiteScanService } from "@/server/features/seo-lab/services/SiteScanService";
 import { getPlaybookInputs } from "@/server/features/seo-lab/services/playbookInputs";
 import { planSync, type ExistingTask } from "@/shared/seo-tasks/sync";
 import { totalsOf } from "@/shared/seo-tasks/summary";
 import type {
+  StoredTask,
   TaskBaseline,
   TaskCategory,
   TaskDraft,
@@ -37,11 +44,17 @@ async function getInputs(projectId: string) {
 }
 
 async function list(projectId: string) {
-  const [tasks, snapshots] = await Promise.all([
+  const [tasks, snapshots, keyPages] = await Promise.all([
     SeoTaskRepository.list(projectId),
     SeoTaskRepository.listSnapshots(projectId),
+    ProjectContextRepository.listKeyPages(projectId),
   ]);
-  return { tasks, snapshots };
+  return {
+    tasks,
+    snapshots,
+    /** Where a visit turns into an enquiry or a sale. */
+    moneyPages: keyPages.filter((p) => p.role === "money").map((p) => p.url),
+  };
 }
 
 async function sync(input: {
@@ -49,6 +62,8 @@ async function sync(input: {
   drafts: TaskDraft[];
   detectedKeys: string[];
   completeSources: TaskSource[];
+  /** Saved suggestions that no longer hold; see planSync. */
+  withdrawnKeys?: string[];
   gsc: { clicks: number; impressions: number; position: number | null } | null;
   /** Set to sync only part of the list, like one location's local tasks. */
   scope?: { keyPrefix: string; canReopen: (task: ExistingTask) => boolean };
@@ -65,6 +80,7 @@ async function sync(input: {
     drafts: input.drafts,
     detectedKeys: new Set(input.detectedKeys),
     completeSources: new Set(input.completeSources),
+    withdrawnKeys: new Set(input.withdrawnKeys),
     now,
   });
   await SeoTaskRepository.applyPlan(input.projectId, plan, nowIso);
@@ -92,6 +108,7 @@ async function sync(input: {
       added: plan.insert.length,
       refreshed: plan.refresh.length,
       autoResolved: plan.resolve.length,
+      withdrawn: plan.withdraw.length,
     },
   };
 }
@@ -107,16 +124,18 @@ const LOG_CATEGORY: Record<
   local: "other",
 };
 
-// A local task is judged on the map score, which only the server can read in
-// one step, so it takes the baseline itself. If that read fails the task is
-// still marked done, it just has no before-and-after.
-async function localBaselineFor(
+// What the page (or the map, for a local task) showed on the day the task was
+// marked done, to compare against later. If that read fails the task is still
+// marked done, it just has no before-and-after.
+async function baselineFor(
   projectId: string,
-  input: { id: string; status: TaskStatus },
+  task: StoredTask,
 ): Promise<TaskBaseline | null> {
-  if (input.status !== "done") return null;
-  const task = await SeoTaskRepository.getOne(projectId, input.id);
-  if (!task || task.category !== "local") return null;
+  if (task.category !== "local") {
+    return task.url
+      ? SeoPlanService.measurePage(projectId, task.url, task.query)
+      : null;
+  }
   const local = await LocalIntelService.baselineFor(projectId, task).catch(
     () => null,
   );
@@ -132,17 +151,31 @@ async function localBaselineFor(
   };
 }
 
+async function requireTask(projectId: string, id: string) {
+  const task = await SeoTaskRepository.getOne(projectId, id);
+  if (!task)
+    throw new AppError("NOT_FOUND", "That task isn't in this project.");
+  return task;
+}
+
 async function setStatus(input: {
   projectId: string;
   id: string;
   status: TaskStatus;
+  /** Sent by the browser, which already has the page's numbers. */
   baseline: TaskBaseline | null;
+  by?: "user" | "mcp";
 }) {
   const nowIso = new Date().toISOString();
+  const before = await requireTask(input.projectId, input.id);
   const baseline =
-    input.baseline ?? (await localBaselineFor(input.projectId, input));
+    input.status === "done"
+      ? (input.baseline ?? (await baselineFor(input.projectId, before)))
+      : null;
   const task = await SeoTaskRepository.updateStatus({
-    ...input,
+    projectId: input.projectId,
+    id: input.id,
+    status: input.status,
     baseline,
     nowIso,
   });
@@ -155,10 +188,72 @@ async function setStatus(input: {
       url: task.url,
       category: LOG_CATEGORY[task.category],
       summary: `Task done: ${task.title}`.slice(0, 280),
-      createdBy: "user",
+      createdBy: input.by ?? "user",
       externalId: `task:${task.id}`,
     });
   }
+  return task;
+}
+
+/**
+ * Who is on it, by when, and the change they want to make. A new proposal or a
+ * new draft always goes back to a person: an earlier yes was to something else.
+ */
+async function setDetails(
+  projectId: string,
+  id: string,
+  details: Omit<TaskDetails, "approval">,
+) {
+  const task = await requireTask(projectId, id);
+  const asks =
+    (details.proposal && details.proposal !== task.proposal) ||
+    (details.draftUrl && details.draftUrl !== task.draftUrl);
+  return SeoTaskRepository.updateDetails(
+    projectId,
+    id,
+    { ...details, ...(asks ? { approval: "requested" } : {}) },
+    new Date().toISOString(),
+  );
+}
+
+/** A person's answer. Only the app calls this: an agent can ask, not agree. */
+async function decide(
+  projectId: string,
+  id: string,
+  approval: "approved" | "declined",
+) {
+  const answered = await SeoTaskRepository.decide(
+    projectId,
+    id,
+    approval,
+    new Date().toISOString(),
+  );
+  if (!answered)
+    throw new AppError("CONFLICT", "Nothing is waiting for approval there.");
+}
+
+/** An agent's edit. It can't finish work a person hasn't agreed to. */
+async function updateFromAgent(input: {
+  projectId: string;
+  id: string;
+  status?: TaskStatus;
+  details: Omit<TaskDetails, "approval">;
+}) {
+  const { projectId, id, status, details } = input;
+  let task =
+    Object.keys(details).length > 0
+      ? await setDetails(projectId, id, details)
+      : await requireTask(projectId, id);
+  if (!status) return task;
+  if (status === "done" && task?.approval && task.approval !== "approved") {
+    throw new AppError(
+      "VALIDATION_ERROR",
+      task.approval === "requested"
+        ? "This change is waiting for a person to approve it in the Action plan. Don't publish it or mark it done until they have."
+        : "A person declined this change. Send a new proposal instead of marking it done.",
+    );
+  }
+  task = await setStatus({ projectId, id, status, baseline: null, by: "mcp" });
   return task;
 }
 
@@ -186,6 +281,9 @@ export const SeoTaskService = {
   list,
   sync,
   setStatus,
+  setDetails,
+  decide,
+  updateFromAgent,
   addManual,
   removeManual,
 };

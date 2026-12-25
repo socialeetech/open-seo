@@ -65,6 +65,11 @@ export const updateProjectSchema = z
   })
   .refine(hasLocationForLanguage, marketPairMessage);
 
+export const setProjectParentSchema = z.object({
+  projectId: z.string().min(1),
+  parentProjectId: z.string().min(1).nullable(),
+});
+
 export const setProjectWebsiteSchema = z.object({
   projectId: z.string().min(1),
   domain: z.string().trim().min(1).max(255),

@@ -8,7 +8,11 @@ import {
   resolveTeamAccess,
   setInvitationAccess,
 } from "@/server/auth/team-access";
-import { getAccessibleProject, listProjects } from "./projects";
+import {
+  getAccessibleProject,
+  listProjects,
+  setProjectParent,
+} from "./projects";
 
 const state = vi.hoisted(() => ({ database: null as DatabaseSync | null }));
 vi.mock("cloudflare:workers", () => ({ env: {} }));
@@ -49,6 +53,7 @@ beforeEach(() => {
   state.database.exec(`
     PRAGMA foreign_keys = ON;
     CREATE TABLE projects (id text PRIMARY KEY, organization_id text NOT NULL, name text NOT NULL, brand_name text, domain text, location_code integer NOT NULL DEFAULT 2840, language_code text NOT NULL DEFAULT 'en', created_at text NOT NULL DEFAULT '2026-01-01', archived_at text, ai_research_keywords text, indexnow_key text);
+    CREATE TABLE project_branches (project_id text PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE, parent_project_id text NOT NULL REFERENCES projects(id) ON DELETE CASCADE);
     CREATE TABLE member (id text PRIMARY KEY, organization_id text NOT NULL, user_id text NOT NULL, role text NOT NULL);
     CREATE TABLE invitation (id text PRIMARY KEY, organization_id text NOT NULL, role text);
     INSERT INTO projects (id, organization_id, name) VALUES ('acme', 'org-a', 'Acme'), ('beta', 'org-a', 'Beta'), ('other', 'org-b', 'Other');
@@ -96,6 +101,33 @@ describe("project access", () => {
       id: "beta",
     });
     expect(await getAccessibleProject(pat, "acme")).toBeNull();
+  });
+
+  it("files a branch only under a project the caller can open, one level deep", async () => {
+    const admin = { organizationId: "org-a", userId: "admin", role: "admin" };
+    const patAccess = await resolveTeamAccess("org-a", ["acme"]);
+    await setInvitationAccess("inv-pat", patAccess);
+    await TeamAccessRepository.grantInvitationProjects("inv-pat", "m-pat");
+
+    // Beta isn't one of Pat's projects, and Other is another organization's.
+    await expect(setProjectParent(pat, "acme", "beta")).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+    await expect(
+      setProjectParent(admin, "acme", "other"),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+
+    await setProjectParent(admin, "acme", "beta");
+    await expect(setProjectParent(admin, "beta", "acme")).rejects.toMatchObject(
+      { code: "VALIDATION_ERROR" },
+    );
+    expect(
+      state.database?.prepare("SELECT * FROM project_branches").all(),
+    ).toMatchObject([{ project_id: "acme", parent_project_id: "beta" }]);
+    // Pat can open the branch but isn't told which parent it has.
+    expect(await listProjects(pat)).toMatchObject([
+      { id: "acme", parentProjectId: null },
+    ]);
   });
 
   it("refuses to pick a project from another organization", async () => {

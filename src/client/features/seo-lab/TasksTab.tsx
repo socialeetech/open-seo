@@ -15,6 +15,7 @@ import {
   type TaskStatus,
 } from "@/shared/seo-tasks/types";
 import { AddTaskForm } from "./AddTaskForm";
+import { Proposal } from "./Proposal";
 import { TaskCard } from "./TaskCard";
 import type { useRankTasks } from "./useRankTasks";
 
@@ -81,12 +82,21 @@ export function TasksTab({ rank, rows, range, hasGsc }: Props) {
     () => rank.stored.data?.tasks ?? [],
     [rank.stored.data],
   );
+  const moneyPages = rank.stored.data?.moneyPages;
+  const waiting = tasks.filter(
+    (t) =>
+      t.approval === "requested" &&
+      (t.status === "open" || t.status === "doing"),
+  );
   const totals = totalsOf(tasks);
   const shown = tasks.filter(
     (t) => t.category === category && inFilter(t, filter),
   );
   const today = new Date();
-  const first = useMemo(() => startHere(tasks), [tasks]);
+  const first = useMemo(
+    () => startHere(tasks, moneyPages),
+    [tasks, moneyPages],
+  );
   const setStatus = (task: StoredTask, status: TaskStatus) =>
     rank.setStatus.mutate({
       id: task.id,
@@ -111,10 +121,10 @@ export function TasksTab({ rank, rows, range, hasGsc }: Props) {
         <Stat
           label="Done"
           value={String(totals.done)}
-          hint="Marked done, plus ones a re-check found fixed"
+          hint="Marked done by someone"
         />
         <Stat
-          label="Fixed on re-check"
+          label="Gone on re-check"
           value={String(totals.autoVerified)}
           hint="Closed because the problem was gone, not because someone ticked it"
         />
@@ -138,12 +148,28 @@ export function TasksTab({ rank, rows, range, hasGsc }: Props) {
         </p>
       ) : null}
 
+      {waiting.length > 0 ? (
+        <section className="grid gap-2 rounded-lg border border-[var(--o-line)] p-3">
+          <h3 className="text-[13px] font-semibold">
+            Waiting for your approval ({waiting.length})
+          </h3>
+          <ul className="grid gap-3">
+            {waiting.map((t) => (
+              <li key={t.id} className="grid gap-1">
+                <span className="text-[13px] font-medium">{t.title}</span>
+                <Proposal task={t} teamwork={rank.teamwork} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       {first.length > 0 ? (
         <section className="grid gap-2 rounded-lg border border-[var(--o-line)] p-3">
           <h3 className="text-[13px] font-semibold">Start here this week</h3>
           <p className="o-hint">
-            The best payoff for the effort, mixed across areas. Open the area to
-            see the steps.
+            Work under way first, then the best payoff for the effort, mixed
+            across areas. Open the area to see the steps.
           </p>
           <ol className="grid gap-1 text-[13px]">
             {first.map((t) => (
@@ -161,6 +187,8 @@ export function TasksTab({ rank, rows, range, hasGsc }: Props) {
                 <span className="o-hint">
                   {CATEGORY_LABEL[t.category]} ·{" "}
                   {EFFORT_LABEL[effortOf(t.type)]}
+                  {t.assignee ? ` · ${t.assignee}` : ""}
+                  {t.dueDate ? ` · due ${t.dueDate}` : ""}
                 </span>
               </li>
             ))}
@@ -260,6 +288,7 @@ export function TasksTab({ rank, rows, range, hasGsc }: Props) {
               key={task.id}
               task={task}
               busy={rank.setStatus.isPending}
+              teamwork={rank.teamwork}
               onStatus={(status) => setStatus(task, status)}
               onDelete={
                 task.source === "manual"
@@ -285,10 +314,11 @@ export function TasksTab({ rank, rows, range, hasGsc }: Props) {
       )}
       <p className="o-hint">
         Tasks are kept between visits. Marking one done records the page's
-        clicks and average spot that day and adds it to the change log. Two
-        weeks later the screen shows what moved. If a problem is gone when the
-        list re-checks, it closes itself. If a task you marked done is still
-        found three days later, it reopens.
+        clicks and average spot that day and adds it to the change log. Once a
+        full 28 days have passed, the screen shows what moved against the 28
+        days before. If a problem is gone when the list re-checks, it closes
+        itself. If a task you marked done is still found three days later, it
+        reopens.
       </p>
     </div>
   );
