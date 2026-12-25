@@ -36,8 +36,11 @@ import type { TaskDraft } from "@/shared/seo-tasks/types";
 // Google's free APIs and the site itself only. Anything that costs money is
 // written into the task as a request for a person to approve.
 
-/** The most new drops looked into per project and day. */
-const MAX_DROPS = 5;
+/**
+ * The most falls confirmed with Google per project and day. Each takes up to a
+ * dozen outside requests, and Workers Free allows 50 per run.
+ */
+const MAX_LOOKS = 3;
 /** How many of the biggest losers get their days compared. */
 const CANDIDATES = 15;
 /** One drop is one task, even while it keeps falling. */
@@ -166,8 +169,10 @@ async function checkSubject(input: {
   changes: ChangeRow[];
   /** Pages known to be down. A search that fell with its page is part of that. */
   downPages: Set<string>;
+  budget: { looks: number };
 }) {
   const { projectId, kind, name, firstDay, range, changes, downPages } = input;
+  const { budget } = input;
   const stored = await subjectDays(
     projectId,
     kind,
@@ -176,6 +181,7 @@ async function checkSubject(input: {
     range.end,
   );
   if (!detectDrop(stored, firstDay)) return null;
+  budget.looks--;
   // Only the busiest rows of a day are stored, so a missing day may just be a
   // trimmed one. Google's own answer decides.
   const rows = await readDays(projectId, kind, name, range);
@@ -314,8 +320,9 @@ async function checkProject(projectId: string, lastDay: string) {
         )
         .map((t) => t.name),
     );
+    const budget = { looks: MAX_LOOKS };
     for (const { kind, name } of candidates) {
-      if (found.length >= MAX_DROPS) break;
+      if (budget.looks <= 0) break;
       if (alreadyFiled(kind, name)) continue;
       try {
         const task = await checkSubject({
@@ -326,6 +333,7 @@ async function checkProject(projectId: string, lastDay: string) {
           range,
           changes,
           downPages,
+          budget,
         });
         if (task) found.push(task);
       } catch (error) {

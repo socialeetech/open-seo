@@ -130,6 +130,18 @@ describe("DropWatchService", () => {
     expect(mocks.readSerps).not.toHaveBeenCalled();
   });
 
+  it("confirms only a few falls per run, to fit Workers Free", async () => {
+    await searchFell(days({ clicks: 5, position: 9 }));
+    for (const query of ["arm sleeves", "leg sleeves", "red sleeves", "caps"])
+      await testDb.client.execute({
+        sql: "INSERT INTO gsc_history_queries (project_id, day, query, clicks, impressions, position) SELECT project_id, day, ?, clicks, impressions, position FROM gsc_history_queries WHERE query = 'sleeves'",
+        args: [query],
+      });
+    await DropWatchService.runDue();
+    expect(mocks.getPerformance).toHaveBeenCalledTimes(3);
+    expect(await drops()).toHaveLength(3);
+  });
+
   it("checks a day of history only once", async () => {
     await searchFell(days({ clicks: 5, position: 9 }));
     await DropWatchService.runDue();
