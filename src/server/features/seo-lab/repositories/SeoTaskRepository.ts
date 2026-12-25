@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, like } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { executeInBatches } from "@/db/runBatch";
@@ -6,6 +6,7 @@ import { seoTaskSnapshots, seoTasks } from "@/db/schema";
 import type { ExistingTask, SyncPlan } from "@/shared/seo-tasks/sync";
 import type {
   StoredTask,
+  TaskApproval,
   TaskBaseline,
   TaskDraft,
   TaskStatus,
@@ -67,6 +68,11 @@ function toStored(row: typeof seoTasks.$inferSelect): StoredTask {
     status: row.status,
     autoResolved: row.autoResolved === 1,
     baseline: parseBaseline(row.baseline),
+    assignee: row.assignee,
+    dueDate: row.dueDate,
+    proposal: row.proposal,
+    approval: row.approval,
+    draftUrl: row.draftUrl,
     createdAt: row.createdAt,
     doneAt: row.doneAt,
   };
@@ -83,17 +89,19 @@ async function list(projectId: string): Promise<StoredTask[]> {
 }
 
 async function listExisting(projectId: string): Promise<ExistingTask[]> {
-  return db
+  const rows = await db
     .select({
       id: seoTasks.id,
       key: seoTasks.key,
       status: seoTasks.status,
       doneAt: seoTasks.doneAt,
       source: seoTasks.source,
+      autoResolved: seoTasks.autoResolved,
     })
     .from(seoTasks)
     .where(eq(seoTasks.projectId, projectId))
     .limit(2_000);
+  return rows.map((row) => ({ ...row, autoResolved: row.autoResolved === 1 }));
 }
 
 function fieldsOf(draft: TaskDraft) {
@@ -141,27 +149,33 @@ async function applyPlan(projectId: string, plan: SyncPlan, nowIso: string) {
               autoResolved: 0,
               doneAt: null,
               baseline: null,
+              // The earlier round's change was approved, not the next one's.
+              proposal: null,
+              approval: null,
+              draftUrl: null,
             }
           : {}),
       })
       .where(and(eq(seoTasks.projectId, projectId), eq(seoTasks.id, item.id))),
   );
-  for (let i = 0; i < plan.resolve.length; i += 90) {
-    await db
-      .update(seoTasks)
-      .set({
-        status: "done",
-        autoResolved: 1,
-        doneAt: nowIso,
-        updatedAt: nowIso,
-      })
-      .where(
-        and(
-          eq(seoTasks.projectId, projectId),
-          inArray(seoTasks.id, plan.resolve.slice(i, i + 90)),
-        ),
-      );
-  }
+  const close = async (
+    ids: string[],
+    values: { status: "done" | "dismissed"; doneAt: string | null },
+  ) => {
+    for (let i = 0; i < ids.length; i += 90) {
+      await db
+        .update(seoTasks)
+        .set({ ...values, autoResolved: 1, updatedAt: nowIso })
+        .where(
+          and(
+            eq(seoTasks.projectId, projectId),
+            inArray(seoTasks.id, ids.slice(i, i + 90)),
+          ),
+        );
+    }
+  };
+  await close(plan.resolve, { status: "done", doneAt: nowIso });
+  await close(plan.withdraw, { status: "dismissed", doneAt: null });
 }
 
 async function getOne(projectId: string, id: string) {
@@ -202,6 +216,68 @@ async function updateStatus(input: {
     )
     .limit(1);
   return row ? toStored(row) : null;
+}
+
+export type TaskDetails = {
+  assignee?: string | null;
+  dueDate?: string | null;
+  proposal?: string | null;
+  draftUrl?: string | null;
+  approval?: TaskApproval;
+};
+
+async function updateDetails(
+  projectId: string,
+  id: string,
+  details: TaskDetails,
+  nowIso: string,
+): Promise<StoredTask | null> {
+  await db
+    .update(seoTasks)
+    .set({ ...details, updatedAt: nowIso })
+    .where(and(eq(seoTasks.projectId, projectId), eq(seoTasks.id, id)));
+  return getOne(projectId, id);
+}
+
+/** Clears a location's open tasks that came from its Business Profile, for when
+ *  that profile turns out not to be this business's, or is unlinked. */
+async function withdrawProfileTasks(projectId: string, trackerId: string) {
+  await db
+    .update(seoTasks)
+    .set({
+      status: "dismissed",
+      autoResolved: 1,
+      updatedAt: new Date().toISOString(),
+    })
+    .where(
+      and(
+        eq(seoTasks.projectId, projectId),
+        like(seoTasks.key, `local:${trackerId}:%`),
+        inArray(seoTasks.source, ["gbp", "reviews"]),
+        inArray(seoTasks.status, ["open", "doing"]),
+      ),
+    );
+}
+
+/** Answers a waiting request. False when it was already answered or withdrawn. */
+async function decide(
+  projectId: string,
+  id: string,
+  approval: "approved" | "declined",
+  nowIso: string,
+): Promise<boolean> {
+  const rows = await db
+    .update(seoTasks)
+    .set({ approval, updatedAt: nowIso })
+    .where(
+      and(
+        eq(seoTasks.projectId, projectId),
+        eq(seoTasks.id, id),
+        eq(seoTasks.approval, "requested"),
+      ),
+    )
+    .returning({ id: seoTasks.id });
+  return rows.length > 0;
 }
 
 async function insertManual(input: {
@@ -326,6 +402,9 @@ export const SeoTaskRepository = {
   applyPlan,
   getOne,
   updateStatus,
+  updateDetails,
+  withdrawProfileTasks,
+  decide,
   insertManual,
   removeManual,
   saveSnapshot,

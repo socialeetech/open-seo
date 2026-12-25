@@ -1,10 +1,13 @@
 import { BingService } from "@/server/features/bing/BingService";
 import { ChannelService } from "@/server/features/channels/services/ChannelService";
-import { GscService } from "@/server/features/gsc/services/GscService";
+import { getGoogleHealth } from "@/server/features/google/googleHealth";
 import { PageScoreService } from "@/server/features/page-score/services/PageScoreService";
+import { SeoPlanService } from "@/server/features/seo-lab/services/SeoPlanService";
 import { SeoTaskService } from "@/server/features/seo-lab/services/SeoTaskService";
 import { attempt } from "@/server/lib/attempt";
 import { nextSteps } from "@/shared/channels/channels";
+import { toRows } from "@/shared/seo-plan/aggregate";
+import { weeklyBrief } from "@/shared/seo-tasks/weekly";
 import {
   bingActions,
   lowCtrActions,
@@ -21,48 +24,12 @@ type SourceState = {
   note: string;
 };
 
-function searchRows(
-  rows: Array<{
-    keys?: string[];
-    clicks: number;
-    impressions: number;
-    ctr: number;
-    position?: number;
-  }>,
-): SearchRow[] {
-  return rows.flatMap((row) => {
-    const [query, page] = row.keys ?? [];
-    if (!query || !page || row.position === undefined) return [];
-    return [{ query, page, ...pick(row) }];
-  });
-}
-
-function pick(row: {
-  clicks: number;
-  impressions: number;
-  ctr: number;
-  position?: number;
-}) {
-  return {
-    clicks: row.clicks,
-    impressions: row.impressions,
-    ctr: row.ctr,
-    position: row.position ?? 0,
-  };
-}
-
 /** One ranked list of what to do now, drawn from every source the project has
  *  connected, plus a plain account of which sources could and could not be read. */
 async function get(input: { projectId: string; limit: number }) {
-  const [gsc, bing, channels, pages, tasks] = await Promise.all([
-    attempt(() =>
-      GscService.getPerformance({
-        projectId: input.projectId,
-        dimensions: ["query", "page"],
-        dateRange: "last_28_days",
-        rowLimit: 5000,
-      }),
-    ),
+  const [plan, google, bing, channels, pages, tasks] = await Promise.all([
+    attempt(() => SeoPlanService.getData(input.projectId)),
+    getGoogleHealth(input.projectId),
     attempt(() => BingService.getSummary(input.projectId, 28, 300)),
     attempt(() => ChannelService.get(input.projectId)),
     attempt(() => PageScoreService.list(input.projectId)),
@@ -73,20 +40,30 @@ async function get(input: { projectId: string; limit: number }) {
   const actions: BriefAction[] = [];
 
   let googleQueries: Set<string> | null = null;
-  if (gsc instanceof Error) {
-    sources.push({
-      name: "Google Search Console",
-      state: gsc.name === "GscNotConnectedError" ? "not_connected" : "failed",
-      note: gsc.message,
-    });
-  } else {
-    const rows = searchRows(gsc.rows);
+  const gsc = plan instanceof Error ? null : plan.gsc;
+  if (gsc?.status.state === "ok") {
+    const rows: SearchRow[] = toRows(gsc.current).map((row) => ({
+      ...row,
+      ctr: row.impressions > 0 ? row.clicks / row.impressions : 0,
+    }));
     googleQueries = new Set(rows.map((r) => r.query.toLowerCase()));
     actions.push(...lowCtrActions(rows), ...strikingActions(rows));
     sources.push({
       name: "Google Search Console",
       state: "read",
       note: `${rows.length} query and page rows, last 28 days.`,
+    });
+  } else {
+    const status = gsc?.status;
+    sources.push({
+      name: "Google Search Console",
+      state: status?.state === "not_connected" ? "not_connected" : "failed",
+      note:
+        status?.state === "error"
+          ? status.message
+          : status?.state === "not_connected"
+            ? "Connect it in the project's settings."
+            : "Couldn't read this source.",
     });
   }
 
@@ -116,6 +93,13 @@ async function get(input: { projectId: string; limit: number }) {
       name: "Product feeds",
       state: "failed",
       note: channels.message,
+    });
+  } else if (channels.profiles.length === 0) {
+    // A business that sells nothing online shouldn't be told to set up a feed.
+    sources.push({
+      name: "Product feeds",
+      state: "not_connected",
+      note: "No sales channel is set up. Skip this unless the site sells products.",
     });
   } else {
     for (const step of nextSteps(channels)) {
@@ -154,7 +138,27 @@ async function get(input: { projectId: string; limit: number }) {
   }
 
   const openTasks = tasks instanceof Error ? null : countOpen(tasks.tasks);
+  const week = weeklyBrief({
+    tasks: tasks instanceof Error ? [] : tasks.tasks,
+    search:
+      gsc?.status.state === "ok"
+        ? {
+            rows: toRows(gsc.current),
+            previous: toRows(gsc.previous),
+            range: {
+              start: gsc.ranges.current.startDate,
+              end: gsc.ranges.current.endDate,
+            },
+          }
+        : null,
+    reconnect: [
+      ...(google.searchConsole === "reconnect" ? ["Search Console"] : []),
+      ...(google.analytics === "reconnect" ? ["Google Analytics"] : []),
+    ],
+    now: new Date(),
+  });
   return {
+    week,
     sources,
     openTasks,
     actions: rankActions(actions, input.limit),

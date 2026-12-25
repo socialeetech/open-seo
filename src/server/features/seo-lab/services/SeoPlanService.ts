@@ -3,6 +3,8 @@ import { resolveDateRange } from "@/server/features/gsc/searchAnalytics";
 import { KeywordDemandRepository } from "@/server/features/seo-lab/repositories/KeywordDemandRepository";
 import { SeoPlanRepository } from "@/server/features/seo-lab/repositories/SeoPlanRepository";
 import { settle } from "@/server/features/seo-lab/services/PageInsightsService";
+import { toRows } from "@/shared/seo-plan/aggregate";
+import { measure } from "@/shared/seo-tasks/impact";
 import type { GscTuple, PlanSettings } from "@/shared/seo-plan/types";
 
 // The Action plan reads two windows of Search Console data (the last 28 days
@@ -55,22 +57,39 @@ function toTuples(
   return out;
 }
 
+const read = (projectId: string, w: { startDate: string; endDate: string }) =>
+  settle(() =>
+    GscService.getPerformance({
+      projectId,
+      dimensions: ["query", "page"],
+      startDate: w.startDate,
+      endDate: w.endDate,
+      rowLimit: ROW_LIMIT,
+      dataState: "final",
+    }),
+  );
+
+/** A page's numbers for the last 28 days, read the way the Action plan reads
+ *  them. Null when Search Console can't be read. */
+async function measurePage(
+  projectId: string,
+  url: string,
+  query: string | null,
+) {
+  const { current } = windows();
+  const now = await read(projectId, current);
+  if (!now.value) return null;
+  return measure(toRows(toTuples(now.value.rows)), url, query, {
+    start: current.startDate,
+    end: current.endDate,
+  });
+}
+
 async function getData(projectId: string) {
   const range = windows();
-  const read = (w: { startDate: string; endDate: string }) =>
-    settle(() =>
-      GscService.getPerformance({
-        projectId,
-        dimensions: ["query", "page"],
-        startDate: w.startDate,
-        endDate: w.endDate,
-        rowLimit: ROW_LIMIT,
-        dataState: "final",
-      }),
-    );
   const [now, before, demand, settings] = await Promise.all([
-    read(range.current),
-    read(range.previous),
+    read(projectId, range.current),
+    read(projectId, range.previous),
     KeywordDemandRepository.listWithVolume(projectId),
     SeoPlanRepository.getSettings(projectId),
   ]);
@@ -99,4 +118,4 @@ async function saveSettings(projectId: string, settings: PlanSettings) {
   return settings;
 }
 
-export const SeoPlanService = { getData, saveSettings };
+export const SeoPlanService = { getData, measurePage, saveSettings };

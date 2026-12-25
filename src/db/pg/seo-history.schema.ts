@@ -85,6 +85,7 @@ export const historySyncState = pgTable(
     newestDay: text("newest_day"),
     lastRunAt: text("last_run_at"),
     lastError: text("last_error"),
+    dropsCheckedDay: text("drops_checked_day"),
   },
   (table) => [primaryKey({ columns: [table.projectId, table.source] })],
 );

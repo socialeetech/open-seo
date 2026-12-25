@@ -1,6 +1,7 @@
 /* eslint-disable max-lines -- one metered entry per billable DataForSEO call, kept in one place so every charge passes the same seam */
 import type { CreditFeature } from "@/shared/billing-credit-features";
-import { creditsForProviderUsd } from "@/shared/billing";
+import { creditsForProviderUsd, providerUsdForCredits } from "@/shared/billing";
+import { requirePaidApproval } from "@/server/features/paid-approval/paidApproval";
 import {
   getOrCreateOrganizationCustomer,
   reserveUsageCredits,
@@ -398,6 +399,10 @@ async function meterDataforseoCalls<T>(
   const isHostedMode = await isHostedServerAuthMode();
 
   if (!isHostedMode) {
+    // Own installs pay DataForSEO directly, so an agent asks a person first.
+    await requirePaidApproval(
+      providerUsdForCredits(callCredits.reduce((sum, c) => sum + c, 0)),
+    );
     return Promise.allSettled(
       executes.map(async (execute) => (await execute()).data),
     );

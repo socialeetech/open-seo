@@ -91,6 +91,8 @@ export const historySyncState = sqliteTable(
     newestDay: text("newest_day"),
     lastRunAt: text("last_run_at"),
     lastError: text("last_error"),
+    // The newest day already searched for sudden drops.
+    dropsCheckedDay: text("drops_checked_day"),
   },
   (table) => [primaryKey({ columns: [table.projectId, table.source] })],
 );

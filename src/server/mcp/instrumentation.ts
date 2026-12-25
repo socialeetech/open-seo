@@ -14,6 +14,7 @@ import {
   type McpProps,
   type ToolContext,
 } from "@/server/mcp/context";
+import { withPaidApproval } from "@/server/features/paid-approval/paidApproval";
 import { incrementSelfHostMcpToolCallCount } from "@/server/lib/self-host-telemetry";
 import { toolErrorMessage } from "@/server/mcp/tool-error-message";
 import {
@@ -156,7 +157,9 @@ export function instrumentMcpToolHandler<TArgs>(
   return async (args, context) => {
     const startedAt = performance.now();
     try {
-      const result = await handler(args, context);
+      const result = await withPaidApproval(toolName, args, () =>
+        handler(args, context),
+      );
       // The SDK converts an output-schema mismatch into a client-visible
       // JSON-RPC error, so count it as a failed call, not a success.
       let outputValidationFailed = false;

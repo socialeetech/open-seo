@@ -5,6 +5,7 @@ import type {
   SetProjectWebsiteInput,
   UpdateProjectInput,
 } from "@/types/schemas/projects";
+import { ProjectBranchRepository } from "@/server/features/projects/repositories/ProjectBranchRepository";
 import { ProjectRepository } from "@/server/features/projects/repositories/ProjectRepository";
 import { normalizeBacklinksTarget } from "@/server/lib/dataforseoBacklinksTarget";
 import { isUniqueViolation } from "@/db/isUniqueViolation";
@@ -105,7 +106,53 @@ export async function listProjects(access: ProjectAccess) {
         access.userId,
       )
     : await ProjectRepository.listProjects(access.organizationId);
-  return rows.map(mapProject);
+  const links = await ProjectBranchRepository.listForOrganization(
+    access.organizationId,
+  );
+  const parentOf = new Map(links.map((l) => [l.projectId, l.parentProjectId]));
+  const visible = new Set(rows.map((row) => row.id));
+  return rows.map((row) => {
+    const parent = parentOf.get(row.id);
+    return {
+      ...mapProject(row),
+      // A parent this caller can't open stays unnamed.
+      parentProjectId: parent && visible.has(parent) ? parent : null,
+    };
+  });
+}
+
+/**
+ * Files a project under a bigger one, or takes it out with null. The caller
+ * must be able to open both, since a branch reads the parent's notes. One
+ * level only: a branch can't have branches.
+ */
+export async function setProjectParent(
+  access: ProjectAccess,
+  projectId: string,
+  parentProjectId: string | null,
+) {
+  if (!(await getAccessibleProject(access, projectId)))
+    throw new AppError("NOT_FOUND");
+  if (parentProjectId === null) {
+    await ProjectBranchRepository.clearParent(projectId);
+    return;
+  }
+  if (!(await getAccessibleProject(access, parentProjectId)))
+    throw new AppError("NOT_FOUND", "The parent project was not found.");
+  const links = await ProjectBranchRepository.listForOrganization(
+    access.organizationId,
+  );
+  if (
+    parentProjectId === projectId ||
+    links.some(
+      (l) => l.projectId === parentProjectId || l.parentProjectId === projectId,
+    )
+  )
+    throw new AppError(
+      "VALIDATION_ERROR",
+      "Branches go one level deep: pick a parent that isn't a branch itself, for a project that has no branches.",
+    );
+  await ProjectBranchRepository.setParent(projectId, parentProjectId);
 }
 
 // Source of truth for "which projects can this caller open", guaranteeing the

@@ -6,12 +6,22 @@ import type { Impact } from "@/shared/seo-tasks/impact";
 import type { StoredTask, TaskStatus } from "@/shared/seo-tasks/types";
 import { EFFORT_LABEL, effortOf } from "@/shared/seo-tasks/startHere";
 import { Score } from "./PlanTables";
+import { Proposal } from "./Proposal";
+import type { TaskTeamwork } from "./useTaskTeamwork";
+
+const APPROVAL_LABEL = {
+  requested: "Needs approval",
+  approved: "Approved",
+  declined: "Declined",
+} as const;
 
 const SOURCE_LABEL = {
   gsc: "Search Console",
   site: "Site read",
   audit: "Site audit",
   ga4: "Analytics",
+  watch: "Drop watch",
+  agent: "Asked by an agent",
   manual: "Added by the team",
   local: "Map scans",
   gbp: "Business Profile",
@@ -28,8 +38,8 @@ function ImpactLine({ impact }: { impact: Impact }) {
     return (
       <p className="o-hint">
         Impact shows in {impact.daysLeft}{" "}
-        {impact.daysLeft === 1 ? "day" : "days"}. Search takes a couple of weeks
-        to react, so judging sooner is noise.
+        {impact.daysLeft === 1 ? "day" : "days"}, once there are 28 full days to
+        compare.
       </p>
     );
   }
@@ -80,12 +90,17 @@ type Props = {
   /** For tasks about the map, judged on the visibility score. */
   localImpact?: LocalImpact | null;
   busy: boolean;
+  teamwork: TaskTeamwork;
   onStatus: (status: TaskStatus) => void;
   /** Only for tasks the team added. */
   onDelete?: () => void;
 };
 
-function Actions({ task, busy, onStatus }: Omit<Props, "impact">) {
+function Actions({
+  task,
+  busy,
+  onStatus,
+}: Pick<Props, "task" | "busy" | "onStatus">) {
   const btn = (label: string, status: TaskStatus, primary = false) => (
     <button
       type="button"
@@ -115,6 +130,61 @@ function Actions({ task, busy, onStatus }: Omit<Props, "impact">) {
     );
   }
   return <>{btn("Reopen", "open")}</>;
+}
+
+/** Who is on it and by when. */
+function OwnerForm({
+  task,
+  teamwork,
+}: {
+  task: StoredTask;
+  teamwork: TaskTeamwork;
+}) {
+  const [assignee, setAssignee] = useState(task.assignee ?? "");
+  const [dueDate, setDueDate] = useState(task.dueDate ?? "");
+  const { save } = teamwork;
+  const changed =
+    assignee.trim() !== (task.assignee ?? "") ||
+    dueDate !== (task.dueDate ?? "");
+  return (
+    <form
+      className="grid items-center gap-2 sm:grid-cols-[14rem_10rem_auto_1fr] sm:justify-items-start"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save.mutate({
+          id: task.id,
+          assignee: assignee.trim() || null,
+          dueDate: dueDate || null,
+        });
+      }}
+    >
+      <input
+        className="o-input o-sm"
+        aria-label="Owner"
+        placeholder="Who's on it?"
+        maxLength={80}
+        value={assignee}
+        onChange={(e) => setAssignee(e.target.value)}
+      />
+      <input
+        type="date"
+        className="o-input o-sm"
+        aria-label="Due date"
+        value={dueDate}
+        onChange={(e) => setDueDate(e.target.value)}
+      />
+      <button
+        type="submit"
+        className="o-btn o-sm o-btn-secondary"
+        disabled={!changed || save.isPending}
+      >
+        Save
+      </button>
+      {save.isError ? (
+        <span className="o-status-error">Couldn't save that. Try again.</span>
+      ) : null}
+    </form>
+  );
 }
 
 /** One thing to fix, with how to fix it and how we'll know it worked. */
@@ -147,12 +217,19 @@ export function TaskCard(props: Props) {
             ) : null}
             {task.status === "done" ? (
               <span className="o-chip">
-                {task.autoResolved ? "Fixed (found gone on re-check)" : "Done"}
+                {task.autoResolved ? "Gone on re-check" : "Done"}
               </span>
             ) : null}
             {task.status === "dismissed" ? (
-              <span className="o-chip">Dismissed</span>
+              <span className="o-chip">
+                {task.autoResolved ? "Dropped on re-check" : "Dismissed"}
+              </span>
             ) : null}
+            {task.approval ? (
+              <span className="o-chip">{APPROVAL_LABEL[task.approval]}</span>
+            ) : null}
+            {task.assignee ? <span>{task.assignee}</span> : null}
+            {task.dueDate ? <span>due {task.dueDate}</span> : null}
             {task.url ? (
               <a
                 className="underline"
@@ -192,6 +269,10 @@ export function TaskCard(props: Props) {
                   {task.expect}
                 </p>
               ) : null}
+              <Proposal task={task} teamwork={props.teamwork} />
+              {finished ? null : (
+                <OwnerForm task={task} teamwork={props.teamwork} />
+              )}
             </div>
           ) : null}
           {impact ? (

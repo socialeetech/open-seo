@@ -100,7 +100,7 @@ function WebsiteForm({
     onSuccess: (saved) => {
       // Move on without refetching: the save returned the project as stored.
       queryClient.setQueryData(projectsQueryOptions().queryKey, (projects) =>
-        projects?.map((p) => (p.id === saved.id ? saved : p)),
+        projects?.map((p) => (p.id === saved.id ? { ...p, ...saved } : p)),
       );
       captureClientEvent("onboarding:website_saved");
       onNext();

@@ -2,7 +2,9 @@ import { pageKey } from "@/shared/page-key";
 import type { Row } from "@/shared/seo-plan/types";
 import type { TaskBaseline } from "./types";
 
-export const IMPACT_WAIT_DAYS = 14;
+// A full 28 days after the change to hold against the 28 before it. Search
+// Console runs about three days behind, so any sooner mixes the two.
+const IMPACT_WAIT_DAYS = 31;
 
 type Window = { start: string; end: string };
 
@@ -64,7 +66,7 @@ const NOTE = {
   flat: "No clear movement yet. Small pages need a few more weeks to show a real change.",
 } as const;
 
-/** What changed on a page since its task was marked done. Waits 14 days. */
+/** What changed on a page since its task was marked done. */
 export function impactOf(
   baseline: TaskBaseline | null,
   now: TaskBaseline | null,

@@ -259,14 +259,14 @@ describe("impact", () => {
     expect(one.clicks).toBe(5);
   });
 
-  it("waits two weeks before judging", () => {
+  it("waits for 28 full days of data before judging", () => {
     const out = impactOf(
       before,
       before,
       "2026-12-10T00:00:00Z",
       new Date("2026-12-13T00:00:00Z"),
     );
-    expect(out).toEqual({ ready: false, daysLeft: 11 });
+    expect(out).toEqual({ ready: false, daysLeft: 28 });
   });
 
   it("calls a clear gain up and a clear loss down", () => {

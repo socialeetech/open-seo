@@ -5,6 +5,8 @@ import { hasGoogleOAuthConfig } from "@/server/features/google/oauth-config";
 import { GbpExtraLocationRepository } from "@/server/features/local-seo/repositories/GbpExtraLocationRepository";
 import { GbpRepository } from "@/server/features/local-seo/repositories/GbpRepository";
 import { LocalSeoRepository } from "@/server/features/local-seo/repositories/LocalSeoRepository";
+import { SeoTaskRepository } from "@/server/features/seo-lab/repositories/SeoTaskRepository";
+import { isOtherBusiness } from "@/shared/gbp/match";
 import {
   GBP_OAUTH_PROVIDER_ID,
   GBP_POST_MAX_CHARS,
@@ -36,7 +38,6 @@ async function requireTracker(projectId: string, trackerId: string) {
 }
 
 async function requireLink(projectId: string, trackerId: string) {
-  await requireTracker(projectId, trackerId);
   const link = await GbpRepository.getLink(projectId, trackerId);
   if (!link)
     throw new AppError(
@@ -44,6 +45,20 @@ async function requireLink(projectId: string, trackerId: string) {
       "Link a Google Business Profile to this business first.",
     );
   return link;
+}
+
+/** Another business's reviews and categories make wrong tasks, so they go too. */
+async function requireSameBusiness(
+  projectId: string,
+  tracker: Awaited<ReturnType<typeof requireTracker>>,
+  location: GbpLocation,
+) {
+  if (!isOtherBusiness(tracker, location)) return;
+  await SeoTaskRepository.withdrawProfileTasks(projectId, tracker.id);
+  throw new AppError(
+    "VALIDATION_ERROR",
+    `The linked Business Profile is "${location.title}", but this tracker follows "${tracker.title}". Unlink it and pick the matching profile.`,
+  );
 }
 
 function tokenFor(link: {
@@ -159,7 +174,7 @@ async function linkLocation(input: {
   accountName: string;
   locationName: string;
 }) {
-  await requireTracker(input.projectId, input.trackerId);
+  const tracker = await requireTracker(input.projectId, input.trackerId);
   const grant = await GbpRepository.getGrant(input.userId);
   if (!grant)
     throw new AppError(
@@ -173,6 +188,11 @@ async function linkLocation(input: {
   });
   // Reading it proves this Google user really manages the location.
   const location = await GbpClient.getLocation(token, input.locationName);
+  if (isOtherBusiness(tracker, location))
+    throw new AppError(
+      "VALIDATION_ERROR",
+      `"${location.title}" is a different business from "${tracker.title}", which this tracker follows. Pick the matching profile.`,
+    );
   await GbpRepository.saveLink({
     id: crypto.randomUUID(),
     projectId: input.projectId,
@@ -251,6 +271,7 @@ async function setExtraLocations(input: {
 async function unlink(projectId: string, trackerId: string) {
   await requireTracker(projectId, trackerId);
   await GbpRepository.deleteLink(projectId, trackerId);
+  await SeoTaskRepository.withdrawProfileTasks(projectId, trackerId);
 }
 
 /** The search terms to look categories up by: the keywords without the place. */
@@ -281,6 +302,7 @@ async function getOverview(projectId: string, trackerId: string) {
     .map((k) => k.keyword);
 
   const location = await GbpClient.getLocation(token, link.locationName);
+  await requireSameBusiness(projectId, tracker, location);
   const end = new Date(Date.now() - INSIGHT_LAG_DAYS * DAY_MS);
   const start = new Date(end.getTime() - (INSIGHT_DAYS - 1) * DAY_MS);
   const lastMonth = new Date(end.getFullYear(), end.getMonth() - 1, 1);
@@ -358,8 +380,14 @@ async function getOverview(projectId: string, trackerId: string) {
 
 /** The newest reviews and who has answered them. Read-only: replies go out from Google. */
 async function getReviews(projectId: string, trackerId: string) {
+  const tracker = await requireTracker(projectId, trackerId);
   const link = await requireLink(projectId, trackerId);
   const token = await tokenFor(link);
+  await requireSameBusiness(
+    projectId,
+    tracker,
+    await GbpClient.getLocation(token, link.locationName),
+  );
   return GbpClient.listReviews(token, link.accountName, link.locationName);
 }
 
@@ -370,6 +398,7 @@ async function createPost(input: {
   cta: GbpCtaType | null;
   url: string | null;
 }) {
+  const tracker = await requireTracker(input.projectId, input.trackerId);
   const link = await requireLink(input.projectId, input.trackerId);
   if (
     input.summary.trim().length === 0 ||
@@ -382,6 +411,11 @@ async function createPost(input: {
   if (input.cta && input.cta !== "CALL" && !input.url)
     throw new AppError("VALIDATION_ERROR", "That button needs a link.");
   const token = await tokenFor(link);
+  await requireSameBusiness(
+    input.projectId,
+    tracker,
+    await GbpClient.getLocation(token, link.locationName),
+  );
   return GbpClient.createPost(token, link.accountName, link.locationName, {
     summary: input.summary.trim(),
     cta: input.cta,

@@ -37,6 +37,8 @@ export type Signals = {
   experiments: { ready: ExperimentSignal[]; running: number } | null;
   targets: { behind: string[]; reached: string[] } | null;
   missing: string[];
+  /** Connected once, but Google no longer accepts the sign-in. */
+  reconnect: string[];
 };
 
 const ORDER: Record<AttentionLevel, number> = {
@@ -80,7 +82,19 @@ function movement(rows: MonthlyRow[]): AttentionItem[] {
 }
 
 export function buildAttention(signals: Signals): AttentionItem[] {
-  const items: AttentionItem[] = [...movement(signals.rows)];
+  const items: AttentionItem[] = [];
+  // First, since every other number is stale until it's fixed.
+  if (signals.reconnect.length > 0) {
+    items.push({
+      id: "reconnect",
+      level: "bad",
+      area: "setup",
+      title: `Reconnect ${signals.reconnect.join(" and ")}`,
+      detail:
+        "Google no longer accepts the saved sign-in, so no new numbers are coming in.",
+    });
+  }
+  items.push(...movement(signals.rows));
   const { queryTrends, tasks, experiments, targets } = signals;
 
   if (queryTrends) {

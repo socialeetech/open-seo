@@ -6,6 +6,7 @@ import {
   getDashboardMonthlySearch,
   getDashboardTrends,
   getDashboardWork,
+  getProjectGoogleHealth,
 } from "@/serverFunctions/dashboardInsights";
 
 export type MonthsBack = 4 | 6 | 12;
@@ -64,4 +65,11 @@ export const workQuery = (projectId: string) =>
     queryFn: () => getDashboardWork({ data: { projectId } }),
     staleTime: 2 * 60_000,
     retry: false,
+  });
+
+export const googleHealthQuery = (projectId: string) =>
+  queryOptions({
+    queryKey: ["dashGoogleHealth", projectId],
+    queryFn: () => getProjectGoogleHealth({ data: { projectId } }),
+    staleTime: 5 * 60_000,
   });

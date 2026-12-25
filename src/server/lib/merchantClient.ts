@@ -91,7 +91,6 @@ export type MerchantProductCounts = {
   approved: number;
   pending: number;
   disapproved: number;
-  withIssues: number;
   /** True when the catalogue was larger than one run reads. */
   capped: boolean;
 };
@@ -178,7 +177,6 @@ export function createMerchantClient(opts: {
         approved: 0,
         pending: 0,
         disapproved: 0,
-        withIssues: 0,
         capped: false,
       };
       let pageToken: string | undefined;
@@ -199,9 +197,6 @@ export function createMerchantClient(opts: {
             counts.disapproved += 1;
           } else {
             counts.pending += 1;
-          }
-          if ((product.productStatus?.itemLevelIssues?.length ?? 0) > 0) {
-            counts.withIssues += 1;
           }
         }
         pageToken = body.nextPageToken || undefined;

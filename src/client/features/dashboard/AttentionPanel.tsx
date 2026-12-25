@@ -16,7 +16,7 @@ import {
 import { scoreOf, type MonthlyRow } from "@/shared/dashboard/monthly";
 import { formatCount } from "@/client/features/search-performance/SearchPerformanceColumns";
 import { DashPanel } from "./parts";
-import { trendsQuery, workQuery } from "./insightsQueries";
+import { googleHealthQuery, trendsQuery, workQuery } from "./insightsQueries";
 import { useMonthly } from "./useMonthly";
 import { ChangeChip, Spark, figure } from "./insightsParts";
 
@@ -115,6 +115,7 @@ export function AttentionPanel({
   const monthly = useMonthly(projectId);
   const trends = useQuery(trendsQuery(projectId));
   const work = useQuery(workQuery(projectId));
+  const google = useQuery(googleHealthQuery(projectId));
   const rows = monthly.rows;
   const headline = headlineRows(rows);
   const queryTrends =
@@ -135,6 +136,10 @@ export function AttentionPanel({
         }
       : null,
     missing,
+    reconnect: [
+      ...(google.data?.searchConsole === "reconnect" ? ["Search Console"] : []),
+      ...(google.data?.analytics === "reconnect" ? ["Google Analytics"] : []),
+    ],
   });
   const settled = !monthly.loading && !trends.isPending;
 

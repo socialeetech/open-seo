@@ -41,6 +41,8 @@ jobs:
       # Optional: PageSpeed Insights key (free) and Bing Webmaster API key.
       PAGESPEED_API_KEY: ${{ secrets.PAGESPEED_API_KEY }}
       BING_WEBMASTER_API_KEY: ${{ secrets.BING_WEBMASTER_API_KEY }}
+      # Optional: reads web pages for page scraping and website research.
+      CONTEXT_API_KEY: ${{ secrets.CONTEXT_API_KEY }}
       # Optional: Microsoft Advertising developer token, for Bing Merchant Center.
       BING_ADS_DEVELOPER_TOKEN: ${{ secrets.BING_ADS_DEVELOPER_TOKEN }}
     steps:
@@ -75,6 +77,9 @@ jobs:
             fi
             if [ -n "$BING_WEBMASTER_API_KEY" ]; then
               echo "BING_WEBMASTER_API_KEY=$BING_WEBMASTER_API_KEY"
+            fi
+            if [ -n "$CONTEXT_API_KEY" ]; then
+              echo "CONTEXT_API_KEY=$CONTEXT_API_KEY"
             fi
             if [ -n "$BING_ADS_DEVELOPER_TOKEN" ]; then
               echo "BING_ADS_DEVELOPER_TOKEN=$BING_ADS_DEVELOPER_TOKEN"

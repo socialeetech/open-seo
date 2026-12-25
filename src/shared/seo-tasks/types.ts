@@ -7,6 +7,9 @@ export const TASK_CATEGORIES = [
 ] as const;
 export type TaskCategory = (typeof TASK_CATEGORIES)[number];
 export type TaskStatus = "open" | "doing" | "done" | "dismissed";
+/** Where a person's answer to a proposed change stands. */
+export const TASK_APPROVALS = ["requested", "approved", "declined"] as const;
+export type TaskApproval = (typeof TASK_APPROVALS)[number];
 /** Where the evidence came from. Only a source that was read in full can
  *  declare one of its tasks fixed. */
 export const TASK_SOURCES = [
@@ -20,6 +23,8 @@ export const TASK_SOURCES = [
   "setup",
   "organic",
   "ga4",
+  "watch",
+  "agent",
   "manual",
 ] as const;
 export type TaskSource = (typeof TASK_SOURCES)[number];
@@ -138,6 +143,14 @@ export type StoredTask = {
   status: TaskStatus;
   autoResolved: boolean;
   baseline: TaskBaseline | null;
+  assignee: string | null;
+  /** YYYY-MM-DD. */
+  dueDate: string | null;
+  /** The change someone wants to make, for a person to approve. */
+  proposal: string | null;
+  approval: TaskApproval | null;
+  /** The unpublished page to review before it goes live. */
+  draftUrl: string | null;
   createdAt: string;
   doneAt: string | null;
 };

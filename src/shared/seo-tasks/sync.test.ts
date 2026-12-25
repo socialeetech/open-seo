@@ -28,6 +28,7 @@ const saved = (
   status: "open",
   doneAt: null,
   source: "site",
+  autoResolved: false,
   ...over,
 });
 const NOW = new Date("2026-12-13T00:00:00Z");
@@ -108,7 +109,28 @@ describe("planSync", () => {
     ]);
   });
 
-  it("leaves dismissed tasks alone", () => {
+  it("drops a withdrawn idea without calling it done, and brings it back if it returns", () => {
+    const dropped = planSync({
+      existing: [saved("idea", { source: "gsc" })],
+      drafts: [],
+      detectedKeys: new Set(),
+      completeSources: new Set(["site"]),
+      withdrawnKeys: new Set(["idea"]),
+      now: NOW,
+    });
+    expect(dropped.withdraw).toEqual(["id-idea"]);
+    expect(dropped.resolve).toEqual([]);
+
+    const back = plan({
+      existing: [saved("idea", { status: "dismissed", autoResolved: true })],
+      drafts: [draft("idea")],
+    });
+    expect(back.refresh).toEqual([
+      expect.objectContaining({ id: "id-idea", reopen: true }),
+    ]);
+  });
+
+  it("leaves tasks a person dismissed alone", () => {
     const out = plan({
       existing: [saved("a", { status: "dismissed" })],
       drafts: [draft("a")],
@@ -126,6 +148,11 @@ describe("totalsOf", () => {
     status: "open",
     autoResolved: false,
     baseline: null,
+    assignee: null,
+    dueDate: null,
+    proposal: null,
+    approval: null,
+    draftUrl: null,
     createdAt: "",
     doneAt: null,
     ...over,
@@ -141,7 +168,7 @@ describe("totalsOf", () => {
     expect(totals).toMatchObject({
       open: 1,
       doing: 1,
-      done: 2,
+      done: 1,
       autoVerified: 1,
       potentialClicks: 42,
     });

@@ -23,7 +23,7 @@ describe("merchantClient", () => {
     mocks.fetch.mockReset();
   });
 
-  it("sorts products into approved, pending and disapproved and counts issues", async () => {
+  it("sorts products into approved, pending and disapproved", async () => {
     mocks.fetch.mockResolvedValueOnce(
       Response.json({
         products: [
@@ -48,7 +48,6 @@ describe("merchantClient", () => {
       approved: 1,
       pending: 2,
       disapproved: 1,
-      withIssues: 1,
       capped: false,
     });
   });
