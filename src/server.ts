@@ -410,18 +410,6 @@ export default {
         console.error("[cron] History sync failed:", err);
       }
     }
-    // New days of history are searched for sudden drops, one project per tick.
-    // Reads Google's free data and the site; a paid look runs only once a
-    // person has approved it.
-    if (!isHostedAuthMode(getAuthMode(env.AUTH_MODE))) {
-      try {
-        const { DropWatchService } =
-          await import("@/server/features/seo-lab/services/DropWatchService");
-        await DropWatchService.runDue();
-      } catch (err) {
-        console.error("[cron] Drop watch failed:", err);
-      }
-    }
     // A few Business Profile scores per tick, on own installs (reads Google
     // only, no credits). Failures are logged and never fail the tick.
     if (!isHostedAuthMode(getAuthMode(env.AUTH_MODE))) {
@@ -471,6 +459,19 @@ export default {
         await PageScoreScheduleService.runDue();
       } catch (err) {
         console.error("[cron] Page scoring failed:", err);
+      }
+    }
+    // New days of history are searched for sudden drops, one project per tick.
+    // Reads Google's free data and the site; a paid look runs only once a
+    // person has approved it. Last, so a run that hits the plan's limits here
+    // has already done everything else.
+    if (!isHostedAuthMode(getAuthMode(env.AUTH_MODE))) {
+      try {
+        const { DropWatchService } =
+          await import("@/server/features/seo-lab/services/DropWatchService");
+        await DropWatchService.runDue();
+      } catch (err) {
+        console.error("[cron] Drop watch failed:", err);
       }
     }
     for (const result of checks)
