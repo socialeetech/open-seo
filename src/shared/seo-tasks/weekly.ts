@@ -137,6 +137,13 @@ export function weeklyBrief(input: {
         detail:
           "Google no longer accepts the saved sign-in, so its numbers have stopped.",
       })),
+      ...live
+        .filter((t) => t.type === "search_drop")
+        .map((t) => ({
+          key: `drop:${t.id}`,
+          title: t.title,
+          detail: t.detail,
+        })),
       ...late.map((t) => ({
         key: `late:${t.id}`,
         title: `Overdue: ${t.title}`,

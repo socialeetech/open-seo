@@ -47,6 +47,7 @@ const QUICK = new Set([
   "case_link",
   "conversion_tracking",
   "gbp_landing",
+  "search_drop",
 ]);
 
 /** A rough size for the job, by what kind of change it is. */
@@ -79,7 +80,12 @@ export function startHere(
     (t.priority * (t.url && key.has(pageKey(t.url)) ? KEY_PAGE_LIFT : 1)) /
     EFFORT_DIVISOR[effortOf(t.type)];
   const ranked = sort(
-    tasks.filter((t) => t.status === "open" || t.status === "doing"),
+    tasks.filter(
+      (t) =>
+        (t.status === "open" || t.status === "doing") &&
+        // A question to answer, not a job to do.
+        t.type !== "paid_lookup",
+    ),
     (a, b) =>
       Number(committed(b)) - Number(committed(a)) || payoff(b) - payoff(a),
   );

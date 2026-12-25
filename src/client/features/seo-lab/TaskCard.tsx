@@ -20,6 +20,8 @@ const SOURCE_LABEL = {
   site: "Site read",
   audit: "Site audit",
   ga4: "Analytics",
+  watch: "Drop watch",
+  agent: "Asked by an agent",
   manual: "Added by the team",
   local: "Map scans",
   gbp: "Business Profile",

@@ -1,0 +1,1 @@
+ALTER TABLE "history_sync_state" ADD COLUMN "drops_checked_day" text;

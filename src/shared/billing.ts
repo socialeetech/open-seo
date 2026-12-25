@@ -175,3 +175,9 @@ export function creditsForProviderUsd(rawUsd: number): number {
     applyBillingMarkupUsd(rawUsd) * AUTUMN_SEO_DATA_CREDITS_PER_USD,
   );
 }
+
+/** The most provider USD that many credits stand for: what an own install,
+ *  which pays DataForSEO directly, would be charged. */
+export function providerUsdForCredits(credits: number): number {
+  return autumnSeoDataCreditsToUsd(credits) / SEO_DATA_COST_MARKUP;
+}

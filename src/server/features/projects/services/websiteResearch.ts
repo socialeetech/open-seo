@@ -21,6 +21,7 @@ import {
   requireOpenRouterAccess,
 } from "@/server/lib/openrouter";
 import { getOptionalEnvValue } from "@/server/lib/runtime-env";
+import { requirePaidApproval } from "@/server/features/paid-approval/paidApproval";
 import { readSite } from "@/server/lib/scrape";
 import {
   CONTEXT_USD_PER_CREDIT,
@@ -265,6 +266,8 @@ export async function researchWebsite(
                   searched = true;
                   const results = await Promise.allSettled(
                     queries.map(async (keyword) => {
+                      // One live search, rounded up.
+                      await requirePaidApproval(0.01);
                       // Searches belong to the already-admitted research task; collect
                       // actual cost instead of reserving credits and interrupting it.
                       let response;

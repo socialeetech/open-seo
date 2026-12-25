@@ -23,6 +23,8 @@ export const TASK_SOURCES = [
   "setup",
   "organic",
   "ga4",
+  "watch",
+  "agent",
   "manual",
 ] as const;
 export type TaskSource = (typeof TASK_SOURCES)[number];

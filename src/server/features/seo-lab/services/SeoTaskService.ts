@@ -240,6 +240,12 @@ async function updateFromAgent(input: {
   details: Omit<TaskDetails, "approval">;
 }) {
   const { projectId, id, status, details } = input;
+  // Its wording is what a person says yes to, so an agent can't touch it.
+  if ((await requireTask(projectId, id)).type === "paid_lookup")
+    throw new AppError(
+      "VALIDATION_ERROR",
+      "This is a request to spend money. Only a person can answer or change it.",
+    );
   let task =
     Object.keys(details).length > 0
       ? await setDetails(projectId, id, details)
