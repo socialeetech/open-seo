@@ -1,4 +1,3 @@
-import { sort } from "remeda";
 import { GscService } from "@/server/features/gsc/services/GscService";
 import { HistoryRepository } from "@/server/features/seo-lab/repositories/HistoryRepository";
 import { DropWatchRepository } from "@/server/features/seo-lab/repositories/DropWatchRepository";
@@ -7,13 +6,15 @@ import { SeoTaskRepository } from "@/server/features/seo-lab/repositories/SeoTas
 import { normalizePageUrl } from "@/server/features/seo-lab/services/experimentReadout";
 import {
   busiest,
-  lostQueries,
+  queryLosses,
   readDays,
   readSearchConsole,
 } from "@/server/features/seo-lab/services/dropSearchConsole";
 import { lastSettledDay } from "@/server/features/seo-lab/services/HistoryService";
 import { readLivePage } from "@/server/features/seo-lab/services/livePage";
 import { runApprovedLooks } from "@/server/features/seo-lab/services/paidLook";
+import { findSpam } from "@/server/features/seo-lab/services/spamWatch";
+import { describeError } from "@/server/lib/errors";
 import {
   BASELINE_DAYS,
   detectDrop,
@@ -27,6 +28,7 @@ import {
   type DropEvidence,
   type DropSubject,
 } from "@/shared/drop-watch/diagnose";
+import { losers, lostPages, type LostPage } from "@/shared/drop-watch/losers";
 import { addDays } from "@/shared/experiments/windows";
 import { mergeGsc } from "@/shared/experiments/historyPlan";
 import type { TaskDraft } from "@/shared/seo-tasks/types";
@@ -41,8 +43,8 @@ import type { TaskDraft } from "@/shared/seo-tasks/types";
  * dozen outside requests, and Workers Free allows 50 per run.
  */
 const MAX_LOOKS = 3;
-/** How many of the biggest losers get their days compared. */
-const CANDIDATES = 15;
+/** From here on, one page explains the whole site's fall. */
+const MOSTLY_SHARE = 0.5;
 /** One drop is one task, even while it keeps falling. */
 const SAME_DROP_DAYS = 28;
 const CHANGES_LOOKBACK_DAYS = 14;
@@ -83,8 +85,7 @@ async function investigate(input: {
   subject: DropSubject;
   drop: Drop;
   changes: ChangeRow[];
-  otherPage: string | null;
-  lost: DropEvidence["lostQueries"];
+  known?: Partial<DropEvidence>;
 }) {
   const { projectId, subject, drop } = input;
   const page = normalizePageUrl(subject.url);
@@ -99,51 +100,25 @@ async function investigate(input: {
     {
       page: live,
       index,
-      otherPage: input.otherPage,
-      lostQueries: input.lost,
+      otherPage: null,
+      lostQueries: [],
+      stoppedQueries: [],
+      lostPages: [],
+      mostlyOnePage: false,
+      ...input.known,
       changes: input.changes
         .filter(
           (c) =>
             c.changeDate >= addDays(drop.firstDay, -CHANGES_LOOKBACK_DAYS) &&
             c.changeDate <= drop.lastDay &&
             (c.url === null ||
-              subject.kind === "site" ||
+              (subject.kind === "site" && !input.known?.mostlyOnePage) ||
               normalizePageUrl(c.url) === page),
         )
         .slice(0, MAX_CHANGES)
         .map((c) => ({ day: c.changeDate, summary: c.summary })),
     },
   );
-}
-
-/** The biggest losers by total, whose days are then compared properly. */
-function losers<T extends { clicks: number; impressions: number }>(
-  recent: Array<T & { name: string; positionWeight: number }>,
-  usual: Array<T & { name: string; positionWeight: number }>,
-): string[] {
-  const now = new Map(recent.map((r) => [r.name, r]));
-  const scale = DROP_DAYS / BASELINE_DAYS;
-  const scored = usual.map((u) => {
-    const r = now.get(u.name);
-    const lostClicks = Number(u.clicks) * scale - Number(r?.clicks ?? 0);
-    const fell =
-      r && Number(r.impressions) > 0 && Number(u.impressions) > 0
-        ? Number(r.positionWeight) / Number(r.impressions) -
-          Number(u.positionWeight) / Number(u.impressions)
-        : 0;
-    const views = Number(u.impressions) * scale;
-    // A fall in position is worth roughly what those views could have clicked.
-    return {
-      name: u.name,
-      loss: Math.max(lostClicks, fell >= 3 ? views * 0.02 : 0),
-    };
-  });
-  return sort(
-    scored.filter((s) => s.loss > 0),
-    (a, b) => b.loss - a.loss,
-  )
-    .slice(0, CANDIDATES)
-    .map((s) => s.name);
 }
 
 async function subjectDays(
@@ -200,8 +175,7 @@ async function checkSubject(input: {
       subject: { kind, name, url, query: name },
       drop,
       changes,
-      otherPage: moved ? now : null,
-      lost: [],
+      known: { otherPage: moved ? now : null },
     });
   }
   const byQuery = await readSearchConsole(
@@ -221,15 +195,160 @@ async function checkSubject(input: {
     },
     drop,
     changes,
-    otherPage: null,
-    lost: lostQueries(byQuery, firstDay),
+    known: queryLosses(byQuery, firstDay),
   });
+}
+
+/** The whole site: one job, about the page that lost the most of it. */
+async function checkSite(input: {
+  projectId: string;
+  drop: Drop;
+  range: { start: string; end: string };
+  changes: ChangeRow[];
+  pages: LostPage[];
+}) {
+  const { projectId, drop, range, changes, pages } = input;
+  const [worst] = pages;
+  // Google's own address for it: the project's domain may lack the "www" the
+  // site answers on.
+  const worstUrl = worst
+    ? busiest(await readDays(projectId, "page", worst.page, range))
+    : null;
+  const mostlyOnePage =
+    worst !== undefined &&
+    worstUrl !== null &&
+    drop.kind === "clicks" &&
+    worst.expected - worst.clicks >=
+      (drop.expectedClicks - drop.clicks) * MOSTLY_SHARE;
+  const domain = await DropWatchRepository.projectDomain(projectId);
+  const home = worstUrl
+    ? new URL("/", worstUrl).href
+    : domain && `https://${domain}/`;
+  const url = mostlyOnePage ? worstUrl : home;
+  if (!url) return null;
+  const byQuery = mostlyOnePage
+    ? await readSearchConsole(
+        projectId,
+        "query",
+        { dimension: "page", operator: "equals", expression: url },
+        range,
+      )
+    : [];
+  const losses = queryLosses(byQuery, drop.firstDay);
+  return investigate({
+    projectId,
+    subject: {
+      kind: "site",
+      name: "",
+      url,
+      query:
+        losses.stoppedQueries[0] ??
+        busiest(byQuery.filter((r) => r.day < drop.firstDay)),
+    },
+    drop,
+    changes,
+    known: { ...losses, lostPages: pages, mostlyOnePage },
+  });
+}
+
+type Found = { draft: TaskDraft; paidCheck: string | null };
+
+async function findDrops(input: {
+  projectId: string;
+  firstDay: string;
+  range: { start: string; end: string };
+  changes: ChangeRow[];
+  alreadyFiled: (kind: Kind, name: string) => boolean;
+  /** Pages with an open job. Grows as more are found. */
+  downPages: Set<string>;
+}): Promise<Found[]> {
+  const { projectId, firstDay, range, changes, alreadyFiled, downPages } =
+    input;
+  const usualEnd = addDays(firstDay, -1);
+  const siteDays = await subjectDays(
+    projectId,
+    "site",
+    "",
+    range.start,
+    range.end,
+  );
+  // Some of the three days missing altogether is Google running late, not a
+  // fall. All three missing is a site that has gone.
+  const reported = siteDays.filter((d) => d.day >= firstDay).length;
+  if (reported > 0 && reported < DROP_DAYS) return [];
+  const site = detectDrop(siteDays, firstDay);
+  // One cause behind everything: a list of single pages would bury it.
+  if (site && alreadyFiled("site", "")) return [];
+
+  const [pagesNow, pagesUsual] = await Promise.all([
+    pageTotals(projectId, firstDay, range.end),
+    pageTotals(projectId, range.start, usualEnd),
+  ]);
+  if (site) {
+    const task = await checkSite({
+      projectId,
+      drop: site,
+      range,
+      changes,
+      pages: lostPages(pagesNow, pagesUsual),
+    });
+    return task ? [task] : [];
+  }
+
+  const [queriesNow, queriesUsual] = await Promise.all([
+    DropWatchRepository.queryTotals(projectId, firstDay, range.end),
+    DropWatchRepository.queryTotals(projectId, range.start, usualEnd),
+  ]);
+  // Pages come first, so a search that fell with its page isn't a second job.
+  const candidates = [
+    ...losers(pagesNow, pagesUsual).map((name) => ({
+      kind: "page" as const,
+      name,
+    })),
+    ...losers(
+      queriesNow.map((r) => ({ ...r, name: r.query })),
+      queriesUsual.map((r) => ({ ...r, name: r.query })),
+    ).map((name) => ({ kind: "query" as const, name })),
+  ];
+  const found: Found[] = [];
+  const budget = { looks: MAX_LOOKS };
+  for (const { kind, name } of candidates) {
+    if (budget.looks <= 0) break;
+    if (alreadyFiled(kind, name)) continue;
+    try {
+      const task = await checkSubject({
+        projectId,
+        kind,
+        name,
+        firstDay,
+        range,
+        changes,
+        downPages,
+        budget,
+      });
+      if (task) found.push(task);
+    } catch (error) {
+      console.error("[drop-watch] check failed:", projectId, error);
+    }
+  }
+  return found;
+}
+
+const pageTotals = async (projectId: string, from: string, to: string) =>
+  (await HistoryRepository.gscPageTotals(projectId, from, to)).map((r) => ({
+    ...r,
+    name: r.page,
+  }));
+
+/** One check failing must not cost what the others found. */
+function failed<T>(check: string, error: unknown, fallback: T): T {
+  console.error(`[drop-watch] ${check} check failed:`, describeError(error));
+  return fallback;
 }
 
 async function checkProject(projectId: string, lastDay: string) {
   const firstDay = addDays(lastDay, 1 - DROP_DAYS);
   const range = { start: addDays(firstDay, -BASELINE_DAYS), end: lastDay };
-  const usualEnd = addDays(firstDay, -1);
   const [tasks, changes] = await Promise.all([
     SeoTaskRepository.listExisting(projectId),
     SeoLabRepository.listChanges(projectId),
@@ -263,84 +382,25 @@ async function checkProject(projectId: string, lastDay: string) {
           (!(t.status === "done" && t.autoResolved) &&
             t.firstDay >= addDays(firstDay, -SAME_DROP_DAYS))),
     );
-  const found: Array<{ draft: TaskDraft; paidCheck: string | null }> = [];
-
-  const siteDays = await subjectDays(
+  const found: Found[] = await findDrops({
     projectId,
-    "site",
-    "",
-    range.start,
-    range.end,
-  );
-  // Some of the three days missing altogether is Google running late, not a
-  // fall. All three missing is a site that has gone.
-  const reported = siteDays.filter((d) => d.day >= firstDay).length;
-  const late = reported > 0 && reported < DROP_DAYS;
-  const site = late ? null : detectDrop(siteDays, firstDay);
-  if (site) {
-    // One cause behind everything: a list of single pages would bury it.
-    if (!alreadyFiled("site", "")) {
-      const domain = await DropWatchRepository.projectDomain(projectId);
-      const home = domain ? `https://${domain}/` : null;
-      const task =
-        home &&
-        (await investigate({
-          projectId,
-          subject: { kind: "site", name: "", url: home, query: null },
-          drop: site,
-          changes,
-          otherPage: null,
-          lost: [],
-        }));
-      if (task) found.push(task);
-    }
-  } else if (!late) {
-    const [pagesNow, pagesUsual, queriesNow, queriesUsual] = await Promise.all([
-      HistoryRepository.gscPageTotals(projectId, firstDay, lastDay),
-      HistoryRepository.gscPageTotals(projectId, range.start, usualEnd),
-      DropWatchRepository.queryTotals(projectId, firstDay, lastDay),
-      DropWatchRepository.queryTotals(projectId, range.start, usualEnd),
-    ]);
-    const candidates = [
-      ...losers(
-        pagesNow.map((r) => ({ ...r, name: r.page })),
-        pagesUsual.map((r) => ({ ...r, name: r.page })),
-      ).map((name) => ({ kind: "page" as const, name })),
-      ...losers(
-        queriesNow.map((r) => ({ ...r, name: r.query })),
-        queriesUsual.map((r) => ({ ...r, name: r.query })),
-      ).map((name) => ({ kind: "query" as const, name })),
-    ];
-    // Pages come first, so a search that fell with its page isn't a second job.
-    const downPages = new Set(
+    firstDay,
+    range,
+    changes,
+    alreadyFiled,
+    downPages: new Set(
       known
         .filter(
           (t) =>
             t.kind === "page" && (t.status === "open" || t.status === "doing"),
         )
         .map((t) => t.name),
-    );
-    const budget = { looks: MAX_LOOKS };
-    for (const { kind, name } of candidates) {
-      if (budget.looks <= 0) break;
-      if (alreadyFiled(kind, name)) continue;
-      try {
-        const task = await checkSubject({
-          projectId,
-          kind,
-          name,
-          firstDay,
-          range,
-          changes,
-          downPages,
-          budget,
-        });
-        if (task) found.push(task);
-      } catch (error) {
-        console.error("[drop-watch] check failed:", projectId, error);
-      }
-    }
-  }
+    ),
+  }).catch((error) => failed<Found[]>("drops", error, []));
+  const spam = await findSpam(projectId, lastDay, tasks).catch((error) =>
+    failed("spam", error, null),
+  );
+  if (spam) found.push({ draft: spam, paidCheck: null });
 
   await SeoTaskRepository.applyPlan(
     projectId,
@@ -351,10 +411,7 @@ async function checkProject(projectId: string, lastDay: string) {
   return { found: found.length, recovered: resolve.length };
 }
 
-async function askForPaidChecks(
-  projectId: string,
-  found: Array<{ draft: TaskDraft; paidCheck: string | null }>,
-) {
+async function askForPaidChecks(projectId: string, found: Found[]) {
   const asks = found.filter((f) => f.paidCheck !== null);
   if (asks.length === 0) return;
   const saved = await SeoTaskRepository.listExisting(projectId);

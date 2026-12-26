@@ -57,7 +57,9 @@ export const GSC_API_MAX_ROW_LIMIT = 25000;
 export const GSC_DATA_LAG_DAYS = 3;
 
 export type GscDimension = (typeof GSC_DIMENSIONS)[number];
-type GscFilterOperator = (typeof GSC_FILTER_OPERATORS)[number];
+type GscFilterOperator =
+  | (typeof GSC_FILTER_OPERATORS)[number]
+  | "includingRegex";
 export type GscSearchType = (typeof GSC_SEARCH_TYPES)[number];
 export type GscDateRange = (typeof GSC_DATE_RANGES)[number];
 

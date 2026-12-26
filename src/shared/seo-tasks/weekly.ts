@@ -113,6 +113,11 @@ export function weeklyBrief(input: {
     (a, b) => b.priority - a.priority,
   );
 
+  /** What the drop watch filed. */
+  const found = (type: string) =>
+    live
+      .filter((t) => t.type === type)
+      .map((t) => ({ key: `drop:${t.id}`, title: t.title, detail: t.detail }));
   return {
     wins: [
       ...proof("up"),
@@ -131,19 +136,14 @@ export function weeklyBrief(input: {
         : []),
     ].slice(0, SIZE),
     problems: [
+      ...found("search_spam"),
       ...input.reconnect.map((name) => ({
         key: `reconnect:${name}`,
         title: `Reconnect ${name}`,
         detail:
           "Google no longer accepts the saved sign-in, so its numbers have stopped.",
       })),
-      ...live
-        .filter((t) => t.type === "search_drop")
-        .map((t) => ({
-          key: `drop:${t.id}`,
-          title: t.title,
-          detail: t.detail,
-        })),
+      ...found("search_drop"),
       ...late.map((t) => ({
         key: `late:${t.id}`,
         title: `Overdue: ${t.title}`,

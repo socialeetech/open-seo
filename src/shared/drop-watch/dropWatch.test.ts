@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addDays } from "@/shared/experiments/windows";
 import { detectDrop, hasRecovered, type SearchDay } from "./detect";
+import { SPAM_PATTERN } from "./spam";
 import { dropTask, type DropEvidence, type DropSubject } from "./diagnose";
 
 const FIRST = "2026-11-10"; // a Tuesday
@@ -51,6 +52,9 @@ const evidence: DropEvidence = {
   changes: [],
   otherPage: null,
   lostQueries: [],
+  stoppedQueries: [],
+  lostPages: [],
+  mostlyOnePage: false,
 };
 const drop = (recent: Array<Partial<SearchDay>>) => {
   const found = detectDrop(history(recent), FIRST);
@@ -136,5 +140,24 @@ describe("dropTask", () => {
   it("files nothing when fewer people simply searched", () => {
     const quiet = [1, 2, 3].map(() => ({ clicks: 5, impressions: 100 }));
     expect(dropTask("k", subject, drop(quiet), evidence)).toBeNull();
+    // Vanishing from a search is a lost ranking, however quiet it looks.
+    const stopped = { ...evidence, stoppedQueries: ["sleeves"] };
+    const task = dropTask("k", subject, drop(quiet), stopped);
+    expect(task?.draft.detail).toContain("hardly shows it any more");
+  });
+});
+
+describe("SPAM_PATTERN", () => {
+  it("catches gambling names without flagging ordinary searches", () => {
+    const flagged = [
+      "somatoto slot",
+      "hokitogel 99",
+      "slot online",
+      "in toto meaning",
+      "toto wash basin",
+      "judi hui kahani",
+      "coin slot machine toy",
+    ].filter((query) => new RegExp(SPAM_PATTERN).test(query));
+    expect(flagged).toEqual(["somatoto slot", "hokitogel 99", "slot online"]);
   });
 });
