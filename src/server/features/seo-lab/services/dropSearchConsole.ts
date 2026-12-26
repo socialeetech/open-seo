@@ -69,18 +69,61 @@ export function busiest(rows: SplitRow[]): string | null {
   return sort([...seen], (a, b) => b[1] - a[1])[0]?.[0] ?? null;
 }
 
-export function lostQueries(rows: SplitRow[], firstDay: string) {
-  const totals = new Map<string, { clicks: number; expected: number }>();
+const MIN_USUAL_VIEWS = 30;
+const STOPPED_SHARE = 0.1;
+/** Below this the stopped searches don't explain the page's lost views. */
+const MIN_SHARE_OF_LOSS = 0.25;
+
+/**
+ * What one page's searches did: those that lost the most clicks, and those it
+ * no longer shows for. People don't stop searching for something overnight, so
+ * a search that vanishes is a lost ranking even when the page's average
+ * position, taken over the searches that are left, looks the same.
+ */
+export function queryLosses(rows: SplitRow[], firstDay: string) {
+  const totals = new Map<
+    string,
+    { clicks: number; expected: number; views: number; usualViews: number }
+  >();
+  const scale = DROP_DAYS / BASELINE_DAYS;
   for (const r of rows) {
-    const t = totals.get(r.key) ?? { clicks: 0, expected: 0 };
-    if (r.day >= firstDay) t.clicks += r.clicks;
-    else t.expected += (r.clicks * DROP_DAYS) / BASELINE_DAYS;
+    const t = totals.get(r.key) ?? {
+      clicks: 0,
+      expected: 0,
+      views: 0,
+      usualViews: 0,
+    };
+    if (r.day >= firstDay) {
+      t.clicks += r.clicks;
+      t.views += r.impressions;
+    } else {
+      t.expected += r.clicks * scale;
+      t.usualViews += r.impressions * scale;
+    }
     totals.set(r.key, t);
   }
-  return sort(
-    [...totals]
-      .map(([query, t]) => ({ query, ...t }))
-      .filter((q) => q.expected - q.clicks >= 1),
-    (a, b) => b.expected - b.clicks - (a.expected - a.clicks),
-  ).slice(0, 3);
+  const queries = [...totals].map(([query, t]) => ({ query, ...t }));
+  const stopped = sort(
+    queries.filter(
+      (q) =>
+        q.usualViews >= MIN_USUAL_VIEWS &&
+        q.views <= q.usualViews * STOPPED_SHARE,
+    ),
+    (a, b) => b.usualViews - a.usualViews,
+  );
+  const lostViews = queries.reduce(
+    (sum, q) => sum + Math.max(q.usualViews - q.views, 0),
+    0,
+  );
+  const stoppedViews = stopped.reduce((sum, q) => sum + q.usualViews, 0);
+  return {
+    lostQueries: sort(
+      queries.filter((q) => q.expected - q.clicks >= 1),
+      (a, b) => b.expected - b.clicks - (a.expected - a.clicks),
+    ).slice(0, 3),
+    stoppedQueries:
+      stoppedViews >= lostViews * MIN_SHARE_OF_LOSS
+        ? stopped.slice(0, 3).map((q) => q.query)
+        : [],
+  };
 }

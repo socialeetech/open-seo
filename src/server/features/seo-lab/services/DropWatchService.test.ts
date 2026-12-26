@@ -76,10 +76,25 @@ async function searchFell(rows: Day[]) {
       args: [addDays(last, -40), last],
     },
   ]);
-  mocks.getPerformance.mockResolvedValue({
-    rows: rows.map((r) => ({ keys: [r.day, PAGE], ...r, ctr: 0 })),
-  });
+  googleSays(rows.map((r) => ({ keys: [r.day, PAGE], ...r })));
 }
+
+type GscRow = { keys: string[]; clicks: number; impressions: number };
+/** Google's answers: by page or search, and to the check for spam searches. */
+const googleSays = (rows: GscRow[], spam: GscRow[] = [], byQuery = rows) =>
+  mocks.getPerformance.mockImplementation(
+    async (input: {
+      dimensions: string[];
+      filters: Array<{ operator: string }>;
+    }) => ({
+      rows:
+        input.filters[0]?.operator === "includingRegex"
+          ? spam
+          : input.dimensions[1] === "query"
+            ? byQuery
+            : rows,
+    }),
+  );
 
 const html = (head: string) =>
   new Response(
@@ -138,7 +153,8 @@ describe("DropWatchService", () => {
         args: [query],
       });
     await DropWatchService.runDue();
-    expect(mocks.getPerformance).toHaveBeenCalledTimes(3);
+    // Three falls, and one look for spam searches.
+    expect(mocks.getPerformance).toHaveBeenCalledTimes(4);
     expect(await drops()).toHaveLength(3);
   });
 
@@ -158,6 +174,66 @@ describe("DropWatchService", () => {
     });
     await DropWatchService.runDue();
     expect(await drops()).toEqual([]);
+  });
+
+  it("names the page behind a fall of the whole site", async () => {
+    const quiz = "https://www.openseo.so/quiz/";
+    const rows = days({ clicks: 2, impressions: 80 });
+    await searchFell(days({}));
+    await testDb.client.batch([
+      "UPDATE gsc_history_pages SET clicks = 5",
+      ...rows.map((r) => ({
+        sql: "INSERT INTO gsc_history_pages (project_id, day, page, clicks, impressions, position) VALUES ('project', ?, 'openseo.so/quiz', ?, ?, 4)",
+        args: [r.day, r.clicks, r.impressions],
+      })),
+    ]);
+    googleSays(
+      rows.map((r) => ({ keys: [r.day, quiz], ...r })),
+      [],
+      rows.map((r) => ({
+        keys: [r.day, "general quiz"],
+        clicks: 0,
+        impressions: r.day < first ? 300 : 0,
+      })),
+    );
+    await DropWatchService.runDue();
+    const found = await drops();
+    expect(found).toHaveLength(1);
+    // The address Google shows, not the project's bare domain.
+    expect(found[0]).toMatchObject({ url: quiz, query: "general quiz" });
+    expect(found[0]?.title).toContain("mostly on /quiz");
+    expect(found[0]?.evidence).toContain(
+      'Hardly shows any more for "general quiz".',
+    );
+  });
+
+  it("warns once when Google shows the site for spam searches", async () => {
+    await searchFell(days({}));
+    googleSays(
+      [],
+      ["somatoto", "hokitogel"].map((query) => ({
+        keys: [query, PAGE],
+        clicks: 0,
+        impressions: 400,
+      })),
+    );
+    const warnings = async () =>
+      (await SeoTaskRepository.list("project")).filter(
+        (t) => t.type === "search_spam",
+      );
+    await DropWatchService.runDue();
+    const [warning] = await warnings();
+    expect(warning?.evidence).toContain('"somatoto": 400 views');
+
+    // Dismissed means the site really covers this.
+    await testDb.client.execute(
+      "UPDATE seo_tasks SET status = 'dismissed' WHERE type = 'search_spam'",
+    );
+    await testDb.client.execute(
+      "UPDATE history_sync_state SET drops_checked_day = NULL",
+    );
+    await DropWatchService.runDue();
+    expect(await warnings()).toHaveLength(1);
   });
 
   it("closes the task by itself once the numbers are back", async () => {

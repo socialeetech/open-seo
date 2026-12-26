@@ -1,6 +1,7 @@
 import { pageKey } from "@/shared/page-key";
 import type { TaskDraft } from "@/shared/seo-tasks/types";
 import type { Drop } from "./detect";
+import type { LostPage } from "./losers";
 
 // Turns a drop into a job: what the free checks found on the page, in Google's
 // index and in the change log. Pure, so every rule can be tested.
@@ -36,8 +37,14 @@ export type DropEvidence = {
   changes: Array<{ day: string; summary: string }>;
   /** Another page of the site that now shows for this search instead. */
   otherPage: string | null;
-  /** Searches that lost the most, for a page or site drop. */
+  /** Searches that lost the most, for a page or a site's worst page. */
   lostQueries: Array<{ query: string; clicks: number; expected: number }>;
+  /** Searches that page has all but stopped showing for. */
+  stoppedQueries: string[];
+  /** For a site drop: the pages that lost the most. */
+  lostPages: LostPage[];
+  /** For a site drop: one page lost most of it, and `url` is that page. */
+  mostlyOnePage: boolean;
 };
 
 type Finding = { problem: string; fix: string };
@@ -113,15 +120,20 @@ function pageFindings(subject: DropSubject, page: LivePage) {
 }
 
 /** What the numbers alone say happened. */
-function patternOf(drop: Drop): "gone" | "rank" | "demand" | "ctr" {
+function patternOf(
+  drop: Drop,
+  stopped: string[],
+): "gone" | "rank" | "stopped" | "demand" | "ctr" {
   if (drop.position === null || drop.usualPosition === null) return "gone";
   if (drop.position - drop.usualPosition >= 2) return "rank";
+  if (stopped.length > 0) return "stopped";
   return drop.impressions < drop.expectedImpressions * 0.75 ? "demand" : "ctr";
 }
 
 const PATTERN = {
   gone: "It stopped showing in Google.",
   rank: "It slipped down the results.",
+  stopped: "Google hardly shows it any more for some of its searches.",
   demand:
     "It holds its spot, but fewer people saw it. That is often a quieter week for the search itself.",
   ctr: "It shows as often and as high as before, but fewer people click.",
@@ -129,6 +141,7 @@ const PATTERN = {
 
 const spot = (position: number | null) =>
   position === null ? "not shown" : position.toFixed(1);
+const pathOfKey = (key: string) => key.replace(/^[^/]+/, "") || "/";
 const count = (n: number) => Math.round(n).toLocaleString("en-US");
 
 /** The request a person approves. Only this exact text starts the paid look, so
@@ -158,7 +171,7 @@ export function dropTask(
       problem: `Google now shows ${evidence.otherPage} for this search instead.`,
       fix: "Decide which page should win, and link to it from the other one.",
     });
-  const pattern = patternOf(drop);
+  const pattern = patternOf(drop, evidence.stoppedQueries);
   const explained = broken.length > 0 || evidence.changes.length > 0;
   if (pattern === "demand" && !explained && subject.kind !== "site")
     return null;
@@ -167,8 +180,11 @@ export function dropTask(
     subject.kind === "query"
       ? `"${subject.name}"`
       : subject.kind === "page"
-        ? subject.name.replace(/^[^/]+/, "") || "/"
+        ? pathOfKey(subject.name)
         : "The whole site";
+  const mostly = evidence.mostlyOnePage
+    ? pathOfKey(pageKey(subject.url) ?? subject.url)
+    : null;
   const findings = [...broken, ...weak];
   const query = subject.query;
   return {
@@ -179,9 +195,9 @@ export function dropTask(
       source: "watch",
       title:
         drop.kind === "clicks"
-          ? `${label} lost clicks 3 days running`
+          ? `${label} lost clicks 3 days running${mostly ? `, mostly on ${mostly}` : ""}`
           : `${label} fell in Google 3 days running`,
-      detail: `${PATTERN[pattern]} ${
+      detail: `${mostly ? `Most of the lost clicks are from one page, ${mostly}. ` : ""}${PATTERN[pattern]} ${
         broken[0]?.problem ??
         (evidence.changes.length > 0
           ? "The site was edited just before, so start there."
@@ -200,6 +216,15 @@ export function dropTask(
       evidence: [
         `${drop.firstDay} to ${drop.lastDay}: ${count(drop.clicks)} clicks, where those weekdays usually bring ${count(drop.expectedClicks)}.`,
         `Average spot ${spot(drop.position)}, usually ${spot(drop.usualPosition)}.`,
+        ...evidence.lostPages.map(
+          (p) =>
+            `${pathOfKey(p.page)}: ${count(p.clicks)} clicks, usually ${count(p.expected)}.`,
+        ),
+        ...(evidence.stoppedQueries.length > 0
+          ? [
+              `Hardly shows any more for ${evidence.stoppedQueries.map((q) => `"${q}"`).join(", ")}.`,
+            ]
+          : []),
         ...findings.map((f) => f.problem),
         ...evidence.changes.map((c) => `Edited ${c.day}: ${c.summary}`),
         ...evidence.lostQueries.map(

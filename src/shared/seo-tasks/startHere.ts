@@ -56,9 +56,12 @@ export function effortOf(type: string): Effort {
   return BIG.has(type) ? "big" : "half-day";
 }
 
-/** Someone has started it, said yes to it or put a date on it. */
+/** Someone has started it, said yes to it or put a date on it, or it can't wait. */
 const committed = (t: StoredTask) =>
-  t.status === "doing" || t.approval === "approved" || t.dueDate !== null;
+  t.type === "search_spam" ||
+  t.status === "doing" ||
+  t.approval === "approved" ||
+  t.dueDate !== null;
 
 const MAX_PER_CATEGORY = 3;
 const FOCUS_SIZE = 10;

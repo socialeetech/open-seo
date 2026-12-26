@@ -1,6 +1,7 @@
 import { yoastHeadSchema } from "@/server/features/seo-lab/services/pageDetails";
 import { pageFromHtml } from "@/server/features/seo-lab/services/siteHtml";
 import { isCrawlableUrl } from "@/server/lib/audit/url-policy";
+import { describeError } from "@/server/lib/errors";
 import { publicFetch } from "@/server/lib/public-fetch";
 import { readBoundedText } from "@/server/lib/scrape";
 import type { LivePage } from "@/shared/drop-watch/diagnose";
@@ -41,8 +42,15 @@ export async function readLivePage(url: string): Promise<LivePage> {
         redirect: "manual",
         signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       });
-    } catch {
-      return { state: "unread", reason: "it didn't answer in time." };
+    } catch (error) {
+      console.warn("[drop-watch] page not read:", describeError(error));
+      return {
+        state: "unread",
+        reason:
+          error instanceof Error && error.name === "TimeoutError"
+            ? "it didn't answer in time."
+            : "we couldn't connect to it.",
+      };
     }
     if (response.ok) {
       const html = await readBoundedText(response);
