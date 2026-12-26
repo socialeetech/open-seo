@@ -36,6 +36,13 @@ vi.mock("@/server/features/gsc/repositories/GscConnectionRepository", () => ({
 vi.mock("@/server/features/ga4/repositories/Ga4ConnectionRepository", () => ({
   Ga4ConnectionRepository: { getByProjectId: mocks.getGa4Connection },
 }));
+vi.mock("@/server/features/local-seo/repositories/GbpRepository", () => ({
+  GbpRepository: { listLinks: async () => [] },
+}));
+vi.mock(
+  "@/server/features/local-seo/repositories/GbpExtraLocationRepository",
+  () => ({ GbpExtraLocationRepository: { listByProjectId: async () => [] } }),
+);
 vi.mock("@/server/features/google/googleOAuth", () => ({
   getGoogleAccessToken: mocks.getGoogleAccessToken,
 }));

@@ -139,6 +139,9 @@ export function AttentionPanel({
     reconnect: [
       ...(google.data?.searchConsole === "reconnect" ? ["Search Console"] : []),
       ...(google.data?.analytics === "reconnect" ? ["Google Analytics"] : []),
+      ...(google.data?.businessProfile === "reconnect"
+        ? ["Google Business Profile"]
+        : []),
     ],
   });
   const settled = !monthly.loading && !trends.isPending;

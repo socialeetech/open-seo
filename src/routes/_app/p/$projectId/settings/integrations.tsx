@@ -4,6 +4,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { GoogleConnectionCard } from "@/client/features/integrations/GoogleConnectionCard";
 import { CrawlerAccessSettings } from "@/client/features/settings/CrawlerAccessSettings";
 import { EmbedSettings } from "@/client/features/embeds/EmbedSettings";
+import { GbpQuickLink } from "@/client/features/local-seo/GbpQuickLink";
 import { IndexNowSettings } from "@/client/features/settings/IndexNowSettings";
 
 export const Route = createFileRoute(
@@ -37,6 +38,10 @@ function ProjectIntegrationsRoute() {
           <GoogleConnectionCard provider="ga4" projectId={projectId} />
         </section>
       </div>
+
+      <section id="business-profile" className="o-ws-anchor">
+        <GbpQuickLink projectId={projectId} />
+      </section>
 
       <EmbedSettings projectId={projectId} />
 

@@ -154,6 +154,9 @@ async function get(input: { projectId: string; limit: number }) {
     reconnect: [
       ...(google.searchConsole === "reconnect" ? ["Search Console"] : []),
       ...(google.analytics === "reconnect" ? ["Google Analytics"] : []),
+      ...(google.businessProfile === "reconnect"
+        ? ["Google Business Profile"]
+        : []),
     ],
     now: new Date(),
   });
