@@ -41,6 +41,10 @@ OpenSEO also runs behind an Every App Gateway (`AUTH_MODE=everyapp`; how it work
 - Vitest's `clearMocks` clears call history only. A `mockResolvedValue` or `mockImplementation` set inside a test survives into the next one, so every persistent default belongs in `beforeEach`.
 - A negative test must fail for the reason its name gives. If a different guard rejects first (hosted mode off, missing auth, an earlier validation), the test proves nothing about the behavior it names.
 
+## Integrations
+
+Connect, reconnect and disconnect controls for any third-party integration (Google products, Bing, Merchant Centers, IndexNow and later ones) live in project Settings, Integrations (`src/routes/_app/p/$projectId/settings/integrations.tsx`). Feature pages that need an integration link there instead of carrying their own connect button. Report a dead sign-in through `getGoogleHealth` so the dashboard and agents say "reconnect".
+
 ## Plugin versions
 
 - Bump the OpenSEO plugin version when a PR adds a new MCP tool, adds a new shipped skill, or substantially changes a shipped skill's workflow or instructions. Substantial skill changes include changing its required steps, tool choices, or expected output.

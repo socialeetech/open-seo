@@ -1,6 +1,5 @@
 import { symmetricDecrypt, symmetricEncrypt } from "better-auth/crypto";
 import { and, eq, sql } from "drizzle-orm";
-import { z } from "zod";
 import { db } from "@/db";
 import { account } from "@/db/schema";
 import { getAuth } from "@/lib/auth";
@@ -39,6 +38,11 @@ import {
   getCodeVerifier,
 } from "./googleOAuthState";
 import { ownGoogleCallbackDisabled } from "./googleAccess";
+import {
+  fetchTokens,
+  TOKEN_TIMEOUT_MS,
+  type GoogleTokenResponse,
+} from "./googleTokenRequest";
 
 /**
  * Google data grants (Search Console, Analytics) are linked here rather than
@@ -55,12 +59,9 @@ import { ownGoogleCallbackDisabled } from "./googleAccess";
  */
 
 const GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
-const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 const GOOGLE_REVOKE_URL = "https://oauth2.googleapis.com/revoke";
 // Refresh when the stored access token is within this many ms of expiry.
 const ACCESS_TOKEN_SKEW_MS = 5_000;
-// Google's token endpoint answers in well under a second; past this it is down.
-const TOKEN_TIMEOUT_MS = 10_000;
 
 export type GoogleOAuthIntegration = {
   provider: GoogleLinkProvider;
@@ -98,16 +99,6 @@ export const GBP_INTEGRATION: GoogleOAuthIntegration = {
   scopes: GBP_OAUTH_SCOPES,
   requiredScope: GBP_DATA_SCOPE,
 };
-
-const googleTokenResponseSchema = z.object({
-  access_token: z.string().min(1),
-  expires_in: z.number().optional(),
-  refresh_token: z.string().optional(),
-  scope: z.string().optional(),
-  id_token: z.string().optional(),
-});
-
-type GoogleTokenResponse = z.infer<typeof googleTokenResponseSchema>;
 
 /** Same-origin path to return to after consent. A pathname can start with
  *  `//host`, which browsers treat as protocol-relative, so the reduced path is
@@ -191,20 +182,6 @@ async function upsertGrant(input: {
         updatedAt: new Date(),
       },
     });
-}
-
-/** Google's token endpoint; null when it rejects the grant. A slow endpoint
- *  rejects with a TimeoutError instead, which callers must not read as a
- *  revoked grant. */
-async function fetchTokens(params: Record<string, string>) {
-  const response = await fetch(GOOGLE_TOKEN_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams(params),
-    signal: AbortSignal.timeout(TOKEN_TIMEOUT_MS),
-  });
-  if (!response.ok) return null;
-  return googleTokenResponseSchema.parse(await response.json());
 }
 
 export async function createGoogleAuthorizationUrl(input: {

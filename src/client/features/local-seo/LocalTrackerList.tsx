@@ -25,7 +25,6 @@ import {
 } from "@/serverFunctions/local-seo";
 import { localAreaLabel } from "@/shared/local-seo";
 import { LOCAL_AREAS, localAreaOf } from "./localAreas";
-import { GbpQuickLink } from "./GbpQuickLink";
 import { GbpScorecards } from "./GbpScorecards";
 import { GridGlyph } from "./LocalParts";
 import { useDistanceUnit } from "./useDistanceUnit";
@@ -71,7 +70,17 @@ export function LocalTrackerList({
         />
       }
     >
-      <GbpQuickLink projectId={projectId} />
+      <p className="o-hint">
+        Connect Google Business Profile and pick profiles in{" "}
+        <Link
+          to="/p/$projectId/settings/integrations"
+          params={{ projectId }}
+          hash="business-profile"
+        >
+          Settings, Integrations
+        </Link>
+        .
+      </p>
       <GbpScorecards projectId={projectId} />
       {firstVisit ? (
         <StartPanel onAdd={onAdd} />

@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Panel, PanelHead, Spinner } from "@/client/components/optic";
+import { googleHealthQuery } from "@/client/features/dashboard/insightsQueries";
+import { GoogleLinkErrorAlert } from "@/client/features/integrations/GoogleLinkErrorAlert";
 import {
   GoogleExtraPicker,
   type ExtraOption,
@@ -61,11 +63,13 @@ export function GbpQuickLink({ projectId }: { projectId: string }) {
     },
     onError: (error) => toast.error(getStandardErrorMessage(error)),
   });
+  const health = useQuery(googleHealthQuery(projectId));
+  const needsReconnect = health.data?.businessProfile === "reconnect";
   const data = status.data;
   if (!data) {
     return status.isError ? (
       <Panel labelledBy="gbq-head">
-        <PanelHead id="gbq-head" title="Link Business Profiles" />
+        <PanelHead id="gbq-head" title="Google Business Profile" />
         <p className="o-hint">{getStandardErrorMessage(status.error)}</p>
       </Panel>
     ) : null;
@@ -84,7 +88,33 @@ export function GbpQuickLink({ projectId }: { projectId: string }) {
   const names = [...data.linked, ...data.extras].map((p) => p.title);
   return (
     <Panel labelledBy="gbq-head">
-      <PanelHead id="gbq-head" title="Link Business Profiles" />
+      <PanelHead id="gbq-head" title="Google Business Profile" />
+      <GoogleLinkErrorAlert provider="gbp" />
+      {needsReconnect ? (
+        <div className="mb-2 grid gap-2 text-[13px]" role="alert">
+          <p>
+            <strong>Google ended this sign-in.</strong> Profile data has stopped
+            coming in until you reconnect. It can happen when the Google Cloud
+            app is still in Testing mode (sign-ins end after 7 days), or when
+            access was removed in the Google account.
+          </p>
+          <div>
+            <button
+              type="button"
+              className="o-btn o-btn-primary o-sm"
+              disabled={!data.configured || pending}
+              onClick={() =>
+                void startGoogleLink(
+                  "gbp",
+                  `${window.location.pathname}${window.location.search}`,
+                )
+              }
+            >
+              Reconnect Google Business Profile
+            </button>
+          </div>
+        </div>
+      ) : null}
       {names.length > 0 ? (
         <div className="mb-2 text-[13px]">
           <NameSummary label="Linked:" names={names} />
