@@ -461,6 +461,17 @@ export default {
         console.error("[cron] Page scoring failed:", err);
       }
     }
+    // Clarity only hands out its last three days, so one project's numbers are
+    // stored per tick, once a day (one free request).
+    if (!isHostedAuthMode(getAuthMode(env.AUTH_MODE))) {
+      try {
+        const { ClarityService } =
+          await import("@/server/features/cro/ClarityService");
+        await ClarityService.syncDue();
+      } catch (err) {
+        console.error("[cron] Clarity read failed:", err);
+      }
+    }
     // New days of history are searched for sudden drops, one project per tick.
     // Reads Google's free data and the site; a paid look runs only once a
     // person has approved it. Last, so a run that hits the plan's limits here

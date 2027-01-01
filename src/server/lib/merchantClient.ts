@@ -95,6 +95,35 @@ export type MerchantProductCounts = {
   capped: boolean;
 };
 
+const moneySchema = z.object({
+  amountMicros: z.union([z.string(), z.number()]),
+  currencyCode: z.string(),
+});
+const benchmarkSchema = z.object({
+  results: z
+    .array(
+      z.object({
+        priceCompetitivenessProductView: z
+          .object({
+            offerId: z.string().default(""),
+            title: z.string().default(""),
+            price: moneySchema.optional(),
+            benchmarkPrice: moneySchema.optional(),
+          })
+          .optional(),
+      }),
+    )
+    .optional(),
+});
+
+export type MerchantPriceBenchmark = {
+  offerId: string;
+  title: string;
+  price: number;
+  marketPrice: number;
+  currency: string;
+};
+
 const hasAny = (list: string[] | undefined) => (list?.length ?? 0) > 0;
 
 const numberish = z.union([z.string(), z.number()]).transform(Number);
@@ -204,6 +233,35 @@ export function createMerchantClient(opts: {
       }
       counts.capped = true;
       return counts;
+    },
+
+    /** What other shops charge for the same products, where Google knows. */
+    async getPriceBenchmarks(
+      merchantId: string,
+    ): Promise<MerchantPriceBenchmark[]> {
+      const body = benchmarkSchema.parse(
+        await post(`/reports/v1/accounts/${merchantId}/reports:search`, {
+          query:
+            "SELECT offer_id, title, price, benchmark_price FROM price_competitiveness_product_view",
+          pageSize: 1000,
+        }),
+      );
+      return (body.results ?? []).flatMap(
+        ({ priceCompetitivenessProductView }) => {
+          const view = priceCompetitivenessProductView;
+          return view?.price && view.benchmarkPrice
+            ? [
+                {
+                  offerId: view.offerId,
+                  title: view.title,
+                  price: Number(view.price.amountMicros) / 1e6,
+                  marketPrice: Number(view.benchmarkPrice.amountMicros) / 1e6,
+                  currency: view.price.currencyCode,
+                },
+              ]
+            : [];
+        },
+      );
     },
 
     /** Clicks and impressions from Google listings, added up per month. */
