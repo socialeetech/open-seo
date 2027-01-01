@@ -16,6 +16,7 @@ import {
   TrendUpIcon,
   FilesIcon,
   FlaskIcon,
+  FunnelIcon,
   RobotIcon,
   TargetIcon,
   TreeStructureIcon,
@@ -83,6 +84,11 @@ const projectNavItems = [
     to: "/p/$projectId/action-plan" as const,
     label: "Action plan",
     icon: ListChecksIcon,
+  },
+  {
+    to: "/p/$projectId/conversions" as const,
+    label: "Conversions",
+    icon: FunnelIcon,
   },
   {
     to: "/p/$projectId/content-gaps" as const,
@@ -235,6 +241,7 @@ export function getProjectNavGroups(projectId: string) {
         byPath("/p/$projectId/pages"),
         byPath("/p/$projectId/competitors"),
         byPath("/p/$projectId/action-plan"),
+        byPath("/p/$projectId/conversions"),
         byPath("/p/$projectId/content-gaps"),
         byPath("/p/$projectId/content-ideas"),
         byPath("/p/$projectId/keyword-view"),

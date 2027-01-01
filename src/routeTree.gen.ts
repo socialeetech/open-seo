@@ -64,6 +64,7 @@ import { Route as AppPProjectIdCompetitorsRouteImport } from './routes/_app/p/$p
 import { Route as AppPProjectIdContentGapsRouteImport } from './routes/_app/p/$projectId/content-gaps'
 import { Route as AppPProjectIdContentIdeasRouteImport } from './routes/_app/p/$projectId/content-ideas'
 import { Route as AppPProjectIdContextRouteImport } from './routes/_app/p/$projectId/context'
+import { Route as AppPProjectIdConversionsRouteImport } from './routes/_app/p/$projectId/conversions'
 import { Route as AppPProjectIdDomainRouteImport } from './routes/_app/p/$projectId/domain'
 import { Route as AppPProjectIdEcommerceBingRouteImport } from './routes/_app/p/$projectId/ecommerce-bing'
 import { Route as AppPProjectIdEcommerceDashboardRouteImport } from './routes/_app/p/$projectId/ecommerce-dashboard'
@@ -389,6 +390,12 @@ const AppPProjectIdContextRoute = AppPProjectIdContextRouteImport.update({
   path: '/context',
   getParentRoute: () => AppPProjectIdRouteRoute,
 } as any)
+const AppPProjectIdConversionsRoute =
+  AppPProjectIdConversionsRouteImport.update({
+    id: '/conversions',
+    path: '/conversions',
+    getParentRoute: () => AppPProjectIdRouteRoute,
+  } as any)
 const AppPProjectIdDomainRoute = AppPProjectIdDomainRouteImport.update({
   id: '/domain',
   path: '/domain',
@@ -675,6 +682,7 @@ export interface FileRoutesByFullPath {
   '/p/$projectId/content-gaps': typeof AppPProjectIdContentGapsRoute
   '/p/$projectId/content-ideas': typeof AppPProjectIdContentIdeasRoute
   '/p/$projectId/context': typeof AppPProjectIdContextRoute
+  '/p/$projectId/conversions': typeof AppPProjectIdConversionsRoute
   '/p/$projectId/domain': typeof AppPProjectIdDomainRoute
   '/p/$projectId/ecommerce-bing': typeof AppPProjectIdEcommerceBingRoute
   '/p/$projectId/ecommerce-dashboard': typeof AppPProjectIdEcommerceDashboardRoute
@@ -768,6 +776,7 @@ export interface FileRoutesByTo {
   '/p/$projectId/content-gaps': typeof AppPProjectIdContentGapsRoute
   '/p/$projectId/content-ideas': typeof AppPProjectIdContentIdeasRoute
   '/p/$projectId/context': typeof AppPProjectIdContextRoute
+  '/p/$projectId/conversions': typeof AppPProjectIdConversionsRoute
   '/p/$projectId/domain': typeof AppPProjectIdDomainRoute
   '/p/$projectId/ecommerce-bing': typeof AppPProjectIdEcommerceBingRoute
   '/p/$projectId/ecommerce-dashboard': typeof AppPProjectIdEcommerceDashboardRoute
@@ -865,6 +874,7 @@ export interface FileRoutesById {
   '/_app/p/$projectId/content-gaps': typeof AppPProjectIdContentGapsRoute
   '/_app/p/$projectId/content-ideas': typeof AppPProjectIdContentIdeasRoute
   '/_app/p/$projectId/context': typeof AppPProjectIdContextRoute
+  '/_app/p/$projectId/conversions': typeof AppPProjectIdConversionsRoute
   '/_app/p/$projectId/domain': typeof AppPProjectIdDomainRoute
   '/_app/p/$projectId/ecommerce-bing': typeof AppPProjectIdEcommerceBingRoute
   '/_app/p/$projectId/ecommerce-dashboard': typeof AppPProjectIdEcommerceDashboardRoute
@@ -963,6 +973,7 @@ export interface FileRouteTypes {
     | '/p/$projectId/content-gaps'
     | '/p/$projectId/content-ideas'
     | '/p/$projectId/context'
+    | '/p/$projectId/conversions'
     | '/p/$projectId/domain'
     | '/p/$projectId/ecommerce-bing'
     | '/p/$projectId/ecommerce-dashboard'
@@ -1056,6 +1067,7 @@ export interface FileRouteTypes {
     | '/p/$projectId/content-gaps'
     | '/p/$projectId/content-ideas'
     | '/p/$projectId/context'
+    | '/p/$projectId/conversions'
     | '/p/$projectId/domain'
     | '/p/$projectId/ecommerce-bing'
     | '/p/$projectId/ecommerce-dashboard'
@@ -1152,6 +1164,7 @@ export interface FileRouteTypes {
     | '/_app/p/$projectId/content-gaps'
     | '/_app/p/$projectId/content-ideas'
     | '/_app/p/$projectId/context'
+    | '/_app/p/$projectId/conversions'
     | '/_app/p/$projectId/domain'
     | '/_app/p/$projectId/ecommerce-bing'
     | '/_app/p/$projectId/ecommerce-dashboard'
@@ -1620,6 +1633,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPProjectIdContextRouteImport
       parentRoute: typeof AppPProjectIdRouteRoute
     }
+    '/_app/p/$projectId/conversions': {
+      id: '/_app/p/$projectId/conversions'
+      path: '/conversions'
+      fullPath: '/p/$projectId/conversions'
+      preLoaderRoute: typeof AppPProjectIdConversionsRouteImport
+      parentRoute: typeof AppPProjectIdRouteRoute
+    }
     '/_app/p/$projectId/domain': {
       id: '/_app/p/$projectId/domain'
       path: '/domain'
@@ -2012,6 +2032,7 @@ interface AppPProjectIdRouteRouteChildren {
   AppPProjectIdContentGapsRoute: typeof AppPProjectIdContentGapsRoute
   AppPProjectIdContentIdeasRoute: typeof AppPProjectIdContentIdeasRoute
   AppPProjectIdContextRoute: typeof AppPProjectIdContextRoute
+  AppPProjectIdConversionsRoute: typeof AppPProjectIdConversionsRoute
   AppPProjectIdDomainRoute: typeof AppPProjectIdDomainRoute
   AppPProjectIdEcommerceBingRoute: typeof AppPProjectIdEcommerceBingRoute
   AppPProjectIdEcommerceDashboardRoute: typeof AppPProjectIdEcommerceDashboardRoute
@@ -2051,6 +2072,7 @@ const AppPProjectIdRouteRouteChildren: AppPProjectIdRouteRouteChildren = {
   AppPProjectIdContentGapsRoute: AppPProjectIdContentGapsRoute,
   AppPProjectIdContentIdeasRoute: AppPProjectIdContentIdeasRoute,
   AppPProjectIdContextRoute: AppPProjectIdContextRoute,
+  AppPProjectIdConversionsRoute: AppPProjectIdConversionsRoute,
   AppPProjectIdDomainRoute: AppPProjectIdDomainRoute,
   AppPProjectIdEcommerceBingRoute: AppPProjectIdEcommerceBingRoute,
   AppPProjectIdEcommerceDashboardRoute: AppPProjectIdEcommerceDashboardRoute,

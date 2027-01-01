@@ -1,4 +1,5 @@
 import { pageKey } from "@/shared/page-key";
+import { missingWords } from "@/shared/text-match";
 import type { TaskDraft } from "@/shared/seo-tasks/types";
 import type { Drop } from "./detect";
 import type { LostPage } from "./losers";
@@ -49,15 +50,6 @@ export type DropEvidence = {
 
 type Finding = { problem: string; fix: string };
 
-const FILLER = new Set("a an and for in is of on or the to with".split(" "));
-const wordsOf = (text: string) =>
-  text
-    .toLowerCase()
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter((w) => w.length > 1 && !FILLER.has(w));
-/** "sleeves" and "sleeve" are the same word here. */
-const stem = (word: string) => word.replace(/(?<=.{3})(es|s)$/, "");
-
 function pageFindings(subject: DropSubject, page: LivePage) {
   const broken: Finding[] = [];
   const weak: Finding[] = [];
@@ -103,8 +95,7 @@ function pageFindings(subject: DropSubject, page: LivePage) {
       fix: "Add a clear main image with a short description.",
     });
   if (page.title && subject.query) {
-    const inTitle = new Set(wordsOf(page.title).map(stem));
-    const missing = wordsOf(subject.query).filter((w) => !inTitle.has(stem(w)));
+    const missing = missingWords(subject.query, page.title);
     if (missing.length > 0)
       weak.push({
         problem: `The title "${page.title}" doesn't mention "${missing.join(" ")}".`,

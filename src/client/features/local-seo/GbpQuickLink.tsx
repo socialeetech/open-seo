@@ -72,7 +72,13 @@ export function GbpQuickLink({ projectId }: { projectId: string }) {
         <PanelHead id="gbq-head" title="Google Business Profile" />
         <p className="o-hint">{getStandardErrorMessage(status.error)}</p>
       </Panel>
-    ) : null;
+    ) : (
+      // Holds the connect card's place, so the cards below don't jump.
+      <Panel labelledBy="gbq-head">
+        <PanelHead id="gbq-head" title="Google Business Profile" />
+        <div className="min-h-[100px] sm:min-h-[60px]" aria-hidden />
+      </Panel>
+    );
   }
   const taken = new Set(data.linked.map((l) => l.locationName));
   const options: ExtraOption[] = (locations.data ?? [])

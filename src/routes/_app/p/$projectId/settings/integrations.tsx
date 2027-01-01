@@ -5,6 +5,10 @@ import { GoogleConnectionCard } from "@/client/features/integrations/GoogleConne
 import { CrawlerAccessSettings } from "@/client/features/settings/CrawlerAccessSettings";
 import { EmbedSettings } from "@/client/features/embeds/EmbedSettings";
 import { GbpQuickLink } from "@/client/features/local-seo/GbpQuickLink";
+import {
+  ClaritySettings,
+  TrackingScriptSettings,
+} from "@/client/features/cro/CroIntegrations";
 import { IndexNowSettings } from "@/client/features/settings/IndexNowSettings";
 
 export const Route = createFileRoute(
@@ -44,6 +48,10 @@ function ProjectIntegrationsRoute() {
       </section>
 
       <EmbedSettings projectId={projectId} />
+
+      <ClaritySettings projectId={projectId} />
+
+      <TrackingScriptSettings projectId={projectId} />
 
       <IndexNowSettings projectId={projectId} />
 

@@ -596,6 +596,13 @@
       "when": 1798180797501,
       "tag": "0084_nosy_thanos",
       "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1798788417820,
+      "tag": "0085_abnormal_yellow_claw",
+      "breakpoints": true
     }
   ]
 }

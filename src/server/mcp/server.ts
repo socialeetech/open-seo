@@ -97,6 +97,10 @@ import {
   addSeoTaskTool,
   updateSeoTaskTool,
 } from "@/server/mcp/tools/seo-task-tools";
+import {
+  compareCompetitorPagesTool,
+  getConversionDiagnosisTool,
+} from "@/server/mcp/tools/cro-tools";
 import { createProjectTool } from "@/server/mcp/tools/create-project";
 import {
   listGoogleAnalyticsPropertiesTool,
@@ -400,6 +404,8 @@ export function registerOpenSeoTools(
   register(getSeoActionPlanTool);
   register(addSeoTaskTool);
   register(updateSeoTaskTool);
+  register(getConversionDiagnosisTool);
+  register(compareCompetitorPagesTool);
   register(getReportFormatTool);
   register(saveReportTool);
   register(listReportsTool);

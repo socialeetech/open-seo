@@ -750,6 +750,13 @@
       "when": 1798180795993,
       "tag": "0106_superb_shriek",
       "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "6",
+      "when": 1798788466649,
+      "tag": "0107_wild_talon",
+      "breakpoints": true
     }
   ]
 }

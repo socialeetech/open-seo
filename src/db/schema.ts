@@ -12,6 +12,7 @@ import * as sqliteBilling from "./billing.schema";
 import * as sqliteGa4 from "./ga4.schema";
 import * as sqliteMerchant from "./merchant.schema";
 import * as sqliteBingMerchant from "./bing-merchant.schema";
+import * as sqliteCro from "./cro.schema";
 import * as sqliteGsc from "./gsc.schema";
 import * as sqliteTelemetry from "./telemetry.schema";
 import * as sqliteAiVisibility from "./ai-visibility.schema";
@@ -32,6 +33,7 @@ import * as pgBilling from "./pg/billing.schema";
 import * as pgGa4 from "./pg/ga4.schema";
 import * as pgMerchant from "./pg/merchant.schema";
 import * as pgBingMerchant from "./pg/bing-merchant.schema";
+import * as pgCro from "./pg/cro.schema";
 import * as pgGsc from "./pg/gsc.schema";
 import * as pgTelemetry from "./pg/telemetry.schema";
 import * as pgAiVisibility from "./pg/ai-visibility.schema";
@@ -63,6 +65,7 @@ type AppSchema = typeof sqliteApp &
   typeof sqliteGa4 &
   typeof sqliteMerchant &
   typeof sqliteBingMerchant &
+  typeof sqliteCro &
   typeof sqliteGsc &
   typeof sqliteTelemetry &
   typeof sqliteAiVisibility &
@@ -87,6 +90,7 @@ const runtimeSchema =
         ...pgGa4,
         ...pgMerchant,
         ...pgBingMerchant,
+        ...pgCro,
         ...pgGsc,
         ...pgTelemetry,
         ...pgAiVisibility,
@@ -109,6 +113,7 @@ const runtimeSchema =
         ...sqliteGa4,
         ...sqliteMerchant,
         ...sqliteBingMerchant,
+        ...sqliteCro,
         ...sqliteGsc,
         ...sqliteTelemetry,
         ...sqliteAiVisibility,
@@ -190,6 +195,9 @@ export const {
   ga4ExtraProperties,
   merchantConnections,
   bingMerchantConnections,
+  croSettings,
+  croClarityDays,
+  croRivalPages,
   gbpExtraLocations,
   gbpScoreSchedules,
   gbpScoreSnapshots,

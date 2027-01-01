@@ -47,7 +47,7 @@ export function bareDomain(domain: string): string {
   return domain.toLowerCase().replace(/^www\./, "");
 }
 
-function isPlatform(domain: string): boolean {
+export function isPlatform(domain: string): boolean {
   const parts = domain.split(".");
   // en.wikipedia.org and m.youtube.com count as their parent site.
   return PLATFORM_DOMAINS.has(parts.slice(-2).join("."));
