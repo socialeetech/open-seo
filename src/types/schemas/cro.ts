@@ -5,12 +5,24 @@ import { SITE_TYPES } from "@/shared/cro/types";
 const projectId = z.string().min(1);
 const page = z.string().trim().min(1).max(600);
 
-export const croSiteSchema = z.object({ projectId });
+/** Whose visits to look at, from where and how far back. */
+export const croViewSchema = z.object({
+  audience: z.string().trim().min(1).max(80),
+  source: z.string().trim().min(1).max(40).nullable(),
+  days: z.union([z.literal(28), z.literal(90)]),
+});
+
+export const croProjectSchema = z.object({ projectId });
+
+export const croSiteSchema = z.object({ projectId, view: croViewSchema });
+
+export const croOfferSchema = z.object({ projectId, page });
 
 export const croPageSchema = z.object({
   projectId,
   page,
   adText: z.string().trim().max(1500).nullable(),
+  view: croViewSchema,
 });
 
 export const rivalUrlsSchema = z

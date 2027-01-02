@@ -1,18 +1,17 @@
 import type { Goals } from "@/server/features/cro/goals";
 import { COMMERCE } from "@/server/features/cro/goals";
 import {
-  CRO_DAYS,
   FREE_CAMPAIGNS,
   inList,
   joined,
   NO_VALUE,
   not,
   num,
-  onSite,
   paid,
   pair,
   reports,
   str,
+  type Range,
 } from "@/server/features/cro/analyticsReports";
 import type {
   Ga4Row,
@@ -20,7 +19,13 @@ import type {
 } from "@/server/features/ga4/services/Ga4PageBatch";
 import { allOf } from "@/server/features/ga4/services/Ga4PageFilters";
 import { sumBy } from "@/shared/cro/stats";
-import type { Cell, FunnelStep, SiteFacts } from "@/shared/cro/types";
+import { isMislabelledAd, sourceName } from "@/shared/cro/sources";
+import type {
+  Cell,
+  FunnelStep,
+  SiteFacts,
+  SourceFunnel,
+} from "@/shared/cro/types";
 import { addDays } from "@/shared/experiments/windows";
 
 const byDevice = (rows: Ga4Row[]) => ({
@@ -35,19 +40,40 @@ const byDevice = (rows: Ga4Row[]) => ({
   ),
 });
 
+const daysIn = ({ start, end }: Range) =>
+  Math.round((Date.parse(end) - Date.parse(start)) / 86_400_000) + 1;
+
+/** One row per page and source name, whatever utm values it came under. */
+export function mergeCells(cells: Cell[]): Cell[] {
+  const merged = new Map<string, Cell>();
+  for (const c of cells) {
+    const key = `${c.page}\n${c.source}`;
+    const m = merged.get(key);
+    if (!m) merged.set(key, { ...c });
+    else {
+      m.sessions += c.sessions;
+      m.engaged += c.engaged;
+      m.conversions += c.conversions;
+      m.micro += c.micro;
+    }
+  }
+  return [...merged.values()];
+}
+
 /** Everything the site-wide diagnosis needs from Analytics. */
 export async function readSiteAnalytics(
   projectId: string,
-  domain: string,
+  range: Range,
+  site: unknown,
   goals: Goals,
 ) {
-  const site = onSite(domain);
   // An impossible event keeps the reports aligned when nothing counts yet.
   const wins = goals.goals.length > 0 ? goals.goals : ["(none)"];
   const commerce = goals.siteType === "ecommerce";
   const stepEvents = commerce
     ? COMMERCE.map(([event]) => event)
     : ["user_engagement", "form_start"];
+  const microEvent = commerce ? "add_to_cart" : "form_start";
   const funnel = (events: string[]): PageReportSpec => ({
     dimensions: ["eventName", "deviceCategory"],
     metrics: ["sessions"],
@@ -63,7 +89,9 @@ export async function readSiteAnalytics(
     dimensionFilter: allOf(site, inList("eventName", wins)),
   };
   const split = {
-    cells: ["landingPage", "sessionDefaultChannelGroup"],
+    cells: ["landingPage", "sessionSourceMedium"],
+    sources: ["sessionSourceMedium"],
+    visitors: ["newVsReturning"],
     browsers: ["browser", "deviceCategory"],
     queries: ["sessionGoogleAdsQuery", "landingPage"],
     campaigns: ["sessionCampaignName", "landingPage"],
@@ -72,7 +100,30 @@ export async function readSiteAnalytics(
     visits,
     funnel(stepEvents),
     won,
-    ...pair({ dimensions: split.cells, limit: 500 }, site, wins),
+    ...pair({ dimensions: split.cells, limit: 1000 }, site, wins),
+    {
+      dimensions: split.cells,
+      metrics: ["sessions"],
+      dimensionFilter: allOf(site, inList("eventName", [microEvent])),
+      orderMetric: "sessions",
+      limit: 1000,
+    },
+    ...pair({ dimensions: split.sources, limit: 100 }, site, wins),
+    {
+      dimensions: ["eventName", "sessionSourceMedium"],
+      metrics: ["sessions"],
+      dimensionFilter: allOf(site, inList("eventName", stepEvents)),
+      orderMetric: "sessions",
+      limit: 400,
+    },
+    {
+      dimensions: split.sources,
+      metrics: ["purchaseRevenue"],
+      dimensionFilter: site,
+      orderMetric: "purchaseRevenue",
+      limit: 100,
+    },
+    ...pair({ dimensions: split.visitors, limit: 5 }, site, wins),
     ...pair({ dimensions: split.browsers, limit: 30 }, site, wins),
     ...pair({ dimensions: split.queries, limit: 200 }, site, wins),
     ...pair(
@@ -116,10 +167,10 @@ export async function readSiteAnalytics(
       : []),
   ];
   const before = {
-    start: addDays(goals.range.start, -CRO_DAYS),
-    end: addDays(goals.range.start, -1),
+    start: addDays(range.start, -daysIn(range)),
+    end: addDays(range.start, -1),
   };
-  const now = await reports(projectId, goals.range, specs, 5);
+  const now = await reports(projectId, range, specs, 6);
   const then = await reports(
     projectId,
     before,
@@ -132,6 +183,13 @@ export async function readSiteAnalytics(
     wonRows = [],
     cellRows,
     cellWins,
+    cellMicro = [],
+    sourceRows,
+    sourceWins,
+    sourceSteps = [],
+    revenueRows = [],
+    visitorRows,
+    visitorWins,
     browserRows,
     browserWins,
     queryRows,
@@ -181,6 +239,35 @@ export async function readSiteAnalytics(
     ),
   ];
 
+  const cellKey = (r: Ga4Row) => split.cells.map((d) => str(r[d])).join("\n");
+  const micro = new Map(cellMicro.map((r) => [cellKey(r), num(r.sessions)]));
+  const stepNames = middle.map((s) => s.event);
+  const funnels = new Map<string, SourceFunnel>();
+  const sourceOf = (r: Ga4Row) => {
+    const source = sourceName(str(r.sessionSourceMedium));
+    const found = funnels.get(source) ?? {
+      source,
+      sessions: 0,
+      engaged: 0,
+      steps: steps.slice(1).map(() => 0),
+      revenue: 0,
+    };
+    funnels.set(source, found);
+    return found;
+  };
+  for (const r of joined(sourceRows, sourceWins, split.sources)) {
+    const f = sourceOf(r.row);
+    f.sessions += r.sessions;
+    f.engaged += r.engaged;
+    f.steps[f.steps.length - 1] = (f.steps.at(-1) ?? 0) + r.conversions;
+  }
+  for (const r of sourceSteps) {
+    const at = stepNames.indexOf(str(r.eventName));
+    const f = sourceOf(r);
+    if (at >= 0) f.steps[at] = (f.steps[at] ?? 0) + num(r.sessions);
+  }
+  for (const r of revenueRows) sourceOf(r).revenue += num(r.purchaseRevenue);
+
   const forms = new Map<string, { starts: number; submits: number }>();
   for (const r of formRows) {
     const page = str(r.pagePath);
@@ -192,17 +279,33 @@ export async function readSiteAnalytics(
 
   return {
     steps,
-    cells: joined(cellRows, cellWins, split.cells).flatMap(
-      ({ row, ...counts }): Cell[] =>
-        NO_VALUE.has(str(row.landingPage))
+    cells: mergeCells(
+      joined(cellRows, cellWins, split.cells).flatMap(
+        ({ row, ...counts }): Cell[] =>
+          NO_VALUE.has(str(row.landingPage))
+            ? []
+            : [
+                {
+                  ...counts,
+                  micro: micro.get(cellKey(row)) ?? 0,
+                  page: str(row.landingPage),
+                  source: sourceName(str(row.sessionSourceMedium)),
+                },
+              ],
+      ),
+    ),
+    sourceFunnels: [...funnels.values()],
+    mislabelledAds: joined(sourceRows, undefined, split.sources).flatMap(
+      ({ row, sessions }) =>
+        isMislabelledAd(str(row.sessionSourceMedium))
+          ? [{ name: str(row.sessionSourceMedium), sessions }]
+          : [],
+    ),
+    visitors: joined(visitorRows, visitorWins, split.visitors).flatMap(
+      ({ row, ...counts }) =>
+        NO_VALUE.has(str(row.newVsReturning))
           ? []
-          : [
-              {
-                ...counts,
-                page: str(row.landingPage),
-                source: str(row.sessionDefaultChannelGroup),
-              },
-            ],
+          : [{ ...counts, name: str(row.newVsReturning) }],
     ),
     browsers: joined(browserRows, browserWins, split.browsers).map(
       ({ row, sessions, conversions }) => ({
@@ -236,5 +339,5 @@ export async function readSiteAnalytics(
       marketPrice: null,
       currency: null,
     })),
-  } satisfies Partial<SiteFacts>;
+  } satisfies Partial<SiteFacts> & { visitors: unknown };
 }

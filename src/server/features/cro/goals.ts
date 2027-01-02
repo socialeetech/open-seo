@@ -1,9 +1,8 @@
 import {
-  CRO_DAYS,
   num,
-  onSite,
   reports,
   str,
+  type Range,
 } from "@/server/features/cro/analyticsReports";
 import type { SiteType } from "@/shared/cro/types";
 
@@ -35,17 +34,18 @@ const TOO_COMMON = 0.6;
 /** What kind of site this is and what it counts as a conversion. */
 export async function readGoals(
   projectId: string,
-  domain: string,
+  range: Range,
+  filter: unknown,
   saved: { siteType: SiteType | null; goalEvent: string | null },
 ) {
-  const { range, rows } = await reports(
+  const { rows } = await reports(
     projectId,
-    CRO_DAYS,
+    range,
     [
       {
         dimensions: ["eventName"],
         metrics: ["sessions", "keyEvents"],
-        dimensionFilter: onSite(domain),
+        dimensionFilter: filter,
         orderMetric: "sessions",
         limit: 250,
       },
@@ -74,7 +74,6 @@ export async function readGoals(
       ? ["purchase"]
       : marked.filter((e) => !empty.includes(e)).map((e) => e.name);
   return {
-    range,
     siteType,
     goals,
     emptyGoals: saved.goalEvent ? [] : empty.map((e) => e.name),

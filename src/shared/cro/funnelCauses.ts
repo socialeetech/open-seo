@@ -1,6 +1,7 @@
 import { sort } from "remeda";
 import { conversionsText, int, pct, rate, shortfall, sumBy } from "./stats";
 import type { Cause, FunnelStep, SiteFacts, SiteType } from "./types";
+import { inUnits } from "./unit";
 
 // Where in the funnel visits are lost: against the other device, against last
 // month, and against what a healthy site rarely falls below.
@@ -68,6 +69,14 @@ const FLOORS: Record<
   },
 };
 
+/** The step pages are judged by: the sale, or the cart when sales are few. */
+function judgedStep({ steps, unit }: SiteFacts) {
+  if (unit.kind === "goal") return steps.at(-1);
+  return unit.kind === "micro"
+    ? steps.find((s) => s.event === "add_to_cart" || s.event === "form_start")
+    : undefined;
+}
+
 function stepRates(steps: FunnelStep[]) {
   return steps.slice(1).flatMap((step, i) => {
     const before = steps[i];
@@ -115,7 +124,7 @@ const MOBILE_SHARE = 0.5;
 
 function deviceGap(facts: SiteFacts): Cause[] {
   const [first] = facts.steps;
-  const last = facts.steps.at(-1);
+  const last = judgedStep(facts);
   if (!first || !last) return [];
   const desktop = rate(last.desktop, first.desktop);
   if (desktop === null || last.desktop < 10) return [];
@@ -123,20 +132,22 @@ function deviceGap(facts: SiteFacts): Cause[] {
   if (lost === null) return [];
   // The step where phones fall behind the most.
   const [gap] = sort(
-    stepRates(facts.steps).flatMap(({ step, before }) => {
-      const m = rate(step.mobile, before.mobile);
-      const d = rate(step.desktop, before.desktop);
-      return m !== null && d !== null && d > 0
-        ? [{ step, before, m, d, ratio: m / d }]
-        : [];
-    }),
+    stepRates(facts.steps.slice(0, facts.steps.indexOf(last) + 1)).flatMap(
+      ({ step, before }) => {
+        const m = rate(step.mobile, before.mobile);
+        const d = rate(step.desktop, before.desktop);
+        return m !== null && d !== null && d > 0
+          ? [{ step, before, m, d, ratio: m / d }]
+          : [];
+      },
+    ),
     (a, b) => a.ratio - b.ratio,
   );
   return [
     {
       id: "device:mobile",
       stage: "act",
-      title: "Phone visitors convert far less than desktop visitors",
+      title: `Phone visitors bring far fewer ${facts.unit.many} than desktop visitors`,
       detail: `${pct(rate(last.mobile, first.mobile))} on phones against ${pct(desktop)} on desktop.${gap ? ` Phones fall behind most at "${gap.step.label}": ${pct(gap.m)} go on, against ${pct(gap.d)} on desktop.` : ""}`,
       evidence: facts.steps.map(
         (s) => `${s.label}: ${int(s.mobile)} phone, ${int(s.desktop)} desktop`,
@@ -147,7 +158,7 @@ function deviceGap(facts: SiteFacts): Cause[] {
         "Watch a few phone recordings of that step in Clarity.",
       ],
       url: null,
-      lost,
+      lost: lost * facts.unit.worth,
       confidence: "strong",
     },
   ];
@@ -156,6 +167,7 @@ function deviceGap(facts: SiteFacts): Cause[] {
 const BROKEN_SHARE = 0.3;
 
 function brokenBrowser(facts: SiteFacts): Cause[] {
+  if (facts.unit.kind !== "goal") return [];
   return facts.browsers.flatMap((b) => {
     const peers = facts.browsers.filter(
       (o) => o.device === b.device && o.browser !== b.browser,
@@ -192,7 +204,7 @@ function brokenBrowser(facts: SiteFacts): Cause[] {
 /** Fewer conversions than the month before, and whether visits explain it. */
 function fellSinceLastMonth(facts: SiteFacts): Cause[] {
   const [first] = facts.steps;
-  const last = facts.steps.at(-1);
+  const last = judgedStep(facts);
   if (!first || !last || first.previous === 0) return [];
   const lost = shortfall(last.total, last.previous);
   if (lost === null) return [];
@@ -204,34 +216,33 @@ function fellSinceLastMonth(facts: SiteFacts): Cause[] {
       {
         id: "trend:visits",
         stage: "arrive",
-        title:
-          "Conversions fell because fewer people came, not because of the site",
-        detail: `Visits changed ${pct(visits)} while the conversion rate held (${pct(before)} to ${pct(now)}). Look at traffic first.`,
+        title: `Fewer people came, so there were fewer ${facts.unit.many}. The site held up`,
+        detail: `Visits changed ${pct(visits)} while the share that got there held (${pct(before)} to ${pct(now)}). Look at traffic first.`,
         evidence: [
           `Visits: ${int(first.previous)} to ${int(first.total)}`,
-          `Conversions: ${int(last.previous)} to ${int(last.total)}`,
+          `${inUnits(last.previous, facts.unit)} before, ${int(last.total)} now`,
         ],
-        fixes: [
-          "Check which source lost visits, in the table under Pages and traffic.",
-        ],
+        fixes: ["Check which source lost visits, in the table under Traffic."],
         url: null,
-        lost,
+        lost: lost * facts.unit.worth,
         confidence: "strong",
       },
     ];
   const [broke] = sort(
-    stepRates(facts.steps).flatMap(({ step, before: prior }) => {
-      const was = rate(step.previous, prior.previous);
-      const is = rate(step.total, prior.total);
-      return was && is !== null ? [{ step, was, is, ratio: is / was }] : [];
-    }),
+    stepRates(facts.steps.slice(0, facts.steps.indexOf(last) + 1)).flatMap(
+      ({ step, before: prior }) => {
+        const was = rate(step.previous, prior.previous);
+        const is = rate(step.total, prior.total);
+        return was && is !== null ? [{ step, was, is, ratio: is / was }] : [];
+      },
+    ),
     (a, b) => a.ratio - b.ratio,
   );
   return [
     {
       id: "trend:rate",
       stage: "act",
-      title: `The conversion rate fell${broke ? `, mostly at "${broke.step.label}"` : ""}`,
+      title: `A smaller share of visitors gets to ${facts.unit.many}${broke ? `, mostly at "${broke.step.label}"` : ""}`,
       detail: `${pct(before)} the period before, ${pct(now)} now.${broke ? ` At "${broke.step.label}", ${pct(broke.was)} used to go on and now ${pct(broke.is)} do.` : ""}`,
       evidence: facts.steps.map(
         (s) => `${s.label}: ${int(s.previous)} to ${int(s.total)}`,
@@ -241,7 +252,7 @@ function fellSinceLastMonth(facts: SiteFacts): Cause[] {
         "Check the change log in SEO Lab for edits in that period.",
       ],
       url: null,
-      lost,
+      lost: lost * facts.unit.worth,
       confidence: "strong",
     },
   ];

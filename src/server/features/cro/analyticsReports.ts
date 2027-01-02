@@ -6,6 +6,7 @@ import {
 } from "@/server/features/ga4/services/Ga4PageBatch";
 import { allOf } from "@/server/features/ga4/services/Ga4PageFilters";
 import { AppError } from "@/server/lib/errors";
+import { pickAudience, type AudienceChoice } from "@/shared/cro/audience";
 import type { PaidRow } from "@/shared/cro/types";
 
 // Reads the funnel from Analytics. Everything is counted in visits that
@@ -15,8 +16,8 @@ import type { PaidRow } from "@/shared/cro/types";
 
 // Analytics allows ten reports at once per property; leave room for others.
 const AT_ONCE = 6;
-export const CRO_DAYS = 28;
 
+export type Range = { start: string; end: string };
 export const num = (v: Ga4Row[string] | undefined) => Number(v ?? 0);
 export const str = (v: Ga4Row[string] | undefined) => String(v ?? "");
 
@@ -24,14 +25,70 @@ export const inList = (fieldName: string, values: string[]) => ({
   filter: { fieldName, inListFilter: { values } },
 });
 export const not = (expression: unknown) => ({ notExpression: expression });
-export const onSite = (domain: string) =>
+const onSite = (domain: string) =>
   inList("hostName", [domain, `www.${domain}`]);
+
+/** How the person looking has narrowed the visits. */
+export type CroView = {
+  audience: AudienceChoice;
+  /** A name from sources.ts, or null for every source. */
+  source: string | null;
+  days: 28 | 90;
+};
+
+/** Who visited, and the filter that keeps every other report to them. */
+export async function readAudience(
+  projectId: string,
+  domain: string,
+  view: CroView,
+) {
+  const site = onSite(domain);
+  const { range, rows } = await reports(
+    projectId,
+    view.days,
+    [
+      {
+        dimensions: ["country", "sessionSourceMedium"],
+        metrics: ["sessions", "engagedSessions"],
+        dimensionFilter: site,
+        orderMetric: "sessions",
+        limit: 2000,
+      },
+    ],
+    1,
+  );
+  const audience = pickAudience(
+    (rows[0] ?? []).map((r) => ({
+      country: str(r.country),
+      sourceMedium: str(r.sessionSourceMedium),
+      sessions: num(r.sessions),
+      engaged: num(r.engagedSessions),
+    })),
+    view.audience,
+  );
+  const source = audience.sources.find((s) => s.name === view.source);
+  return {
+    range,
+    audience,
+    site,
+    filter: allOf(
+      site,
+      ...(audience.keep ? [inList("country", audience.keep)] : []),
+      ...(view.audience !== "all" && audience.teamValues.length > 0
+        ? [not(inList("sessionSourceMedium", audience.teamValues))]
+        : []),
+      ...(view.source
+        ? [inList("sessionSourceMedium", source?.values ?? ["(none)"])]
+        : []),
+    ),
+  };
+}
 
 /** `needed`: how many of the first reports nothing can be said without. A
  *  failed read must never look like "nobody converted". */
 export async function reports(
   projectId: string,
-  period: number | { start: string; end: string },
+  period: number | Range,
   specs: PageReportSpec[],
   needed: number,
 ) {

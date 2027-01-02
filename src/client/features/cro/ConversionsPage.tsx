@@ -1,32 +1,43 @@
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
+import {
+  keepPreviousData,
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { ChartLineIcon, FunnelIcon, WarningIcon } from "@phosphor-icons/react";
 import {
-  Btn,
   btnClass,
   PageFrame,
   PageHead,
   Panel,
-  PanelHead,
   SectionMessage,
   Seg,
 } from "@/client/components/optic";
 import { getStandardErrorMessage } from "@/client/lib/error-messages";
 import { saveCroSettings } from "@/serverFunctions/cro";
+import { offerCauses } from "@/shared/cro/insights";
+import { rankCauses } from "@/shared/cro/rank";
 import type { SiteType } from "@/shared/cro/types";
 import { CauseList } from "./CauseList";
-import { croSiteQuery, type Site } from "./queries";
+import { FilterBar } from "./FilterBar";
 import {
-  BehaviourTable,
+  croSiteKey,
+  croOfferQuery,
+  croSiteQuery,
+  type CroSearch,
+  type ReadySite,
+} from "./queries";
+import { GoalPanel, Missing, OpenPage, WhoPanel } from "./SitePanels";
+import { BehaviourTable, PaidTable, ProductsTable } from "./DetailTables";
+import {
+  CountriesTable,
   FunnelPanel,
   PagesTable,
-  PaidTable,
-  ProductsTable,
   SourcesTable,
 } from "./SiteTables";
-
-type ReadySite = Extract<Site, { ready: true }>;
 
 const VIEWS = [
   { value: "causes", label: "Causes" },
@@ -36,15 +47,25 @@ const VIEWS = [
 type View = (typeof VIEWS)[number]["value"];
 
 /** Why visitors don't convert: causes first, the numbers behind them after. */
-export function ConversionsPage({ projectId }: { projectId: string }) {
-  const query = useQuery(croSiteQuery(projectId));
+export function ConversionsPage({
+  projectId,
+  search,
+}: {
+  projectId: string;
+  search: CroSearch;
+}) {
+  const query = useQuery({
+    ...croSiteQuery(projectId, search),
+    // Another filter keeps the old numbers up, faded, until the new ones land.
+    placeholderData: keepPreviousData,
+  });
   const site = query.data;
   return (
     <PageFrame
       head={
         <PageHead
           title="Conversions"
-          description="Where visitors get lost, why, and what it costs you. Last 28 days."
+          description="Where visitors get lost, why, and what it costs you."
           actions={
             // Holds its place while loading, so the title row doesn't grow.
             <div className={site?.ready ? undefined : "invisible"}>
@@ -57,7 +78,21 @@ export function ConversionsPage({ projectId }: { projectId: string }) {
         />
       }
     >
-      <div className="grid gap-4">
+      <div className="grid grid-cols-1 gap-4">
+        <div className="px-[var(--o-pad)]">
+          <FilterBar
+            projectId={projectId}
+            search={search}
+            countries={
+              site?.ready
+                ? site.audience.countries.slice(0, 8).map((c) => c.name)
+                : []
+            }
+            sources={
+              site?.ready ? site.audience.sources.map((x) => x.name) : []
+            }
+          />
+        </div>
         {query.isPending ? (
           <Panel>
             <SectionMessage
@@ -107,7 +142,15 @@ export function ConversionsPage({ projectId }: { projectId: string }) {
             </SectionMessage>
           </Panel>
         ) : null}
-        {site?.ready ? <Ready projectId={projectId} site={site} /> : null}
+        {site?.ready ? (
+          <div
+            className="grid grid-cols-1 gap-4 transition-opacity"
+            style={{ opacity: query.isPlaceholderData ? 0.5 : 1 }}
+            aria-busy={query.isPlaceholderData}
+          >
+            <Ready projectId={projectId} site={site} search={search} />
+          </div>
+        ) : null}
       </div>
     </PageFrame>
   );
@@ -125,7 +168,7 @@ function SiteTypeSwitch({
     mutationFn: (siteType: SiteType) =>
       saveCroSettings({ data: { projectId, siteType } }),
     onSuccess: () =>
-      client.invalidateQueries({ queryKey: croSiteQuery(projectId).queryKey }),
+      client.invalidateQueries({ queryKey: croSiteKey(projectId) }),
   });
   return (
     <Seg
@@ -141,9 +184,28 @@ function SiteTypeSwitch({
   );
 }
 
-function Ready({ projectId, site }: { projectId: string; site: ReadySite }) {
+function Ready({
+  projectId,
+  site,
+  search,
+}: {
+  projectId: string;
+  site: ReadySite;
+  search: CroSearch;
+}) {
   const [view, setView] = useState<View>("causes");
   const siteUrl = `https://${site.setup.domain}`;
+  const offers = useQueries({
+    queries: site.busiest.map((page) => croOfferQuery(projectId, page)),
+  });
+  const reads = offers.flatMap(({ data }, i) => {
+    const page = site.busiest[i];
+    return data && page ? [{ page, read: data }] : [];
+  });
+  const causes = rankCauses([
+    ...site.causes,
+    ...offerCauses(site.siteType, reads),
+  ]);
   return (
     <>
       <Seg
@@ -154,23 +216,43 @@ function Ready({ projectId, site }: { projectId: string; site: ReadySite }) {
       />
       {view === "causes" ? (
         <>
-          <FunnelPanel steps={site.steps} />
+          <WhoPanel site={site} />
+          <FunnelPanel steps={site.steps} days={site.view.days} />
           <CauseList
             projectId={projectId}
-            causes={site.causes}
+            causes={causes}
+            reading={offers.some((offer) => offer.isPending)}
             siteUrl={siteUrl}
-            openPages
+            openPages={search}
+            days={site.view.days}
             empty="Every step, device, page and source holds up, or there are too few visits to tell. Open a page below to look closer."
           />
-          <OpenPage projectId={projectId} domain={site.setup.domain} />
+          <OpenPage
+            projectId={projectId}
+            domain={site.setup.domain}
+            search={search}
+          />
           <GoalPanel projectId={projectId} site={site} />
           <Missing projectId={projectId} site={site} />
         </>
       ) : null}
       {view === "traffic" ? (
         <>
-          <PagesTable projectId={projectId} pages={site.pages} />
-          <SourcesTable sources={site.sources} />
+          <SourcesTable steps={site.steps} sources={site.sources} />
+          <PagesTable
+            id="cro-kinds"
+            title="By kind of page"
+            pages={site.kinds}
+            unit={site.unit}
+          />
+          <PagesTable
+            id="cro-pages"
+            title="Is it the page or the traffic?"
+            pages={site.pages}
+            unit={site.unit}
+            open={{ projectId, search }}
+          />
+          <CountriesTable countries={site.audience.countries} />
           {site.adQueries.length > 0 ? (
             <PaidTable
               id="cro-queries"
@@ -201,142 +283,5 @@ function Ready({ projectId, site }: { projectId: string; site: ReadySite }) {
         </>
       ) : null}
     </>
-  );
-}
-
-function OpenPage({
-  projectId,
-  domain,
-}: {
-  projectId: string;
-  domain: string;
-}) {
-  const navigate = useNavigate();
-  const [typed, setTyped] = useState("");
-  return (
-    <Panel labelledBy="cro-open">
-      <PanelHead id="cro-open" title="Look closely at one page" />
-      <form
-        className="flex flex-wrap gap-2 px-[var(--o-pad)] pb-[var(--o-pad)]"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const page = typed.trim();
-          if (page)
-            void navigate({
-              to: "/p/$projectId/conversions",
-              params: { projectId },
-              search: { page },
-            });
-        }}
-      >
-        <input
-          className="o-input min-w-[200px] flex-1"
-          value={typed}
-          onChange={(event) => setTyped(event.target.value)}
-          placeholder={`https://${domain}/your-page`}
-          aria-label="Page address"
-        />
-        <Btn type="submit" variant="primary" disabled={typed.trim() === ""}>
-          Diagnose
-        </Btn>
-      </form>
-    </Panel>
-  );
-}
-
-function GoalPanel({
-  projectId,
-  site,
-}: {
-  projectId: string;
-  site: ReadySite;
-}) {
-  const client = useQueryClient();
-  const save = useMutation({
-    mutationFn: (goalEvent: string | null) =>
-      saveCroSettings({ data: { projectId, goalEvent } }),
-    onSuccess: () =>
-      client.invalidateQueries({ queryKey: croSiteQuery(projectId).queryKey }),
-  });
-  return (
-    <Panel labelledBy="cro-goal">
-      <PanelHead id="cro-goal" title="What counts as a conversion" />
-      <div className="grid gap-2 px-[var(--o-pad)] pb-[var(--o-pad)] text-[13px]">
-        <p>
-          Counting visits with:{" "}
-          <b className="font-medium">
-            {site.goals.join(", ") || "nothing yet"}
-          </b>
-        </p>
-        <select
-          className="o-input max-w-[320px]"
-          aria-label="Conversion event"
-          value={site.setup.goalEvent ?? ""}
-          disabled={save.isPending}
-          onChange={(event) => save.mutate(event.target.value || null)}
-        >
-          <option value="">
-            {site.siteType === "ecommerce"
-              ? "Purchases"
-              : "Key events from Analytics"}
-          </option>
-          {site.events.map((event) => (
-            <option key={event} value={event}>
-              {event}
-            </option>
-          ))}
-        </select>
-      </div>
-    </Panel>
-  );
-}
-
-/** Sources that would make the diagnosis sharper and aren't there yet. */
-function Missing({ projectId, site }: { projectId: string; site: ReadySite }) {
-  const gaps = [
-    ...(!site.setup.clarity.connected
-      ? [
-          "Microsoft Clarity: dead clicks, angry clicks, scroll depth and errors.",
-        ]
-      : site.setup.clarity.error
-        ? [`Microsoft Clarity: ${site.setup.clarity.error}`]
-        : []),
-    ...(!site.seen.sections
-      ? [
-          "The section script: which section people stop at, which buttons they press and the form field they give up on.",
-        ]
-      : []),
-    ...(!site.seen.adQueries
-      ? [
-          "Google Ads linked to Analytics: which paid searches land on the wrong page.",
-        ]
-      : []),
-    ...(site.siteType === "ecommerce" && !site.seen.marketPrices
-      ? [
-          "Market prices: Google shows them in Merchant Center for products with a GTIN.",
-        ]
-      : []),
-  ];
-  if (gaps.length === 0) return null;
-  return (
-    <Panel labelledBy="cro-missing">
-      <PanelHead id="cro-missing" title="What we can't see yet" />
-      <div className="grid gap-3 px-[var(--o-pad)] pb-[var(--o-pad)] text-[13px]">
-        <ul className="grid gap-1 text-[var(--o-ink-2)]">
-          {gaps.map((gap) => (
-            <li key={gap}>- {gap}</li>
-          ))}
-        </ul>
-        <div>
-          <Link
-            to="/p/$projectId/settings/integrations"
-            params={{ projectId }}
-            className={btnClass("secondary", "sm")}
-          >
-            Set these up
-          </Link>
-        </div>
-      </div>
-    </Panel>
   );
 }

@@ -5,7 +5,16 @@ import { wrongAudience } from "./match";
 import { rankCauses } from "./rank";
 import { conversionsText, int, pct, rate, shortfall, sumBy } from "./stats";
 import type { Cause, PaidRow, SiteFacts } from "./types";
-import { judgePages, judgeSources } from "./verdict";
+import { recordingCauses } from "./insights";
+import { sourceCauses } from "./sourceCauses";
+import {
+  inUnits,
+  judge,
+  pageKind,
+  regroup,
+  STAYED,
+  type JudgedPage,
+} from "./unit";
 
 const MAX_PAGES = 5;
 
@@ -13,7 +22,10 @@ function tracking(facts: SiteFacts): Cause[] {
   const visits = facts.steps[0]?.total ?? 0;
   const conversions = facts.steps.at(-1)?.total ?? 0;
   const causes: Cause[] = [];
-  if (facts.goals.length === 0 || (visits >= 300 && conversions === 0))
+  if (
+    facts.goals.length === 0 ||
+    (visits >= 300 && conversions === 0 && facts.unit.kind === "engaged")
+  )
     causes.push({
       id: "measure:none",
       stage: "measure",
@@ -55,64 +67,65 @@ function tracking(facts: SiteFacts): Cause[] {
   return causes;
 }
 
-function pagesAndSources(facts: SiteFacts): Cause[] {
-  const pages = judgePages(facts.cells)
-    .filter((p) => p.verdict === "page" || p.verdict === "match")
-    .slice(0, MAX_PAGES)
-    .map((p): Cause => {
-      const numbers = `${conversionsText(p.conversions)} from ${int(p.sessions)} visits. With these visitors it should bring about ${int(p.expected)}.`;
-      return p.source
-        ? {
-            id: `match:${p.page}`,
-            stage: "arrive",
-            title: `${p.page} doesn't fit what ${p.source.name} visitors expect`,
-            detail: `${numbers} Other visitors convert normally here, so the page works. It is the promise and the page that don't match.`,
-            evidence: [
-              `${p.source.name}: ${conversionsText(p.source.conversions)} from ${int(p.source.sessions)} visits`,
-            ],
-            fixes: [
-              "Open the page's diagnosis and compare its headline with the ad or search.",
-              "Repeat the ad's words, price and offer at the top, or send them to a page that does.",
-            ],
-            url: p.page,
-            lost: p.lost,
-            confidence: "strong",
-          }
-        : {
-            id: `page:${p.page}`,
-            stage: "look",
-            title: `${p.page} loses visitors whoever sends them`,
-            detail: `${numbers} It falls short across sources, so the page itself is the problem.`,
-            evidence: [],
-            fixes: [
-              "Open the page's diagnosis to see the section, offer or form that loses them.",
-            ],
-            url: p.page,
-            lost: p.lost,
-            confidence: "strong",
-          };
-    });
-  const sources = judgeSources(facts.cells)
-    .filter((s) => s.lost !== null)
-    .map(
-      (s): Cause => ({
-        id: `source:${s.source}`,
+const bad = (p: JudgedPage) => p.verdict === "page" || p.verdict === "match";
+
+function pageCause(p: JudgedPage, facts: SiteFacts): Cause {
+  const unit = p.by === "stayed" ? STAYED : facts.unit;
+  const numbers = `${inUnits(p.conversions, unit)} from ${int(p.sessions)} visits. With these visitors it should be about ${int(p.expected)}.`;
+  const common = {
+    url: p.page.startsWith("/") ? p.page : null,
+    lost: p.lost !== null && p.lost >= 1 ? p.lost : null,
+    confidence: p.by === "unit" ? ("strong" as const) : ("likely" as const),
+  };
+  return p.source
+    ? {
+        id: `match:${p.page}`,
         stage: "arrive",
-        title: `${s.source} brings visitors who rarely convert, on any page`,
-        detail: `${pct(rate(s.conversions, s.sessions))} convert, less than half of everyone else. Changing pages won't fix that: it is who is being reached.`,
+        title:
+          p.by === "stayed"
+            ? `${p.source.name} visitors leave ${p.page} without doing anything`
+            : `${p.page} doesn't fit what ${p.source.name} visitors expect`,
+        detail: `${numbers} Visitors from elsewhere do fine here, so the page works. What doesn't match is the promise that brings these.`,
         evidence: [
-          `${conversionsText(s.conversions)} from ${int(s.sessions)} visits`,
+          `${p.source.name}: ${inUnits(p.source.conversions, unit)} from ${int(p.source.sessions)} visits`,
         ],
         fixes: [
-          "Narrow the audience, keywords or placements.",
-          "If it is meant to reach people early, judge it on sign-ups or return visits instead.",
+          "Open the page's diagnosis and compare its first screen with the ad or search.",
+          "Repeat the ad's words, price and offer at the top, or send them to a page that does.",
         ],
-        url: null,
-        lost: s.lost,
-        confidence: "likely",
-      }),
-    );
-  return [...pages, ...sources];
+        ...common,
+      }
+    : {
+        id: `page:${p.page}`,
+        stage: "look",
+        title:
+          p.by === "stayed"
+            ? `People leave ${p.page} without doing anything`
+            : `${p.page} loses visitors whoever sends them`,
+        detail: `${numbers} It falls short across sources, so the page itself is the problem.`,
+        evidence: [],
+        fixes: [
+          "Open the page's diagnosis to see the offer, section or step that loses them.",
+        ],
+        ...common,
+      };
+}
+
+/** Kinds of page first: one template is often behind many weak pages. */
+function pageCausesOf(facts: SiteFacts): Cause[] {
+  const goals = facts.steps.at(-1)?.total ?? 0;
+  const kinds = judge(
+    regroup(facts.cells, (c) => pageKind(c.page)),
+    facts.unit,
+    goals,
+  ).filter((k) => bad(k) && k.page !== "Cart and account");
+  return [
+    ...kinds.slice(0, 2).map((k) => pageCause(k, facts)),
+    ...judge(facts.cells, facts.unit, goals)
+      .filter(bad)
+      .slice(0, MAX_PAGES)
+      .map((p) => pageCause(p, facts)),
+  ];
 }
 
 const named = (rows: PaidRow[]) =>
@@ -302,12 +315,12 @@ function siteSearch(facts: SiteFacts): Cause[] {
 }
 
 export function siteCauses(facts: SiteFacts): Cause[] {
-  const conversions = facts.steps.at(-1)?.total ?? 0;
+  const visits = facts.steps[0]?.total ?? 0;
   return rankCauses([
+    ...recordingCauses(facts),
     ...tracking(facts),
-    // Without conversions there is nothing to compare pages or sources by.
-    ...(conversions > 0
-      ? [...funnelCauses(facts), ...pagesAndSources(facts)]
+    ...(visits > 0
+      ? [...funnelCauses(facts), ...sourceCauses(facts), ...pageCausesOf(facts)]
       : []),
     ...paidClicks(facts),
     ...products(facts),

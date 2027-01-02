@@ -7,6 +7,9 @@ import { pageHead } from "@/client/lib/pageHead";
 const searchSchema = z.object({
   /** One page's diagnosis instead of the whole site's. */
   page: z.string().max(600).optional().catch(undefined),
+  visitors: z.string().min(1).max(80).optional().catch(undefined),
+  source: z.string().min(1).max(40).optional().catch(undefined),
+  days: z.literal(90).optional().catch(undefined),
 });
 
 export const Route = createFileRoute("/_app/p/$projectId/conversions")({
@@ -17,14 +20,15 @@ export const Route = createFileRoute("/_app/p/$projectId/conversions")({
 
 function ConversionsRoute() {
   const { projectId } = Route.useParams();
-  const { page } = Route.useSearch();
-  return page ? (
+  const search = Route.useSearch();
+  return search.page ? (
     <PageDiagnosis
-      key={`${projectId}:${page}`}
+      key={`${projectId}:${search.page}`}
       projectId={projectId}
-      page={page}
+      page={search.page}
+      search={search}
     />
   ) : (
-    <ConversionsPage key={projectId} projectId={projectId} />
+    <ConversionsPage key={projectId} projectId={projectId} search={search} />
   );
 }

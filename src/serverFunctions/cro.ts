@@ -6,7 +6,9 @@ import { requireProjectContext } from "@/serverFunctions/middleware";
 import {
   addCroRivalsSchema,
   connectClaritySchema,
+  croOfferSchema,
   croPageSchema,
+  croProjectSchema,
   croSiteSchema,
   removeCroRivalSchema,
   saveCroSettingsSchema,
@@ -27,11 +29,13 @@ async function answer<T>(run: Promise<T>) {
 export const getCroSite = createServerFn({ method: "POST" })
   .middleware(requireProjectContext)
   .validator(croSiteSchema)
-  .handler(({ context }) => answer(CroService.getSite(context.projectId)));
+  .handler(({ context, data }) =>
+    answer(CroService.getSite(context.projectId, data.view)),
+  );
 
 export const getCroSetup = createServerFn({ method: "POST" })
   .middleware(requireProjectContext)
-  .validator(croSiteSchema)
+  .validator(croProjectSchema)
   .handler(({ context }) => CroService.getSetup(context.projectId));
 
 export const getCroPage = createServerFn({ method: "POST" })
@@ -43,8 +47,17 @@ export const getCroPage = createServerFn({ method: "POST" })
         projectId: context.projectId,
         page: data.page,
         adText: data.adText,
+        view: data.view,
       }),
     ),
+  );
+
+/** One page per call: a store's page is heavy, and a run has a limit. */
+export const getCroOffer = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(croOfferSchema)
+  .handler(({ context, data }) =>
+    CroService.getOffer(context.projectId, data.page),
   );
 
 export const addCroRivals = createServerFn({ method: "POST" })
@@ -79,7 +92,7 @@ export const connectClarity = createServerFn({ method: "POST" })
 
 export const disconnectClarity = createServerFn({ method: "POST" })
   .middleware(requireProjectContext)
-  .validator(croSiteSchema)
+  .validator(croProjectSchema)
   .handler(async ({ context }) => {
     await ClarityService.disconnect(context.projectId);
     return { ok: true as const };

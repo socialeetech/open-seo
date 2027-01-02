@@ -1,4 +1,4 @@
-import type { Goals } from "@/server/features/cro/goals";
+import { COMMERCE, type Goals } from "@/server/features/cro/goals";
 import {
   FREE_CAMPAIGNS,
   inList,
@@ -6,19 +6,35 @@ import {
   NO_VALUE,
   not,
   num,
-  onSite,
   paid,
   pair,
   reports,
   str,
+  type Range,
 } from "@/server/features/cro/analyticsReports";
+import { mergeCells } from "@/server/features/cro/siteAnalytics";
+import type { Ga4Row } from "@/server/features/ga4/services/Ga4PageBatch";
 import { allOf } from "@/server/features/ga4/services/Ga4PageFilters";
-import type { Cell, Counts, PaidRow } from "@/shared/cro/types";
+import { sourceName } from "@/shared/cro/sources";
+import { sumBy } from "@/shared/cro/stats";
+import type { Cell, Counts, FunnelStep, PaidRow } from "@/shared/cro/types";
+
+/** How far visits that start here get, next to all visits. */
+export type PageStep = {
+  event: string;
+  label: string;
+  here: number;
+  site: number;
+};
 
 export type PageAnalytics = {
   /** This page's visits by source, next to the whole site's. */
   cells: Cell[];
-  devices: Array<Counts & { name: string }>;
+  steps: PageStep[];
+  /** Where people go from here, most followed first. */
+  next: Array<{ page: string; views: number }>;
+  views: number;
+  devices: Array<Counts & { name: string; engaged: number }>;
   queries: PaidRow[];
   campaigns: PaidRow[];
   form: { starts: number; submits: number };
@@ -30,35 +46,63 @@ export type PageAnalytics = {
   }>;
 };
 
+/** The site's funnel, as the unit picker reads it. */
+export const asFunnel = (steps: PageStep[]): FunnelStep[] =>
+  steps.map(({ event, label, site }) => ({
+    event,
+    label,
+    total: site,
+    mobile: 0,
+    desktop: 0,
+    previous: 0,
+  }));
+
 /** Stands for every other page when one page is judged. */
 const REST = "(rest of the site)";
 
 export async function readPageAnalytics(input: {
   projectId: string;
-  domain: string;
   path: string;
+  range: Range;
+  site: unknown;
   goals: Goals;
   /** The script's event names and its custom dimension. */
   script: { events: string[]; dimension: string };
 }): Promise<PageAnalytics> {
-  const { projectId, domain, path, goals, script } = input;
-  const site = onSite(domain);
+  const { projectId, path, range, site, goals, script } = input;
   const wins = goals.goals.length > 0 ? goals.goals : ["(none)"];
+  const store = goals.siteType === "ecommerce";
+  const middle: Array<[string, string]> = store
+    ? COMMERCE.slice(0, -1)
+    : [
+        ["user_engagement", "Stayed to read"],
+        ["form_start", "Started a form"],
+      ];
   const bare = path.length > 1 ? path.replace(/\/+$/, "") : path;
   const paths = [...new Set([path, bare, `${bare}/`])];
   const landed = inList("landingPage", paths);
   const onPage = inList("pagePath", paths);
-  const source = ["sessionDefaultChannelGroup"];
+  const source = ["sessionSourceMedium"];
+  const events = (where: unknown[], names: string[], dimensions: string[]) => ({
+    dimensions: ["eventName", ...dimensions],
+    metrics: ["sessions"],
+    dimensionFilter: allOf(site, ...where, inList("eventName", names)),
+    orderMetric: "sessions",
+    limit: 300,
+  });
+  const names = middle.map(([event]) => event);
   const { rows } = await reports(
     projectId,
-    goals.range,
+    range,
     [
       ...pair(
-        { dimensions: source, limit: 30, dimensionFilter: landed },
+        { dimensions: source, limit: 100, dimensionFilter: landed },
         site,
         wins,
       ),
-      ...pair({ dimensions: source, limit: 30 }, site, wins),
+      ...pair({ dimensions: source, limit: 100 }, site, wins),
+      events([landed], names, source),
+      events([], names, source),
       ...pair(
         { dimensions: ["deviceCategory"], dimensionFilter: landed },
         site,
@@ -85,14 +129,32 @@ export async function readPageAnalytics(input: {
         site,
         wins,
       ),
+      events([onPage], ["form_start", "form_submit"], []),
       {
-        dimensions: ["eventName"],
-        metrics: ["sessions"],
+        dimensions: ["pagePath"],
+        metrics: ["screenPageViews"],
         dimensionFilter: allOf(
           site,
-          onPage,
-          inList("eventName", ["form_start", "form_submit"]),
+          {
+            filter: {
+              fieldName: "pageReferrer",
+              stringFilter: {
+                matchType: "FULL_REGEXP",
+                value: `https?://[^/]+${bare.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/?([?#].*)?`,
+              },
+            },
+          },
+          not(onPage),
         ),
+        orderMetric: "screenPageViews",
+        limit: 8,
+      },
+      {
+        dimensions: ["pagePath"],
+        metrics: ["screenPageViews"],
+        dimensionFilter: allOf(site, onPage),
+        orderMetric: "screenPageViews",
+        limit: 5,
       },
       {
         dimensions: ["eventName", script.dimension],
@@ -106,25 +168,45 @@ export async function readPageAnalytics(input: {
         limit: 250,
       },
     ],
-    4,
+    6,
   );
-  const cellsOf = (at: number, page: string): Cell[] =>
-    joined(rows[at], rows[at + 1], source).map(({ row, ...counts }) => ({
-      ...counts,
-      page,
-      source: str(row.sessionDefaultChannelGroup),
-    }));
-  const here = cellsOf(0, path);
-  const rest = cellsOf(2, REST).map((all) => {
+  const stepsOf = (at: number, event: string) =>
+    (rows[at] ?? []).filter((r) => str(r.eventName) === event);
+  const micro = (at: number) =>
+    new Map(
+      stepsOf(at, store ? "add_to_cart" : "form_start").map((r) => [
+        str(r.sessionSourceMedium),
+        num(r.sessions),
+      ]),
+    );
+  const cellsOf = (at: number, microAt: number, page: string): Cell[] => {
+    const carts = micro(microAt);
+    return mergeCells(
+      joined(rows[at], rows[at + 1], source).map(({ row, ...counts }) => ({
+        ...counts,
+        micro: carts.get(str(row.sessionSourceMedium)) ?? 0,
+        page,
+        source: sourceName(str(row.sessionSourceMedium)),
+      })),
+    );
+  };
+  const here = cellsOf(0, 4, path);
+  const everywhere = cellsOf(2, 5, REST);
+  const rest = everywhere.map((all) => {
     const own = here.find((c) => c.source === all.source);
+    const left = (key: "sessions" | "engaged" | "conversions" | "micro") =>
+      Math.max(0, all[key] - (own?.[key] ?? 0));
     return {
       ...all,
-      sessions: Math.max(0, all.sessions - (own?.sessions ?? 0)),
-      conversions: Math.max(0, all.conversions - (own?.conversions ?? 0)),
+      sessions: left("sessions"),
+      engaged: left("engaged"),
+      conversions: left("conversions"),
+      micro: left("micro"),
     };
   });
+  const total = (list: Ga4Row[]) => sumBy(list, (r) => num(r.sessions));
   const forms = new Map(
-    (rows[10] ?? []).map((r) => [str(r.eventName), num(r.sessions)]),
+    (rows[12] ?? []).map((r) => [str(r.eventName), num(r.sessions)]),
   );
   const named = (at: number, field: string): PaidRow[] =>
     paid(
@@ -136,20 +218,43 @@ export async function readPageAnalytics(input: {
     );
   return {
     cells: [...here, ...rest],
-    devices: joined(rows[4], rows[5], ["deviceCategory"]).map(
-      ({ row, sessions, conversions }) => ({
-        name: str(row.deviceCategory),
-        sessions,
-        conversions,
-      }),
+    steps: [
+      {
+        event: "visit",
+        label: "Landed here",
+        here: sumBy(here, (c) => c.sessions),
+        site: sumBy(everywhere, (c) => c.sessions),
+      },
+      ...middle
+        .map(([event, label]) => ({
+          event,
+          label,
+          here: total(stepsOf(4, event)),
+          site: total(stepsOf(5, event)),
+        }))
+        .filter((s) => s.site > 0),
+      {
+        event: store ? "purchase" : "goal",
+        label: store ? "Bought" : "Got in touch",
+        here: sumBy(here, (c) => c.conversions),
+        site: sumBy(everywhere, (c) => c.conversions),
+      },
+    ],
+    next: (rows[13] ?? []).map((r) => ({
+      page: str(r.pagePath),
+      views: num(r.screenPageViews),
+    })),
+    views: sumBy(rows[14] ?? [], (r) => num(r.screenPageViews)),
+    devices: joined(rows[6], rows[7], ["deviceCategory"]).map(
+      ({ row, ...counts }) => ({ ...counts, name: str(row.deviceCategory) }),
     ),
-    queries: named(6, "sessionGoogleAdsQuery"),
-    campaigns: named(8, "sessionCampaignName"),
+    queries: named(8, "sessionGoogleAdsQuery"),
+    campaigns: named(10, "sessionCampaignName"),
     form: {
       starts: forms.get("form_start") ?? 0,
       submits: forms.get("form_submit") ?? 0,
     },
-    items: (rows[11] ?? []).flatMap((r) =>
+    items: (rows[15] ?? []).flatMap((r) =>
       NO_VALUE.has(str(r[script.dimension]))
         ? []
         : [

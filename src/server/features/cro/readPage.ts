@@ -1,8 +1,5 @@
 import { pageFromHtml } from "@/server/features/seo-lab/services/siteHtml";
-import {
-  countWords,
-  htmlToText,
-} from "@/server/features/seo-lab/services/wordpressDiff";
+import { countWords } from "@/server/features/seo-lab/services/wordpressDiff";
 import { isCrawlableUrl } from "@/server/lib/audit/url-policy";
 import { publicFetch } from "@/server/lib/public-fetch";
 import { readBoundedText } from "@/server/lib/scrape";
@@ -29,7 +26,7 @@ const SIGNAL_PATTERNS: Record<Exclude<Signal, "reviews">, RegExp> = {
   delivery_time:
     /(deliver(ed|y)?|ships?|dispatch(ed)?|arrives?)\b.{0,40}\b(\d+\s?(-|to|–)\s?\d+|\d+)\s?(working |business )?(hours?|hrs?|days?)|same.day delivery|next.day delivery/i,
   returns:
-    /\breturns?\b.{0,20}\b(policy|days?|easy|free|within)|\b(easy|free|\d+.days?) returns?\b|money.?back|\brefunds?\b/i,
+    /\breturns?\b.{0,20}\b(days?|easy|free|within)|\b(easy|free|\d+.days?) returns?\b|money.?back|\brefunds?\b/i,
   cash_on_delivery: /cash on delivery|\bCOD\b|pay on delivery/i,
   instalments: /\bEMI\b|instal?lments?|pay later/i,
   warranty: /warranty|guarantee/i,
@@ -46,10 +43,37 @@ const SIGNAL_PATTERNS: Record<Exclude<Signal, "reviews">, RegExp> = {
   trial:
     /free (trial|demo|consultation|quote|audit|sample)|book a (free )?(demo|call|visit|consultation)|request a (demo|quote|callback)/i,
   secure_payment:
-    /secure (payment|checkout)|\bUPI\b|razorpay|paypal|visa|mastercard|payment (methods|options)/i,
+    /secure\b.{0,25}\b(payment|checkout)|\bUPI\b|razorpay|paypal|visa|mastercard|payment (methods|options)/i,
 };
 /** These show in the markup, not in the words. */
 const IN_MARKUP = new Set<Signal>(["video", "chat", "phone"]);
+
+/** The words a person sees. Store themes keep notes in comments and code in
+ *  attributes, both with ">" in them, so tags are matched quote by quote. */
+function visibleText(html: string): string {
+  return html
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(
+      /<(script|style|noscript|svg|template|video)\b[\s\S]*?<\/\1>/gi,
+      " ",
+    )
+    .replace(/<(?:"[^"]*"|'[^']*'|[^>"']){0,4000}>/g, " ")
+    .replace(/&#(\d+);/g, (_, code: string) =>
+      String.fromCodePoint(Math.min(Number(code), 0x10ffff)),
+    )
+    .replace(/&([a-z]+);/gi, (_, name: string) => ENTITIES[name] ?? " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+const ENTITIES: Record<string, string> = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  ndash: "-",
+  rsquo: "'",
+};
 
 type Json = Record<string, unknown>;
 const isRecord = (v: unknown): v is Json =>
@@ -97,6 +121,20 @@ const meta = (html: string, name: string) =>
     "i",
   ).exec(html)?.[1] ?? null;
 
+/** Review apps draw their stars in the browser but leave the numbers on the
+ *  page's own review box. */
+function reviewBox(html: string) {
+  const at = html.indexOf("data-number-of-reviews=");
+  if (at < 0) return { rating: null, reviews: null };
+  const box = html.slice(html.lastIndexOf("<", at), html.indexOf(">", at));
+  const read = (name: string) =>
+    amount(new RegExp(`data-${name}=["']([\\d.]+)`, "i").exec(box)?.[1]);
+  return {
+    rating: read("average-rating"),
+    reviews: read("number-of-reviews"),
+  };
+}
+
 function offerOf(nodes: Json[], html: string) {
   const offer = nodes.find(
     (n) =>
@@ -104,6 +142,7 @@ function offerOf(nodes: Json[], html: string) {
       amount(n["price"] ?? n["lowPrice"]) !== null,
   );
   const ratings = nodes.find((n) => hasType(n, /^AggregateRating$/));
+  const box = reviewBox(html);
   const currency = offer?.["priceCurrency"];
   const availability = nodes
     .filter((n) => hasType(n, /^Offer$/))
@@ -126,37 +165,72 @@ function offerOf(nodes: Json[], html: string) {
       availability.length === 0
         ? null
         : availability.some((a) => !/OutOfStock|SoldOut/i.test(a)),
-    rating: amount(ratings?.["ratingValue"]),
-    reviews: amount(ratings?.["reviewCount"] ?? ratings?.["ratingCount"]),
+    rating: amount(ratings?.["ratingValue"]) ?? box.rating,
+    reviews:
+      amount(ratings?.["reviewCount"] ?? ratings?.["ratingCount"]) ??
+      box.reviews,
   };
 }
 
-/** What a person fills in, in the longest form that isn't search or login. */
+/** What a person fills in, in the longest form that asks who they are. Carts,
+ *  filters, search, login and a newsletter's single field aren't enquiries. */
 function formFields(content: string): number | null {
   const counts = [...content.matchAll(/<form\b[\s\S]*?<\/form>/gi)].flatMap(
     ([form]) => {
-      if (/type=["']?(password|search)|role=["']search/i.test(form)) return [];
-      const inputs = [
+      const fields = [
         ...form.matchAll(/<(input|select|textarea)\b[^>]*>/gi),
       ].filter(
         ([tag]) =>
-          !/type=["']?(hidden|submit|button|radio|image|reset)/i.test(tag),
+          !/type=["']?(hidden|submit|button|radio|image|reset|search)/i.test(
+            tag,
+          ),
       ).length;
-      return inputs > 0 ? [inputs] : [];
+      const asksWho = /type=["']?(email|tel)\b|<textarea/i.test(form);
+      const other = /type=["']?password|\/cart|role=["']search/i.test(form);
+      return asksWho && !other && fields > 1 ? [fields] : [];
     },
   );
   return counts.length > 0 ? Math.max(...counts) : null;
+}
+
+/** Shopify themes wrap each choice (size, colour) in a fieldset or select. */
+function choicesOf(content: string): number {
+  const picker = /<(variant-[a-z]+)\b[\s\S]*?<\/\1>/i.exec(content)?.[0] ?? "";
+  return (
+    (picker.match(/<fieldset\b/gi) ?? picker.match(/<select\b/gi))?.length ?? 0
+  );
+}
+
+function kindOf(nodes: Json[], url: string): PageRead["kind"] {
+  const path = new URL(url).pathname;
+  if (path === "/") return "home";
+  if (
+    nodes.some((n) => hasType(n, /^Product(Group)?$/)) ||
+    /\/(products?|shop|item)\/[^/]+/i.test(path)
+  )
+    return "product";
+  if (/\/(collections?|category|product-category)\//i.test(path))
+    return "collection";
+  return nodes.some((n) => hasType(n, /(Article|BlogPosting)$/)) ||
+    /\/(blogs?|news|insights|articles?)\//i.test(path)
+    ? "article"
+    : "other";
 }
 
 const ACTION =
   /\b(buy|add to (cart|bag)|order|book|get|enquir|inquir|call|contact|start|sign up|apply|request|download|shop|subscribe|whatsapp|quote|visit|enrol)/i;
 
 function buttonsOf(content: string): string[] {
+  // Icons inside a button can be longer than its words.
+  const plain = content.replace(/<svg\b[\s\S]*?<\/svg>/gi, "");
   const labels = [
-    ...content.matchAll(
-      /<(button|a)\b[^>]*>([\s\S]{1,300}?)<\/\1>|<input\b[^>]*type=["']?submit[^>]*value=["']([^"']+)/gi,
+    ...plain.matchAll(
+      /<(button|a)\b[^>]*>([\s\S]{1,600}?)<\/\1>|<input\b[^>]*type=["']?submit[^>]*value=["']([^"']+)/gi,
     ),
-  ].map(([, , inner, value]) => (value ?? htmlToText(inner ?? "")).trim());
+  ].map(([, , inner, value]) =>
+    // Animated buttons hold their label twice.
+    (value ?? visibleText(inner ?? "")).trim().replace(/^(.+) \1$/, "$1"),
+  );
   return [
     ...new Set(labels.filter((l) => l.length < 40 && ACTION.test(l))),
   ].slice(0, 6);
@@ -165,32 +239,34 @@ function buttonsOf(content: string): string[] {
 export function readHtml(html: string, url: string) {
   const item = pageFromHtml({ html, url, lastmod: null });
   const content = item.content?.rendered ?? "";
-  const text = htmlToText(content).slice(0, MAX_TEXT);
+  const text = visibleText(content).slice(0, MAX_TEXT);
   const nodes = structured(html);
-  const offer = offerOf(nodes, html);
+  // Theme code is most of a store's page. What is left is quick to search.
+  const lean = html.replace(
+    /(<(script|style|svg)\b[^>]*>)[\s\S]*?<\/\2>/gi,
+    "$1",
+  );
+  const offer = offerOf(nodes, lean);
   const was =
     /<(?:s|del|strike)\b[^>]*>([\s\S]{1,120}?)<\/(?:s|del|strike)>/i.exec(
       content,
     )?.[1];
-  const wasPrice = was ? amount(htmlToText(was)) : null;
+  const wasPrice = was ? amount(visibleText(was)) : null;
   const signals: Signal[] = SIGNALS.filter(
     (signal) =>
       signal !== "reviews" &&
-      SIGNAL_PATTERNS[signal].test(IN_MARKUP.has(signal) ? html : text),
+      SIGNAL_PATTERNS[signal].test(IN_MARKUP.has(signal) ? lean : text),
   );
   const reviewed =
     offer.rating !== null ||
     offer.reviews !== null ||
-    /\b\d[\d,]* (reviews|ratings)\b/i.test(text);
+    /\b[1-9][\d,]* (reviews|ratings)\b/i.test(text);
+  const kind = kindOf(nodes, url);
   const read: PageRead = {
     url,
-    title: item.yoast_head_json?.title ?? "",
-    heading: item.title?.rendered ?? "",
-    kind: nodes.some((n) => hasType(n, /^Product(Group)?$/))
-      ? "product"
-      : nodes.some((n) => hasType(n, /(Article|BlogPosting)$/))
-        ? "article"
-        : "other",
+    title: visibleText(item.yoast_head_json?.title ?? ""),
+    heading: visibleText(item.title?.rendered ?? ""),
+    kind,
     ...offer,
     wasPrice:
       wasPrice !== null && offer.price !== null && wasPrice > offer.price
@@ -205,11 +281,17 @@ export function readHtml(html: string, url: string) {
     formFields: formFields(content),
     buttons: buttonsOf(content),
     sections: [...content.matchAll(/<h2\b[^>]*>([\s\S]*?)<\/h2>/gi)]
-      .map(([, inner = ""]) => htmlToText(inner).slice(0, 80))
+      .map(([, inner = ""]) => visibleText(inner).slice(0, 80))
       .filter(Boolean)
       .slice(0, 25),
     opening: text.slice(0, OPENING_CHARS),
     words: countWords(text),
+    choices: kind === "product" ? choicesOf(content) : 0,
+    deliveryUnclear:
+      signals.includes("free_delivery") &&
+      /(shipping|delivery)\b.{0,30}\b(calculated|added) at checkout/i.test(
+        text,
+      ),
   };
   return { read, text };
 }
