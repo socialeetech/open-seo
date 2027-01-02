@@ -12,6 +12,9 @@ const ONE_SOURCE_SHARE = 0.7;
 /** ...and the page does at least this well for everyone else. */
 const OTHERS_FINE_SHARE = 0.85;
 const MIN_OTHERS_EXPECTED = 2;
+/** Fewer visits from a source to other pages than this, and everyone else's
+ *  rate stands in for it. */
+const MIN_ELSEWHERE = 100;
 
 export type PageVerdict = {
   page: string;
@@ -37,14 +40,32 @@ function bySource(cells: Cell[]) {
 
 export function judgePages(cells: Cell[]): PageVerdict[] {
   const site = bySource(cells);
+  const total = {
+    sessions: sumBy(cells, (c) => c.sessions),
+    conversions: sumBy(cells, (c) => c.conversions),
+  };
   const pages = new Map<string, Cell[]>();
   for (const c of cells) pages.set(c.page, [...(pages.get(c.page) ?? []), c]);
 
   const verdicts = [...pages].map(([page, rows]): PageVerdict => {
     const sources = rows.map((r) => {
-      const all = site.get(r.source);
+      // Against the other pages, never itself: an ad that sends everyone to one
+      // page would look normal there, however badly it does.
+      const own = site.get(r.source);
+      const elsewhere = {
+        sessions: (own?.sessions ?? 0) - r.sessions,
+        conversions: (own?.conversions ?? 0) - r.conversions,
+      };
+      const compare =
+        elsewhere.sessions >= MIN_ELSEWHERE
+          ? elsewhere
+          : {
+              sessions: total.sessions - sumBy(rows, (x) => x.sessions),
+              conversions:
+                total.conversions - sumBy(rows, (x) => x.conversions),
+            };
       const usual =
-        all && all.sessions > 0 ? all.conversions / all.sessions : 0;
+        compare.sessions > 0 ? compare.conversions / compare.sessions : 0;
       return { ...r, expected: r.sessions * usual };
     });
     const conversions = sumBy(rows, (r) => r.conversions);
@@ -91,34 +112,5 @@ export function judgePages(cells: Cell[]): PageVerdict[] {
   return sort(
     verdicts,
     (a, b) => (b.lost ?? 0) - (a.lost ?? 0) || b.sessions - a.sessions,
-  );
-}
-
-export type SourceVerdict = {
-  source: string;
-  sessions: number;
-  conversions: number;
-  /** Conversions missing against the rest of the site, or null when it holds. */
-  lost: number | null;
-};
-
-/** Sources whose visitors convert far worse than everyone else, everywhere. */
-export function judgeSources(cells: Cell[]): SourceVerdict[] {
-  const totals = bySource(cells);
-  const sessions = sumBy(cells, (c) => c.sessions);
-  const conversions = sumBy(cells, (c) => c.conversions);
-  return sort(
-    [...totals].map(([source, t]) => {
-      const others = sessions - t.sessions;
-      const usual = others > 0 ? (conversions - t.conversions) / others : 0;
-      // Half the usual rate is normal for colder traffic, so only a wider gap
-      // counts.
-      return {
-        source,
-        ...t,
-        lost: shortfall(t.conversions, t.sessions * usual * 0.5),
-      };
-    }),
-    (a, b) => b.sessions - a.sessions,
   );
 }

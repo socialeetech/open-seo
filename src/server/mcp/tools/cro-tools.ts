@@ -44,6 +44,28 @@ const diagnosisInput = {
     .describe(
       "With page: the words of an ad that leads to it, to check its promises against the page.",
     ),
+  visitors: z
+    .string()
+    .trim()
+    .min(1)
+    .max(80)
+    .optional()
+    .describe(
+      "people (default) leaves out bot waves and staff. all keeps everything. Or one country's name, like India.",
+    ),
+  source: z
+    .string()
+    .trim()
+    .min(1)
+    .max(40)
+    .optional()
+    .describe(
+      "One source only, by a name from the result's audience.sources, like Meta ads or Google search.",
+    ),
+  days: z
+    .union([z.literal(28), z.literal(90)])
+    .optional()
+    .describe("28 (default), or 90 for a site with few sales."),
 } as const;
 
 export const getConversionDiagnosisTool = {
@@ -51,7 +73,7 @@ export const getConversionDiagnosisTool = {
   config: {
     title: "Diagnose conversions",
     description:
-      "Find out why visitors don't convert. For the whole site: the funnel by step and device, which pages and sources lose people, whether the page or the traffic is to blame, ad searches from the wrong audience, products priced above the market, and broken browsers. For one page: whether its searches and ads match what it says, the section where people stop, unpressed buttons, abandoned form fields, and its price and offer against saved rival pages. Causes are ranked by conversions lost over 28 days, each with evidence and fixes. Ecommerce and lead sites are judged by their own funnel. Reads Analytics, Search Console, Microsoft Clarity and Merchant Center where connected. Uses no credits. Record what to do with add_seo_task.",
+      "Find out why visitors don't convert. For the whole site: the funnel by step and device, which pages and sources lose people, whether the page or the traffic is to blame, ad searches from the wrong audience, products priced above the market, and broken browsers. For one page: whether its searches and ads match what it says, the section where people stop, unpressed buttons, abandoned form fields, and its price and offer against saved rival pages. Bot waves and staff are left out unless visitors says otherwise. Causes are ranked by conversions lost, each with evidence and fixes. Ecommerce and lead sites are judged by their own funnel. Reads Analytics, Search Console, Microsoft Clarity and Merchant Center where connected. Uses no credits. Record what to do with add_seo_task.",
     inputSchema: diagnosisInput,
     outputSchema,
     annotations: {
@@ -63,6 +85,11 @@ export const getConversionDiagnosisTool = {
   handler: withMcpProjectAuth(
     async (args: z.infer<z.ZodObject<typeof diagnosisInput>>, context) => {
       const { projectId } = args;
+      const view = {
+        audience: args.visitors ?? "people",
+        source: args.source ?? null,
+        days: args.days ?? 28,
+      };
       const meta = buildProjectMeta(
         context,
         projectId,
@@ -73,6 +100,7 @@ export const getConversionDiagnosisTool = {
           projectId,
           page: args.page,
           adText: args.adText ?? null,
+          view,
         });
         const notes = [
           result.problem && `Analytics wasn't read: ${result.problem.message}`,
@@ -90,7 +118,7 @@ export const getConversionDiagnosisTool = {
           structuredContent: { ...result, live },
         });
       }
-      const site = await CroService.getSite(projectId);
+      const site = await CroService.getSite(projectId, view);
       if (!site.ready)
         return mcpResponse({
           text: `Conversions can't be diagnosed yet. ${site.problem.message}`,
@@ -103,8 +131,13 @@ export const getConversionDiagnosisTool = {
       return mcpResponse({
         text: [
           `${site.siteType} site, ${site.range.start} to ${site.range.end}. Conversion: ${site.goals.join(", ") || "none set"}.`,
+          `${site.audience.kept} of ${site.audience.recorded} recorded visits counted (${site.view.audience}${site.view.source ? `, ${site.view.source} only` : ""}).${site.unit.tooFew ? ` Too few conversions to compare pages by, so they are judged by ${site.unit.many}.` : ""}`,
           `Visits by step: ${funnel}`,
+          `By source: ${site.sources.map((s) => `${s.source} ${s.sessions} visits, ${s.engaged} stayed, ${s.steps.join("/")} by step, ${Math.round(s.revenue)} revenue`).join("; ")}`,
           causesText(site.causes),
+          site.busiest.length > 0
+            ? `Next, call this again with page for the busiest ones, to check what they offer: ${site.busiest.join(", ")}`
+            : "",
         ].join("\n\n"),
         meta,
         structuredContent: { ok: true, ...site },
@@ -152,6 +185,7 @@ export const compareCompetitorPagesTool = {
         projectId,
         page,
         adText: null,
+        view: { audience: "people", source: null, days: 28 },
       });
       return mcpResponse({
         text: [

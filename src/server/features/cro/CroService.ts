@@ -1,14 +1,23 @@
 import { sort } from "remeda";
-import { CRO_DAYS } from "@/server/features/cro/analyticsReports";
-import { readGoals, type Goals } from "@/server/features/cro/goals";
 import {
+  inList,
+  not,
+  num,
+  readAudience,
+  reports,
+  type CroView,
+} from "@/server/features/cro/analyticsReports";
+import { readGoals } from "@/server/features/cro/goals";
+import {
+  asFunnel,
   readPageAnalytics,
   type PageAnalytics,
 } from "@/server/features/cro/pageAnalytics";
 import { readSiteAnalytics } from "@/server/features/cro/siteAnalytics";
 import { ClarityService } from "@/server/features/cro/ClarityService";
 import { CroRepository } from "@/server/features/cro/CroRepository";
-import { readPage } from "@/server/features/cro/readPage";
+import { busiestPages, readOwnPage } from "@/server/features/cro/livePages";
+import { withMarketPrices } from "@/server/features/cro/marketPrices";
 import {
   addRivals,
   getRivals,
@@ -16,23 +25,22 @@ import {
   requireDomain,
   suggestRivals,
 } from "@/server/features/cro/rivals";
+import { allOf } from "@/server/features/ga4/services/Ga4PageFilters";
 import { GscService } from "@/server/features/gsc/services/GscService";
-import { MerchantConnectionRepository } from "@/server/features/merchant/repositories/MerchantConnectionRepository";
 import { PageSpeedRepository } from "@/server/features/pagespeed/repositories/PageSpeedRepository";
 import { AppError, describeError } from "@/server/lib/errors";
 import { Ga4ReportError } from "@/server/lib/ga4Errors";
-import { createMerchantClient } from "@/server/lib/merchantClient";
 import { compareOffers } from "@/shared/cro/offer";
 import { matchQueries, pageCauses } from "@/shared/cro/pageCauses";
 import { CRO_EVENTS, CRO_PARAM, readSections } from "@/shared/cro/sections";
 import { siteCauses } from "@/shared/cro/siteCauses";
 import {
   type Behaviour,
-  type ProductRow,
   type SiteFacts,
   type SiteType,
 } from "@/shared/cro/types";
-import { judgePages, judgeSources } from "@/shared/cro/verdict";
+import { sumBy } from "@/shared/cro/stats";
+import { judge, pageKind, pickUnit, regroup } from "@/shared/cro/unit";
 import { pageKey } from "@/shared/page-key";
 
 // Puts the facts together and hands them to the rules in @/shared/cro. Every
@@ -78,40 +86,38 @@ async function speedByPath(projectId: string) {
   return byPath;
 }
 
-/** Adds Google's market price to the products people looked at. */
-async function withMarketPrices(
-  projectId: string,
-  products: ProductRow[],
-): Promise<ProductRow[]> {
-  if (products.length === 0) return products;
-  const connection =
-    await MerchantConnectionRepository.getByProjectId(projectId);
-  if (!connection) return products;
-  const prices = await createMerchantClient({
-    userId: connection.connectedByUserId,
-    googleAccountId: connection.googleAccountId,
-  }).getPriceBenchmarks(connection.merchantId);
-  const byId = new Map(prices.map((p) => [p.offerId.toLowerCase(), p]));
-  const byTitle = new Map(prices.map((p) => [p.title.toLowerCase(), p]));
-  return products.map((product) => {
-    const found =
-      byId.get(product.id.toLowerCase()) ??
-      byTitle.get(product.name.toLowerCase());
-    return found
-      ? {
-          ...product,
-          price: found.price,
-          marketPrice: found.marketPrice,
-          currency: found.currency,
-        }
-      : product;
-  });
-}
-
 const byPath = (rows: Behaviour[]) =>
   rows.map((b) => ({ ...b, page: pathOfKey(b.page) }));
 
-async function getSite(projectId: string) {
+/** Checkouts started in the visits the audience leaves out. */
+async function removedCheckouts(
+  projectId: string,
+  who: Awaited<ReturnType<typeof readAudience>>,
+) {
+  if (who.audience.choice !== "people" || !who.audience.keep) return 0;
+  const { rows } = await reports(
+    projectId,
+    who.range,
+    [
+      {
+        dimensions: ["eventName"],
+        metrics: ["sessions"],
+        dimensionFilter: allOf(
+          who.site,
+          not(inList("country", who.audience.keep)),
+          inList("eventName", ["begin_checkout"]),
+        ),
+      },
+    ],
+    0,
+  );
+  return sumBy(rows[0] ?? [], (r) => num(r.sessions));
+}
+
+/** One visitor can move a small page; these aren't worth a row. */
+const MIN_ROW_VISITS = 3;
+
+async function getSite(projectId: string, view: CroView) {
   const [domain, settings] = await Promise.all([
     requireDomain(projectId),
     CroRepository.getSettings(projectId),
@@ -131,28 +137,46 @@ async function getSite(projectId: string) {
       error: settings?.clarityError ?? null,
     },
   };
-  let goals: Goals;
-  let analytics: Awaited<ReturnType<typeof readSiteAnalytics>>;
+  let read;
   try {
-    goals = await readGoals(projectId, domain, {
+    const who = await readAudience(projectId, domain, view);
+    const goals = await readGoals(projectId, who.range, who.filter, {
       siteType: setup.siteType,
       goalEvent: setup.goalEvent,
     });
-    analytics = await readSiteAnalytics(projectId, domain, goals);
+    read = {
+      who,
+      goals,
+      analytics: await readSiteAnalytics(
+        projectId,
+        who.range,
+        who.filter,
+        goals,
+      ),
+      checkouts: await removedCheckouts(projectId, who),
+    };
   } catch (error) {
     return { ready: false as const, setup, problem: analyticsProblem(error) };
   }
+  const { who, goals, checkouts } = read;
+  const { visitors, ...analytics } = read.analytics;
   const visited = new Set(analytics.cells.map((c) => c.page));
+  const unit = pickUnit(goals.siteType, analytics.steps);
+  const products = await optional(
+    "market prices",
+    withMarketPrices(projectId, analytics.products),
+    analytics.products,
+  );
   const facts: SiteFacts = {
     ...analytics,
     siteType: goals.siteType,
+    days: view.days,
+    audience: who.audience,
+    unit,
+    removedCheckouts: checkouts,
     goals: goals.goals,
     emptyGoals: goals.emptyGoals,
-    products: await optional(
-      "market prices",
-      withMarketPrices(projectId, analytics.products),
-      analytics.products,
-    ),
+    products,
     behaviour: byPath(behaviour),
     slowPages: sort(
       [...speed].flatMap(([page, lcpMs]) =>
@@ -161,14 +185,24 @@ async function getSite(projectId: string) {
       (a, b) => b.lcpMs - a.lcpMs,
     ),
   };
+  const won = facts.steps.at(-1)?.total ?? 0;
   return {
     ready: true as const,
     setup,
     siteType: goals.siteType,
     goals: goals.goals,
     events: goals.events,
-    range: goals.range,
-    days: CRO_DAYS,
+    range: who.range,
+    view,
+    audience: {
+      ...who.audience,
+      countries: who.audience.countries.slice(0, 15),
+      sources: who.audience.sources.map(({ name, sessions }) => ({
+        name,
+        sessions,
+      })),
+    },
+    unit,
     /** Which of the optional sources had anything to say. */
     seen: {
       sections: goals.events.includes(CRO_EVENTS.section),
@@ -177,22 +211,28 @@ async function getSite(projectId: string) {
       speed: speed.size > 0,
     },
     causes: siteCauses(facts),
+    /** Read one by one by whoever shows this: each is a big page. */
+    busiest: busiestPages(facts.cells),
     steps: facts.steps,
-    pages: judgePages(facts.cells).slice(0, 100),
-    sources: judgeSources(facts.cells),
-    adQueries: facts.adQueries.slice(0, 100),
-    campaigns: facts.campaigns.slice(0, 50),
-    products: facts.products.slice(0, 50),
+    pages: judge(facts.cells, unit, won)
+      .filter((p) => p.sessions >= MIN_ROW_VISITS)
+      .slice(0, 50),
+    kinds: judge(
+      regroup(facts.cells, (c) => pageKind(c.page)),
+      unit,
+      won,
+    ),
+    sources: sort(facts.sourceFunnels, (a, b) => b.sessions - a.sessions),
+    visitors,
+    adQueries: facts.adQueries.slice(0, 50),
+    campaigns: facts.campaigns
+      .filter((c) => c.sessions >= MIN_ROW_VISITS)
+      .slice(0, 30),
+    products: facts.products
+      .filter((p) => p.views >= MIN_ROW_VISITS)
+      .slice(0, 30),
     behaviour: facts.behaviour,
   };
-}
-
-/** Some sites only answer on "www". */
-async function readOwnPage(domain: string, path: string) {
-  const first = await readPage(`https://${domain}${path}`);
-  if (first.ok) return first;
-  const second = await readPage(`https://www.${domain}${path}`);
-  return second.ok ? second : first;
 }
 
 const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -220,6 +260,9 @@ async function googleSearches(projectId: string, domain: string, path: string) {
 
 const NO_ANALYTICS: PageAnalytics = {
   cells: [],
+  steps: [],
+  next: [],
+  views: 0,
   devices: [],
   queries: [],
   campaigns: [],
@@ -231,8 +274,9 @@ async function getPage(input: {
   projectId: string;
   page: string;
   adText: string | null;
+  view: CroView;
 }) {
-  const { projectId, adText } = input;
+  const { projectId, adText, view } = input;
   const [domain, settings] = await Promise.all([
     requireDomain(projectId),
     CroRepository.getSettings(projectId),
@@ -242,17 +286,21 @@ async function getPage(input: {
 
   let siteType: SiteType = settings?.siteType ?? "leads";
   let analytics = NO_ANALYTICS;
+  let sources: string[] = [];
   let problem: ReturnType<typeof analyticsProblem> | null = null;
   try {
-    const goals = await readGoals(projectId, domain, {
+    const who = await readAudience(projectId, domain, view);
+    sources = who.audience.sources.map((x) => x.name);
+    const goals = await readGoals(projectId, who.range, who.filter, {
       siteType: settings?.siteType ?? null,
       goalEvent: settings?.goalEvent ?? null,
     });
     siteType = goals.siteType;
     analytics = await readPageAnalytics({
       projectId,
-      domain,
       path,
+      range: who.range,
+      site: who.filter,
       goals,
       script: {
         events: Object.values(CRO_EVENTS),
@@ -272,10 +320,19 @@ async function getPage(input: {
       optional("rival pages", suggestRivals(projectId, domain, ownKey), []),
     ]);
   const offers = rivals.flatMap((r) => (r.offer ? [r.offer] : []));
+  const unit = pickUnit(siteType, asFunnel(analytics.steps));
+  const verdict =
+    judge(analytics.cells, unit, analytics.steps.at(-1)?.site ?? 0).find(
+      (v) => v.page === path,
+    ) ?? null;
   const facts = {
     siteType,
     url: path,
-    verdict: judgePages(analytics.cells).find((v) => v.page === path) ?? null,
+    verdict,
+    unit,
+    steps: analytics.steps,
+    views: analytics.views,
+    onward: sumBy(analytics.next, (n) => n.views),
     live: live.ok ? live : null,
     queries: [
       ...analytics.queries.map((q) => ({ ...q, from: "ad" as const })),
@@ -304,6 +361,12 @@ async function getPage(input: {
     live: live.ok
       ? { ok: true as const, read: live.read }
       : { ok: false as const, reason: live.reason },
+    view,
+    sourceNames: sources,
+    unit,
+    steps: analytics.steps,
+    next: analytics.next,
+    views: analytics.views,
     sources: analytics.cells.filter((c) => c.page === path),
     devices: analytics.devices,
     campaigns: analytics.campaigns,
@@ -313,6 +376,13 @@ async function getPage(input: {
     rivals,
     suggestions: suggestions.filter((s) => !known.has(pageKey(s.url))),
   };
+}
+
+/** What one of the project's pages offers right now, or null. */
+async function getOffer(projectId: string, page: string) {
+  const domain = await requireDomain(projectId);
+  const result = await readOwnPage(domain, pathOf(page, domain));
+  return result.ok ? result.read : null;
 }
 
 /** For the settings cards: saved choices only, nothing read from outside. */
@@ -332,6 +402,7 @@ export const CroService = {
   getSetup,
   getSite,
   getPage,
+  getOffer,
   addRivals,
   removeRival: CroRepository.removeRival,
   saveSettings: CroRepository.saveSettings,

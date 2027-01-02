@@ -11,6 +11,7 @@ import {
 } from "@/client/components/optic";
 import { addSeoTask } from "@/serverFunctions/seoTasks";
 import { int } from "@/shared/cro/stats";
+import type { CroSearch } from "./queries";
 import { STAGE_LABEL, type Cause, type Stage } from "@/shared/cro/types";
 
 const CONFIDENCE: Record<Cause["confidence"], string> = {
@@ -33,8 +34,10 @@ export function CauseList({
   siteUrl,
   title = "Why visitors don't convert",
   empty,
-  openPages = false,
+  openPages,
+  days,
   unread = false,
+  reading = false,
 }: {
   projectId: string;
   causes: Cause[];
@@ -43,9 +46,12 @@ export function CauseList({
   title?: string;
   empty: string;
   /** Link each cause to its page's own diagnosis. */
-  openPages?: boolean;
+  openPages?: CroSearch;
+  days: number;
   /** Part of what the causes rest on couldn't be read: no all-clear. */
   unread?: boolean;
+  /** More may still come. */
+  reading?: boolean;
 }) {
   return (
     <Panel labelledBy="cro-causes">
@@ -74,11 +80,21 @@ export function CauseList({
                 projectId={projectId}
                 siteUrl={siteUrl}
                 openPages={openPages}
+                days={days}
               />
             ))}
           </ol>
         </>
       )}
+      {reading ? (
+        <p
+          className="border-t border-[var(--o-line)] px-[var(--o-pad)] py-4 text-[13px] text-[var(--o-ink-2)]"
+          role="status"
+        >
+          Still reading your busiest pages for price, delivery, returns and
+          reviews.
+        </p>
+      ) : null}
     </Panel>
   );
 }
@@ -89,12 +105,14 @@ function CauseItem({
   projectId,
   siteUrl,
   openPages,
+  days,
 }: {
   cause: Cause;
   rank: number;
   projectId: string;
   siteUrl: string;
-  openPages: boolean;
+  openPages?: CroSearch;
+  days: number;
 }) {
   const client = useQueryClient();
   const add = useMutation({
@@ -128,7 +146,9 @@ function CauseItem({
         </span>
         <span>{CONFIDENCE[cause.confidence]}</span>
         {cause.lost !== null && cause.lost >= 1 ? (
-          <span>About {int(cause.lost)} conversions lost in 28 days</span>
+          <span>
+            About {int(cause.lost)} sales or leads lost in {days} days
+          </span>
         ) : null}
       </div>
       <h3 className="text-[15px] font-medium break-words">
@@ -157,7 +177,7 @@ function CauseItem({
           <Link
             to="/p/$projectId/conversions"
             params={{ projectId }}
-            search={{ page: cause.url }}
+            search={{ ...openPages, page: cause.url }}
             className={btnClass("secondary", "sm")}
           >
             Open this page&rsquo;s diagnosis

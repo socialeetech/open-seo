@@ -1,4 +1,6 @@
 import { z } from "zod";
+import type { Audience } from "./audience";
+import type { Unit } from "./unit";
 
 // The shapes the conversion diagnosis works on. Everything in this folder is
 // pure: the server reads the facts, these rules turn them into causes.
@@ -36,7 +38,13 @@ export type Cause = {
 export type Counts = { sessions: number; conversions: number };
 
 /** One landing page from one traffic source. */
-export type Cell = Counts & { page: string; source: string; engaged: number };
+export type Cell = Counts & {
+  page: string;
+  source: string;
+  engaged: number;
+  /** Visits that took the step before converting: a cart, or a form. */
+  micro: number;
+};
 
 export type FunnelStep = {
   event: string;
@@ -79,8 +87,26 @@ export type Behaviour = {
   scrollDepth: number | null;
 };
 
+/** One source's visits through the funnel, and what they spent. */
+export type SourceFunnel = {
+  source: string;
+  sessions: number;
+  engaged: number;
+  steps: number[];
+  revenue: number;
+};
+
 export type SiteFacts = {
   siteType: SiteType;
+  days: number;
+  audience: Audience;
+  /** What pages and sources are judged by. Sales, when there are enough. */
+  unit: Unit;
+  sourceFunnels: SourceFunnel[];
+  /** Checkouts started in the visits that were left out. */
+  removedCheckouts: number;
+  /** utm values of ads Analytics takes for free traffic, with their visits. */
+  mislabelledAds: Array<{ name: string; sessions: number }>;
   /** What counts as a conversion. */
   goals: string[];
   /** Key events that fire on nearly every visit, so they say nothing. */
@@ -142,7 +168,7 @@ export const pageReadSchema = z.object({
   url: z.string(),
   title: z.string(),
   heading: z.string(),
-  kind: z.enum(["product", "article", "other"]),
+  kind: z.enum(["home", "product", "collection", "article", "other"]),
   price: z.number().nullable(),
   wasPrice: z.number().nullable(),
   currency: z.string().nullable(),
@@ -159,5 +185,9 @@ export const pageReadSchema = z.object({
   /** The first words on the page: what people read before scrolling. */
   opening: z.string(),
   words: z.number(),
+  /** Choices to make before a product can go in the cart, such as size. */
+  choices: z.number().default(0),
+  /** It promises free delivery and also says delivery is added at checkout. */
+  deliveryUnclear: z.boolean().default(false),
 });
 export type PageRead = z.infer<typeof pageReadSchema>;

@@ -3,7 +3,7 @@ import type { OfferComparison } from "./offer";
 import type { SectionReport } from "./sections";
 import { behaviourCauses, speedCauses } from "./behaviourCauses";
 import { rankCauses } from "./rank";
-import { conversionsText, int, pct, sumBy } from "./stats";
+import { int, pct, rate, shortfall, sumBy } from "./stats";
 import {
   SIGNAL_LABEL,
   type Behaviour,
@@ -13,7 +13,8 @@ import {
   type Signal,
   type SiteType,
 } from "./types";
-import type { PageVerdict } from "./verdict";
+import { expectedSignals, missingSignals } from "./insights";
+import { inUnits, STAYED, type JudgedPage, type Unit } from "./unit";
 
 // One page, asked every question: who comes and what they expected, what they
 // see, where they stop, how the offer compares and what stops them finishing.
@@ -21,7 +22,12 @@ import type { PageVerdict } from "./verdict";
 export type PageFacts = {
   siteType: SiteType;
   url: string;
-  verdict: PageVerdict | null;
+  verdict: JudgedPage | null;
+  unit: Unit;
+  steps: Array<{ event: string; label: string; here: number; site: number }>;
+  /** Page views here, and those that led on to another page. */
+  views: number;
+  onward: number;
   /** The live page and all its words, or null when it couldn't be read. */
   live: { read: PageRead; text: string } | null;
   /** Ad and Google searches that lead here. */
@@ -33,13 +39,6 @@ export type PageFacts = {
   behaviour: Behaviour[];
   lcpMs: number | null;
   form: { starts: number; submits: number } | null;
-};
-
-/** What buyers look for before they commit. Missing on the page alone is only
- *  worth a check; missing while rivals show it is a reason. */
-const EXPECTED: Record<SiteType, Signal[]> = {
-  ecommerce: ["reviews", "returns", "delivery_time", "secure_payment"],
-  leads: ["proof", "testimonials", "phone", "faq"],
 };
 
 const list = (signals: Signal[]) =>
@@ -94,7 +93,7 @@ function arrive(facts: PageFacts, add: Add) {
       id: "match:source",
       stage: "arrive",
       title: `${main.source.name} visitors expect something else`,
-      detail: `They convert far less here while everyone else does fine: ${conversionsText(main.source.conversions)} from ${int(main.source.sessions)} visits.`,
+      detail: `They get far less far here while everyone else does fine: ${inUnits(main.source.conversions, main.by === "stayed" ? STAYED : facts.unit)} from ${int(main.source.sessions)} visits.`,
       evidence: [],
       fixes: [
         "Paste that ad's text above to check its promises against the page.",
@@ -211,24 +210,95 @@ function decide(facts: PageFacts, add: Add) {
       confidence: "likely",
     });
   else if (live && !offer) {
-    const absent = EXPECTED[facts.siteType].filter(
-      (s) => !live.read.signals.includes(s),
-    );
+    const absent = missingSignals(facts.siteType, live.read);
     if (absent.length > 0)
       add({
         id: "offer:basics",
         stage: "decide",
         title: "The page leaves common doubts open",
         detail: `We couldn't find ${list(absent)} on it.`,
-        evidence: ["Add two or three rival pages below for a real comparison."],
+        evidence: [
+          `Looked for: ${list(expectedSignals(facts.siteType, live.read))}.`,
+          "Add two or three rival pages below for a real comparison.",
+        ],
         fixes: ["Add the ones that are true for you near the main button."],
         confidence: "check",
       });
   }
 }
 
+/** The first step people here reach far less often than elsewhere. */
+function stall(facts: PageFacts, add: Add) {
+  const [start, ...steps] = facts.steps;
+  if (!start || start.here === 0) return;
+  for (const step of steps) {
+    const usual = rate(step.site - step.here, start.site - start.here);
+    if (usual === null) continue;
+    const gap = shortfall(step.here, start.here * usual);
+    if (gap === null) continue;
+    add({
+      id: `stall:${step.event}`,
+      stage: "look",
+      title: `Few people who land here get to "${step.label}"`,
+      detail: `${pct(rate(step.here, start.here))} do, against ${pct(usual)} from your other pages.`,
+      evidence: steps.map(
+        (s) =>
+          `${s.label}: ${int(s.here)} of ${int(start.here)} here, ${pct(rate(s.site, start.site))} across the site`,
+      ),
+      fixes: [
+        "Show the next step without scrolling: products with prices, or one clear button.",
+        "Cut whatever sits between the headline and that step.",
+      ],
+      confidence: "strong",
+    });
+    return;
+  }
+}
+
+const MIN_VIEWS = 50;
+const DEAD_END = 0.25;
+
 function act(facts: PageFacts, add: Add) {
-  const { live, sections, form } = facts;
+  const { live, sections, form, views, onward } = facts;
+  if (views >= MIN_VIEWS && onward / views < DEAD_END)
+    add({
+      id: "next:few",
+      stage: "look",
+      title: "Most people go nowhere from this page",
+      detail: `${int(onward)} of ${int(views)} views led to another page of your site.`,
+      evidence: [],
+      fixes: [
+        "Link the pictures and headings people would tap, and show related products or a next step.",
+      ],
+      confidence: "likely",
+    });
+  if (live?.read.deliveryUnclear)
+    add({
+      id: "offer:delivery",
+      stage: "decide",
+      title:
+        'The page promises free delivery and also says it is "calculated at checkout"',
+      detail:
+        "People see the extra cost next to the price and may never reach the promise.",
+      evidence: [],
+      fixes: [
+        'Replace the line under the price with "Free delivery, all taxes included".',
+      ],
+      confidence: "strong",
+    });
+  if (live && live.read.choices >= 2)
+    add({
+      id: "offer:choices",
+      stage: "act",
+      title: `People must make ${live.read.choices} choices before they can add to the cart`,
+      detail: "Until then the main button doesn't do what they came for.",
+      evidence: [],
+      fixes: [
+        "Preselect the most bought option, and leave only what you can't guess, such as size.",
+        'Make the button name what is missing: "Choose your size".',
+      ],
+      confidence: "check",
+    });
   if (form && form.starts >= 20 && form.submits / form.starts < 0.3)
     add({
       id: "form:giveup",
@@ -249,7 +319,11 @@ function act(facts: PageFacts, add: Add) {
       ],
       confidence: "strong",
     });
-  else if (live?.read.formFields && live.read.formFields > 6)
+  else if (
+    facts.siteType === "leads" &&
+    live?.read.formFields &&
+    live.read.formFields > 6
+  )
     add({
       id: "form:long",
       stage: "act",
@@ -266,6 +340,7 @@ export function pageCauses(facts: PageFacts): Cause[] {
   const causes: Cause[] = [];
   const add: Add = (cause) => causes.push({ url, lost: null, ...cause });
   arrive(facts, add);
+  stall(facts, add);
   look(facts, add);
   decide(facts, add);
   act(facts, add);

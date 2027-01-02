@@ -67,6 +67,32 @@ const row = (Url: string, rest: object) => ({
   ...rest,
 });
 
+describe("a theme's own notes and code", () => {
+  it("reads only what shoppers see", () => {
+    const { read } = readHtml(
+      `<body><main><h1>Arm sleeves</h1>
+      <!-- COD: set metafield > "Offer codes" > easy returns -->
+      <div x-style="open>0?100:-100">Light and washable</div>
+      <p>Free shipping on every order</p><p>Shipping calculated at checkout.</p>
+      <variant-selects><fieldset>S M L</fieldset><fieldset>Black</fieldset></variant-selects>
+      <div class="w" data-average-rating="5.00" data-number-of-reviews="2"></div>
+      <form action="/cart/add"><input type="number" name="quantity"></form>
+      <button><svg><path d="M0"/></svg><span>Add to Cart</span><span>Add to Cart</span></button>
+      </main></body>`,
+      "https://shop.test/products/sleeves",
+    );
+    expect(read).toMatchObject({
+      reviews: 2,
+      choices: 2,
+      deliveryUnclear: true,
+      formFields: null,
+      buttons: ["Add to Cart"],
+    });
+    expect(read.signals).toEqual(["free_delivery", "reviews"]);
+    expect(read.opening).not.toContain("100");
+  });
+});
+
 describe("clarityRows", () => {
   it("adds up one page's addresses, weighted by visits", () => {
     const a = "https://www.shop.test/a?utm=1";

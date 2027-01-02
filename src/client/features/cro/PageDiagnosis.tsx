@@ -14,23 +14,27 @@ import {
 } from "@/client/components/optic";
 import { getStandardErrorMessage } from "@/client/lib/error-messages";
 import { int, pct, rate } from "@/shared/cro/stats";
-import type { SectionRow } from "@/shared/cro/sections";
+import { inUnits, STAYED } from "@/shared/cro/unit";
 import { CauseList } from "./CauseList";
-import { croPageQuery, type PageResult } from "./queries";
+import { FilterBar } from "./FilterBar";
+import { croPageQuery, type CroSearch, type PageResult } from "./queries";
+import { Queries, Sections } from "./PageTables";
 import { RivalsPanel } from "./RivalsPanel";
 
 /** One page's conversions: causes, then what each is based on. */
 export function PageDiagnosis({
   projectId,
   page,
+  search,
 }: {
   projectId: string;
   page: string;
+  search: CroSearch;
 }) {
   const [adText, setAdText] = useState<string | null>(null);
   const query = useQuery({
-    ...croPageQuery(projectId, page, adText),
-    // The ad check refetches; keep the page on screen meanwhile.
+    ...croPageQuery(projectId, page, adText, search),
+    // The ad check and the filters refetch; keep the page on screen meanwhile.
     placeholderData: keepPreviousData,
   });
   const data = query.data;
@@ -43,7 +47,7 @@ export function PageDiagnosis({
             <Link
               to="/p/$projectId/conversions"
               params={{ projectId }}
-              search={{}}
+              search={{ ...search, page: undefined }}
               className="o-crumb-link"
             >
               Conversions
@@ -52,7 +56,15 @@ export function PageDiagnosis({
         />
       }
     >
-      <div className="grid gap-4">
+      <div className="grid grid-cols-1 gap-4">
+        <div className="px-[var(--o-pad)]">
+          <FilterBar
+            projectId={projectId}
+            search={search}
+            countries={[]}
+            sources={data?.sourceNames ?? []}
+          />
+        </div>
         {query.isPending ? (
           <Panel>
             <SectionMessage
@@ -79,8 +91,10 @@ export function PageDiagnosis({
         {data ? (
           <>
             <Summary data={data} />
+            <Path data={data} />
             <CauseList
               projectId={projectId}
+              days={data.view.days}
               causes={data.causes}
               siteUrl={
                 data.live.ok ? data.live.read.url : "https://example.com"
@@ -108,15 +122,22 @@ export function PageDiagnosis({
 }
 
 const ANSWER = {
-  page: "It's the page. Visitors from every source convert less here than they should.",
+  page: "It's the page. Visitors from every source get less far here than they should.",
   match:
     "It's the match. The page works for others, but not for the people one source sends.",
-  fine: "It's neither. The page brings about what its visitors should.",
+  fine: "It's neither. Visitors here do about as well as they should.",
   too_little_data: "Too few visits to tell the page and the traffic apart yet.",
 } as const;
 
 function Summary({ data }: { data: PageResult }) {
-  const { verdict } = data;
+  const { verdict, unit } = data;
+  const by = verdict?.by === "stayed" ? STAYED : unit;
+  const rated = (s: PageResult["sources"][number]) =>
+    verdict?.by === "stayed"
+      ? s.engaged
+      : unit.kind === "micro"
+        ? s.micro
+        : s.conversions;
   return (
     <Panel labelledBy="cro-verdict">
       <PanelHead id="cro-verdict" title="Page or traffic?" />
@@ -128,10 +149,10 @@ function Summary({ data }: { data: PageResult }) {
         </p>
         {verdict ? (
           <p className="text-[var(--o-ink-2)]">
-            {int(verdict.conversions)} conversions from {int(verdict.sessions)}{" "}
+            {inUnits(verdict.conversions, by)} out of {int(verdict.sessions)}{" "}
             visits
             {verdict.expected >= 1
-              ? `. With these visitors it should bring about ${int(verdict.expected)}`
+              ? `. With these visitors it should be about ${int(verdict.expected)}`
               : ""}
             .
           </p>
@@ -140,8 +161,7 @@ function Summary({ data }: { data: PageResult }) {
           <ul className="grid gap-1 text-[var(--o-ink-2)]">
             {data.sources.slice(0, 6).map((s) => (
               <li key={s.source}>
-                {s.source}: {int(s.sessions)} visits,{" "}
-                {pct(rate(s.conversions, s.sessions))} convert
+                {s.source}: {int(s.sessions)} visits, {inUnits(rated(s), by)}
               </li>
             ))}
           </ul>
@@ -152,6 +172,70 @@ function Summary({ data }: { data: PageResult }) {
             buttons aren&rsquo;t checked. {data.live.reason}
           </p>
         ) : null}
+      </div>
+    </Panel>
+  );
+}
+
+const STEP_COLUMNS: GridColumn<PageResult["steps"][number]>[] = [
+  {
+    id: "step",
+    header: "Visits that start here",
+    width: "minmax(150px, 1fr)",
+    cell: (s) => s.label,
+  },
+  {
+    id: "here",
+    header: "Here",
+    width: "80px",
+    align: "end",
+    cell: (s) => int(s.here),
+  },
+];
+
+/** How far visits that start here get, and where they go next. */
+function Path({ data }: { data: PageResult }) {
+  const [start] = data.steps;
+  if (!start) return null;
+  const columns: typeof STEP_COLUMNS = [
+    ...STEP_COLUMNS,
+    {
+      id: "share",
+      header: "Share",
+      width: "80px",
+      align: "end",
+      cell: (s) => pct(rate(s.here, start.here)),
+    },
+    {
+      id: "site",
+      header: "Whole site",
+      width: "92px",
+      align: "end",
+      cell: (s) => pct(rate(s.site, start.site)),
+    },
+  ];
+  return (
+    <Panel labelledBy="cro-path">
+      <PanelHead id="cro-path" title="How far they get" />
+      <DataGrid
+        label="Steps from this page"
+        columns={columns}
+        rows={data.steps}
+        getRowId={(s) => s.event}
+      />
+      <div className="grid gap-1 px-[var(--o-pad)] py-4 text-[13px]">
+        <b className="font-medium">Where they go next</b>
+        {data.next.length === 0 ? (
+          <span className="text-[var(--o-ink-2)]">
+            No visit went on to another page.
+          </span>
+        ) : (
+          data.next.map((n) => (
+            <span key={n.page} className="break-words text-[var(--o-ink-2)]">
+              {n.page}: {int(n.views)}
+            </span>
+          ))
+        )}
       </div>
     </Panel>
   );
@@ -190,141 +274,6 @@ function AdCheck({
           </Btn>
         </div>
       </form>
-    </Panel>
-  );
-}
-
-const FIT = { good: "Yes", weak: "Too late", poor: "No" } as const;
-type QueryRow = PageResult["queries"][number];
-const QUERY_COLUMNS: GridColumn<QueryRow>[] = [
-  {
-    id: "query",
-    header: "Search",
-    width: "minmax(150px, 1fr)",
-    cell: (q) => (
-      <span className="truncate" title={q.query}>
-        {q.query}
-      </span>
-    ),
-  },
-  {
-    id: "from",
-    header: "From",
-    width: "80px",
-    hideBelow: 560,
-    cell: (q) => (q.from === "ad" ? "Ad" : "Google"),
-  },
-  {
-    id: "visits",
-    header: "Visits",
-    width: "72px",
-    align: "end",
-    cell: (q) => int(q.sessions),
-  },
-  {
-    id: "fit",
-    header: "Answered?",
-    width: "96px",
-    cell: (q) => FIT[q.fit],
-  },
-  {
-    id: "why",
-    header: "Why",
-    width: "minmax(160px, 1.4fr)",
-    hideBelow: 700,
-    cell: (q) => (
-      <span className="truncate" title={q.reason ?? undefined}>
-        {q.reason ?? ""}
-      </span>
-    ),
-  },
-];
-
-function Queries({ rows }: { rows: QueryRow[] }) {
-  return (
-    <Panel labelledBy="cro-page-queries">
-      <PanelHead
-        id="cro-page-queries"
-        title="Does the page answer the search?"
-        count={rows.length}
-      />
-      <DataGrid
-        label="Searches that lead here"
-        columns={QUERY_COLUMNS}
-        rows={rows}
-        getRowId={(q) => `${q.from}:${q.query}`}
-      />
-    </Panel>
-  );
-}
-
-const SECTION_COLUMNS: GridColumn<SectionRow>[] = [
-  {
-    id: "name",
-    header: "Section",
-    width: "minmax(150px, 1fr)",
-    cell: (s) => (
-      <span className="truncate" title={s.name}>
-        {s.name}
-      </span>
-    ),
-  },
-  {
-    id: "reach",
-    header: "Reach it",
-    width: "84px",
-    align: "end",
-    cell: (s) => pct(s.reach),
-  },
-  {
-    id: "left",
-    header: "Leave here",
-    width: "92px",
-    align: "end",
-    cell: (s) => pct(s.left),
-  },
-  {
-    id: "seconds",
-    header: "Time",
-    width: "72px",
-    align: "end",
-    hideBelow: 480,
-    cell: (s) => (s.seconds === null ? "-" : `${Math.round(s.seconds)} s`),
-  },
-];
-
-function Sections({ data }: { data: PageResult }) {
-  const { sections } = data;
-  return (
-    <Panel labelledBy="cro-sections">
-      <PanelHead
-        id="cro-sections"
-        title="Which sections hold them"
-        count={sections?.sections.length}
-      />
-      {sections ? (
-        <>
-          <DataGrid
-            label="Sections"
-            columns={SECTION_COLUMNS}
-            rows={sections.sections}
-            getRowId={(s) => s.name}
-          />
-          <div className="grid gap-1 px-[var(--o-pad)] py-4 text-[13px]">
-            <b className="font-medium">What they press</b>
-            {sections.clicks.slice(0, 8).map((c) => (
-              <span key={c.name} className="text-[var(--o-ink-2)]">
-                {c.name}: {pct(c.share)} of visits
-              </span>
-            ))}
-          </div>
-        </>
-      ) : (
-        <p className="px-[var(--o-pad)] pb-[var(--o-pad)] text-[13px] text-[var(--o-ink-2)]">
-          Nothing tracked here yet. It needs the section script from
-          Integrations and about 50 visits to this page.
-        </p>
-      )}
     </Panel>
   );
 }

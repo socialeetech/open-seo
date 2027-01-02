@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { pickAudience, type VisitRow } from "./audience";
 import { brokenPromises, matchQuery } from "./match";
+import { offerCauses } from "./insights";
 import { compareOffers } from "./offer";
 import { pageCauses, type PageFacts } from "./pageCauses";
 import { readSections } from "./sections";
 import { siteCauses } from "./siteCauses";
 import type { Cell, PageRead, SiteFacts } from "./types";
+import { judge, pickUnit } from "./unit";
 import { judgePages } from "./verdict";
 
 const cell = (
@@ -12,7 +15,16 @@ const cell = (
   source: string,
   sessions: number,
   conversions: number,
-): Cell => ({ page, source, sessions, conversions, engaged: sessions });
+  over: Partial<Cell> = {},
+): Cell => ({
+  page,
+  source,
+  sessions,
+  conversions,
+  engaged: sessions,
+  micro: 0,
+  ...over,
+});
 
 /** The rest of the site: 5% from both sources. */
 const REST = [
@@ -29,8 +41,26 @@ const step = (event: string, mobile: number, desktop: number) => ({
   previous: mobile + desktop,
 });
 
+const visits = (
+  country: string,
+  sessions: number,
+  stayed: number,
+  sourceMedium = "(direct) / (none)",
+): VisitRow => ({
+  country,
+  sourceMedium,
+  sessions,
+  engaged: sessions * stayed,
+});
+
 const site = (over: Partial<SiteFacts> = {}): SiteFacts => ({
   siteType: "ecommerce",
+  days: 28,
+  audience: pickAudience([visits("India", 2000, 0.6)], "people"),
+  unit: { kind: "goal", one: "order", many: "orders", worth: 1, tooFew: false },
+  sourceFunnels: [],
+  removedCheckouts: 0,
+  mislabelledAds: [],
   goals: ["purchase"],
   emptyGoals: [],
   steps: [
@@ -71,6 +101,8 @@ const page = (over: Partial<PageRead> = {}): PageRead => ({
   sections: [],
   opening: "Light arm sleeves for runners",
   words: 200,
+  choices: 0,
+  deliveryUnclear: false,
   ...over,
 });
 
@@ -92,6 +124,13 @@ const row = (event: string, item: string, sessions: number, value = 0) => ({
   value,
 });
 
+const funnel = (source: string, engaged: number, steps: number[]) => ({
+  source,
+  sessions: 1000,
+  engaged,
+  steps,
+  revenue: 0,
+});
 describe("judgePages", () => {
   const verdict = (...rows: Cell[]) =>
     judgePages([...rows, ...REST]).find((p) => p.page === "/a");
@@ -108,12 +147,82 @@ describe("judgePages", () => {
     ).toMatchObject({ verdict: "match", source: { name: "Paid" } });
   });
 
+  it("doesn't compare an ad that only lands here with itself", () => {
+    expect(
+      verdict(cell("/a", "Ad", 500, 2), cell("/a", "Organic", 500, 25)),
+    ).toMatchObject({ verdict: "match", source: { name: "Ad" } });
+  });
+
   it("says nothing on a handful of visits", () => {
     expect(verdict(cell("/a", "Paid", 40, 0))?.verdict).toBe("too_little_data");
   });
 });
 
+describe("judging with few sales", () => {
+  it("uses carts, and falls back to who stays", () => {
+    const steps = [
+      step("visit", 1500, 500),
+      step("add_to_cart", 60, 40),
+      step("purchase", 6, 4),
+    ];
+    const unit = pickUnit("ecommerce", steps);
+    expect(unit).toMatchObject({ kind: "micro", worth: 0.1, tooFew: true });
+    const rest = { micro: 90, engaged: 900 };
+    const pages = judge(
+      [
+        cell("/rest", "Paid", 1500, 10, rest),
+        cell("/carts", "Paid", 400, 0, { micro: 2, engaged: 240 }),
+        cell("/leave", "Paid", 60, 0, { micro: 2, engaged: 6 }),
+      ],
+      unit,
+      10,
+    );
+    const at = (path: string) => pages.find((p) => p.page === path);
+    expect(at("/carts")).toMatchObject({ verdict: "page", by: "unit" });
+    expect(at("/leave")).toMatchObject({ verdict: "page", by: "stayed" });
+  });
+});
+
 describe("siteCauses", () => {
+  it("says who was left out before anything else", () => {
+    const audience = pickAudience(
+      [visits("Singapore", 9000, 0.02), visits("India", 2000, 0.6)],
+      "people",
+    );
+    const [first] = siteCauses(site({ audience }));
+    expect(first).toMatchObject({ id: "measure:bots" });
+    expect(first?.evidence).toEqual(["Singapore: 9,000 visits, 2% stayed"]);
+  });
+
+  it("finds the step where one source loses its people", () => {
+    const causes = siteCauses(
+      site({
+        sourceFunnels: [
+          funnel("Google search", 600, [500, 80, 50, 30]),
+          funnel("Meta ads", 580, [480, 12, 8, 3]),
+        ],
+      }),
+    );
+    expect(causes.find((c) => c.id === "source:Meta ads")?.title).toContain(
+      "add to the cart",
+    );
+  });
+
+  it("reads doubts off the busiest pages only when they share them", () => {
+    const read = (path: string, over: Partial<PageRead>) => ({
+      page: path,
+      read: page(over),
+    });
+    const causes = offerCauses("ecommerce", [
+      read("/a", { signals: ["reviews", "delivery_time"] }),
+      read("/b", { signals: ["reviews"], deliveryUnclear: true }),
+    ]);
+    const shared = causes.find((c) => c.id === "offer:site");
+    expect(shared?.title).toContain("returns");
+    expect(shared?.title).not.toContain("reviews");
+    expect(causes.map((c) => c.id)).toContain("offer:delivery");
+  });
+
   it("finds nothing wrong with a healthy site", () => {
     expect(ids(site())).toEqual([]);
   });
@@ -258,6 +367,16 @@ describe("pageCauses", () => {
     queries: [],
     adText: null,
     sections: null,
+    unit: {
+      kind: "goal",
+      one: "lead",
+      many: "leads",
+      worth: 1,
+      tooFew: false,
+    },
+    steps: [],
+    views: 0,
+    onward: 0,
     offer: null,
     behaviour: [],
     lcpMs: null,
@@ -271,6 +390,7 @@ describe("pageCauses", () => {
       verdict: {
         page: "/a",
         verdict: "match",
+        by: "unit",
         sessions: 500,
         conversions: 2,
         expected: 25,
